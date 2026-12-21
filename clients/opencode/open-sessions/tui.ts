@@ -18,7 +18,28 @@ const POLL_INTERVAL_MS = 1_000;
 const DIR = path.join(os.homedir(), ".cache", "opencode", "open-sessions");
 const FILE = path.join(DIR, `${process.pid}.json`);
 
-function write(sessionID) {
+interface OpenSessionsRoute {
+  type?: string;
+  sessionID?: string;
+}
+
+interface OpenSessionsApi {
+  ui?: {
+    router?: {
+      current?: () => OpenSessionsRoute | undefined;
+    };
+  };
+  data: {
+    session: {
+      root?: (sessionID: string) => string | undefined;
+    };
+  };
+  lifecycle?: {
+    onDispose?: (dispose: () => void) => void;
+  };
+}
+
+function write(sessionID: string): void {
   try {
     fs.mkdirSync(DIR, { recursive: true });
     const tmp = `${FILE}.tmp`;
@@ -27,7 +48,7 @@ function write(sessionID) {
   } catch {}
 }
 
-function remove() {
+function remove(): void {
   try {
     fs.rmSync(FILE, { force: true });
   } catch {}
@@ -35,9 +56,9 @@ function remove() {
 
 export default {
   id: "open-sessions",
-  setup(api) {
-    let last;
-    let timer;
+  setup(api: OpenSessionsApi): () => void {
+    let last: string | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
 
     function tick() {
       const route = api.ui?.router?.current?.();

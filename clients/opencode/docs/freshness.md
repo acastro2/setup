@@ -1,6 +1,6 @@
 # Config freshness checker
 
-`clients/opencode/scripts/config-freshness.mjs` syncs the setup monorepo (`~/.local/share/setup`) through the single-writer script `bin/setup-sync`, which runs `git merge --ff-only` with no stash.
+`clients/opencode/scripts/config-freshness.ts` syncs the setup monorepo (`~/.local/share/setup`) through the single-writer script `bin/setup-sync`, which runs `git merge --ff-only` with no stash.
 One writer prevents concurrent git writes, keeps dirty or diverged worktrees untouched, and covers skills because skills live inside the monorepo.
 
 `clients/opencode/plugins/config-freshness.ts` resolves its symlinked path with `realpathSync` to the monorepo root, runs checks in the background on load, on new root sessions, and on prompt, and adds `/freshness`.
@@ -24,10 +24,10 @@ flowchart TD
 
 When `configRepo` contains an executable `bin/setup-sync`:
 
-1. `clients/opencode/scripts/config-freshness.mjs` checks only that single monorepo. Skills live inside the monorepo, so no separate skills repo is checked.
+1. `clients/opencode/scripts/config-freshness.ts` checks only that single monorepo. Skills live inside the monorepo, so no separate skills repo is checked.
 2. It runs `"<configRepo>/bin/setup-sync" "<configRepo>"` with non-interactive git environment variables and the hard timeout (`--max-seconds`).
 3. `bin/setup-sync` acquires its own per-repo lock, runs `git fetch --prune origin`, skips dirty or diverged worktrees, and runs `git merge --ff-only @{u}` only when clean and strictly behind.
-4. `config-freshness.mjs` maps `bin/setup-sync` output to a status row and reads metadata (`branch`, `dirty`, `ahead`, `behind`, `localSha`, `remoteSha`, `changedFiles`) with read-only git commands.
+4. `config-freshness.ts` maps `bin/setup-sync` output to a status row and reads metadata (`branch`, `dirty`, `ahead`, `behind`, `localSha`, `remoteSha`, `changedFiles`) with read-only git commands.
 
 | `bin/setup-sync` output | Freshness state | Notable | Backoff |
 |---|---|---|---|
@@ -39,14 +39,14 @@ When `configRepo` contains an executable `bin/setup-sync`:
 | `LOCKED` | skipped (`reason: "locked"`) | No | No |
 | `ERROR` or unmatched | `error` | Yes | Yes |
 
-Legacy fallback: if `--config-repo` points to a repo without `bin/setup-sync`, `config-freshness.mjs` falls back to its direct git check (kept for legacy tests).
+Legacy fallback: if `--config-repo` points to a repo without `bin/setup-sync`, `config-freshness.ts` falls back to its direct git check (kept for legacy tests).
 
 ## Commands
 
 CLI:
 
 ```sh
-node clients/opencode/scripts/config-freshness.mjs [options]
+bun clients/opencode/scripts/config-freshness.ts [options]
 ```
 
 | Option | Meaning |
@@ -84,7 +84,7 @@ All state lives in the state directory, never inside `~/.local/share/setup`:
 - `status.txt`: plain-text report from `formatReport`.
 - `lock`: atomic `open(..., "wx")` lock in the state directory. Stale locks older than `max(120s, 2 * maxSeconds)` are removed automatically.
 
-`bin/setup-sync` also holds its own per-repo lock under `${XDG_STATE_HOME:-~/.local/state}/setup-sync/locks`. If `bin/setup-sync` reports `LOCKED`, `config-freshness.mjs` returns `skipped: true, reason: "locked"` without incrementing `failureCount`.
+`bin/setup-sync` also holds its own per-repo lock under `${XDG_STATE_HOME:-~/.local/state}/setup-sync/locks`. If `bin/setup-sync` reports `LOCKED`, `config-freshness.ts` returns `skipped: true, reason: "locked"` without incrementing `failureCount`.
 
 ## Reload notice and synthetic notices
 
@@ -97,7 +97,7 @@ The prompt hook only schedules a background check and returns immediately. Child
 ## Code, tests, and verification
 
 - Plugin: `clients/opencode/plugins/config-freshness.ts`
-- Checker CLI and library: `clients/opencode/scripts/config-freshness.mjs`
+- Checker CLI and library: `clients/opencode/scripts/config-freshness.ts`
 - Single-writer sync script: `bin/setup-sync`
 - Core tests: `clients/opencode/tests/config-freshness.test.mjs`
 - Plugin tests: `clients/opencode/tests/config-freshness-plugin.test.ts`
@@ -105,7 +105,6 @@ The prompt hook only schedules a background check and returns immediately. Child
 Verify after changes:
 
 ```sh
-node --check clients/opencode/scripts/config-freshness.mjs
 node --test clients/opencode/tests/config-freshness.test.mjs
 bun test clients/opencode/tests/config-freshness-plugin.test.ts
 ```

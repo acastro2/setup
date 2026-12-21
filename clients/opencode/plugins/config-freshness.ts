@@ -1,4 +1,4 @@
-// config-freshness: thin OpenCode V2 plugin over scripts/config-freshness.mjs.
+// config-freshness: thin OpenCode V2 plugin over scripts/config-freshness.ts.
 // Starts a background check on load, on new root session creation, and on prompt
 // (the prompt hook never awaits git or network), and adds /freshness [status].
 // Never creates sessions, never edits config, never runs opencode upgrade.
@@ -6,7 +6,7 @@
 import { realpathSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { checkFreshness, formatNotice, formatReport, readStatus } from "../scripts/config-freshness.mjs"
+import { checkFreshness, formatNotice, formatReport, readStatus } from "../scripts/config-freshness.ts"
 
 const PLUGIN_FILE = realpathSync(fileURLToPath(import.meta.url))
 const PLUGIN_DIR = path.dirname(PLUGIN_FILE)
