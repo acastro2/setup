@@ -35,7 +35,7 @@ jobs:
       - name: Language lock check
         run: bun cli/setup.ts lang-check
 
-      - name: Typecheck setup CLI
+      - name: Typecheck setup CLI and Claude hooks
         working-directory: cli
         run: |
           bun install --frozen-lockfile
@@ -53,11 +53,11 @@ jobs:
           /tmp/gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
 
       - name: Syntax check (bash -n)
-        run: bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
+        run: bash -n bin/* clients/claude/hooks/run scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
 
       - name: ShellCheck
         run: |
-          shellcheck bin/* scripts/*.sh
+          shellcheck bin/* clients/claude/hooks/run scripts/*.sh
           shellcheck -S warning bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
 
       - name: Set up uv
