@@ -154,6 +154,7 @@ const NOTABLE_STATES = new Set([
   "updated-dirty",
   "update-conflict",
   "merge-failed",
+  "behind-dirty",
   "diverged",
   "error",
 ])
@@ -996,7 +997,7 @@ async function checkRepoWithSetupSync({ name, repoPath, setupSyncPath, deadline,
       case "UP_TO_DATE":
         return { locked: false, repo: { ...base, state: "up-to-date" } }
       case "DIRTY":
-        return { locked: false, repo: { ...base, dirty: true, state: "dirty" } }
+        return { locked: false, repo: { ...base, dirty: true, state: meta.behind > 0 ? "behind-dirty" : "dirty" } }
       case "DIVERGED":
         return {
           locked: false,
@@ -1349,6 +1350,11 @@ export function formatNotice(status: FreshnessStatus | null | undefined): string
           return `${repo.name} update conflict; stash kept at ${repo.stashRef ?? "stash@{0}"}`
         case "diverged":
           return `${repo.name} diverged (ahead ${repo.ahead}, behind ${repo.behind})`
+        case "behind-dirty":
+          return (
+            `${repo.name} is NOT updating: ${repo.behind} commit(s) behind, blocked by local edits. ` +
+            `See them with: git -C ${repo.path} status`
+          )
         case "merge-failed":
           return `${repo.name} update failed`
         case "error":
