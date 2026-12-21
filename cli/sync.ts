@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { defaultRepoRoot, isDir, isRegularFile, runGit } from "./common";
+import { defaultRepoRoot, isDir, isExecutableFile, isPidAlive, isRegularFile, runGit } from "./common";
 
 let currentLockDir = "";
 let signalsRegistered = false;
@@ -49,16 +49,6 @@ function registerSignalHandlers(): void {
 
 function repoLockKey(repoPath: string): string {
   return createHash("sha256").update(repoPath).digest("hex");
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException)?.code;
-    return code === "EPERM";
-  }
 }
 
 function tryMkdirLock(lockDir: string): boolean {
@@ -120,7 +110,73 @@ function acquireLock(repoPath: string, stdout: (s: string) => void): boolean {
   return false;
 }
 
-function syncRepo(checkOnly: boolean, rawDir: string, stdout: (s: string) => void): boolean {
+const DEFAULT_POST_SYNC_APPLY_TIMEOUT_MS = 60_000;
+
+function postSyncApplyTimeoutMs(): number {
+  const raw = process.env.SETUP_SYNC_APPLY_TIMEOUT_MS;
+  if (raw) {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return DEFAULT_POST_SYNC_APPLY_TIMEOUT_MS;
+}
+
+function isInstalledSetupRepo(repoPath: string): boolean {
+  const home = process.env.HOME;
+  if (!home) return false;
+  const installedDir = path.join(home, ".local/share/setup");
+  try {
+    return realpathSync(installedDir) === repoPath;
+  } catch {
+    return false;
+  }
+}
+
+function runPostSyncApply(repoPath: string, stderr: (s: string) => void): void {
+  const applyBin = path.join(repoPath, "bin/setup-apply");
+  if (!isExecutableFile(applyBin)) {
+    stderr(`WARN: post-sync setup-apply not found or not executable at ${applyBin}\n`);
+    return;
+  }
+
+  const timeoutMs = postSyncApplyTimeoutMs();
+  let proc: ReturnType<typeof Bun.spawnSync>;
+  try {
+    proc = Bun.spawnSync([applyBin], {
+      cwd: repoPath,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutMs,
+    });
+  } catch {
+    stderr(`WARN: post-sync setup-apply failed to start for ${repoPath}\n`);
+    return;
+  }
+
+  const out = new TextDecoder().decode(proc.stdout);
+  const err = new TextDecoder().decode(proc.stderr);
+  if (out) stderr(out);
+  if (err) stderr(err);
+
+  if (proc.exitCode !== 0) {
+    if (proc.signalCode) {
+      stderr(
+        `WARN: post-sync setup-apply timed out or terminated (${proc.signalCode}) after ${timeoutMs}ms for ${repoPath}\n`,
+      );
+    } else {
+      stderr(`WARN: post-sync setup-apply failed (exit ${proc.exitCode}) for ${repoPath}\n`);
+    }
+  }
+}
+
+function syncRepo(
+  checkOnly: boolean,
+  rawDir: string,
+  stdout: (s: string) => void,
+  stderr: (s: string) => void,
+): boolean {
   if (!isDir(rawDir)) {
     stdout(`${rawDir}: ERROR (directory not found)\n`);
     return false;
@@ -138,6 +194,8 @@ function syncRepo(checkOnly: boolean, rawDir: string, stdout: (s: string) => voi
     return false;
   }
 
+  let updated = false;
+  let ok = false;
   try {
     const hasOrigin = runGit(["-C", repoPath, "remote", "get-url", "origin"]);
     if (hasOrigin.exitCode === 0) {
@@ -196,10 +254,17 @@ function syncRepo(checkOnly: boolean, rawDir: string, stdout: (s: string) => voi
     const newSha = runGit(["-C", repoPath, "rev-parse", "--short", "HEAD"]).stdout.trim();
 
     stdout(`${repoPath}: UPDATED ${oldSha}..${newSha} (reload required)\n`);
-    return true;
+    updated = true;
+    ok = true;
   } finally {
     releaseLock();
   }
+
+  // Run post-sync apply AFTER releasing the per-repo sync lock.
+  if (updated && isInstalledSetupRepo(repoPath)) {
+    runPostSyncApply(repoPath, stderr);
+  }
+  return ok;
 }
 
 export function runSync(
@@ -236,7 +301,7 @@ export function runSync(
   const targets = i < args.length ? args.slice(i) : [defaultRepoRoot()];
   let overallRc = 0;
   for (const target of targets) {
-    if (!syncRepo(checkOnly, target, stdout)) {
+    if (!syncRepo(checkOnly, target, stdout, stderr)) {
       overallRc = 1;
     }
   }
