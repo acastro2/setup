@@ -402,8 +402,7 @@
         "type": "local",
         "command": [
           "{env:HOME}/.local/state/harness/bin/bun",
-          "--aot-program-file",
-          "{env:HOME}/.local/state/harness/current/harness/dist/agent.aot"
+          "{env:HOME}/.local/state/harness/current/harness/src/mcp/agent.ts"
         ]
       },
       "bt-prod": {
