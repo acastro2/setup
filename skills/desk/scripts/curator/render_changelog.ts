@@ -37,6 +37,21 @@ import {
   type SourceEntry,
 } from "./render_newsletter";
 
+export {
+  ISO_DATE_RE,
+  NewsletterError,
+  _esc,
+  _format_date,
+  _opt_str,
+  _opt_url,
+  _req_str,
+  _req_url,
+  _resolve_local_file,
+  _svg_icon,
+  _validate_sources,
+  resolve_brand,
+};
+
 export const VALID_KINDS: readonly string[] = ["new", "improved", "fixed"];
 export const EMOJI_FORBIDDEN_CHARS = new Set(Array.from("<>[]()*_`~|:@"));
 export const SLACK_HOOK_MAX_LEN = 120;
@@ -680,11 +695,8 @@ function _parseXml(src: string): XmlElement {
     while (i < p) {
       const ch = cps[i];
       if (ch === "\r") {
-        if (cps[i + 1] === "\n" && i + 1 < p) {
-          i += 2;
-        } else {
-          i++;
-        }
+        if (cps[i + 1] === "\n" && i + 1 < p) i += 2;
+        else i++;
         line++;
         col = 0;
       } else if (ch === "\n") {
@@ -713,26 +725,25 @@ function _parseXml(src: string): XmlElement {
   const readName = (i: number): [string, number] | null => {
     if (i >= n || !_xmlNameStart(cps[i])) return null;
     let j = i + 1;
-    while (j < n && cps[j] !== undefined && _xmlNameChar(cps[j])) j++;
+    while (j < n && _xmlNameChar(cps[j])) j++;
     return [cps.slice(i, j).join(""), j];
   };
+  const normalizeNewlines = (s: string): string =>
+    s.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const decodeRef = (
     ampPos: number,
     text: string,
     inAttr: boolean,
     attrTagStart: number,
   ): { ch: string; next: number } => {
-    // text starts after '&'
     if (text.startsWith("#x") || text.startsWith("#X")) {
       let j = 2;
       while (j < text.length && /[0-9a-fA-F]/.test(text[j])) j++;
       if (j === 2 || text[j] !== ";") {
-        if (inAttr) return perr("not well-formed (invalid token)", ampPos + 1 + j), { ch: "", next: 0 };
-        return perr("not well-formed (invalid token)", ampPos + 1 + j), { ch: "", next: 0 };
+        perr("not well-formed (invalid token)", ampPos + 1 + j);
       }
       const cp = parseInt(text.slice(2, j), 16);
       if (!_validXmlChar(cp)) {
-        if (inAttr) perr("reference to invalid character number", attrTagStart);
         perr("reference to invalid character number", ampPos);
       }
       return { ch: String.fromCodePoint(cp), next: j + 1 };
@@ -745,12 +756,10 @@ function _parseXml(src: string): XmlElement {
       }
       const cp = parseInt(text.slice(1, j), 10);
       if (!_validXmlChar(cp)) {
-        if (inAttr) perr("reference to invalid character number", attrTagStart);
         perr("reference to invalid character number", ampPos);
       }
       return { ch: String.fromCodePoint(cp), next: j + 1 };
     }
-    // named entity
     let j = 0;
     while (j < text.length && _xmlNameChar(text[j])) j++;
     if (j === 0) {
@@ -767,31 +776,46 @@ function _parseXml(src: string): XmlElement {
       apos: "'",
       quot: '"',
     };
-    if (!(name in named)) {
+    if (!Object.prototype.hasOwnProperty.call(named, name)) {
       if (inAttr) perr("undefined entity", attrTagStart);
       perr("undefined entity", ampPos);
     }
     return { ch: named[name], next: j + 1 };
   };
-  const normalizeNewlines = (s: string): string =>
-    s.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   interface RawAttr {
     name: string;
     value: string;
     namePos: number;
   }
+  const validateQName = (name: string, start: number, ltPos: number): void => {
+    const first = name.indexOf(":");
+    if (first === 0) perr("not well-formed (invalid token)", start);
+    if (first > 0) {
+      const last = name.lastIndexOf(":");
+      if (last !== first) {
+        // Expat reports at the second colon.
+        let idx = 0;
+        for (let k = 0; k <= last; k++) {
+          if (name[k] === ":") {
+            if (idx === 1) perr("not well-formed (invalid token)", start + k);
+            idx++;
+          }
+        }
+      }
+      if (first === name.length - 1) {
+        perr("not well-formed (invalid token)", start + first);
+      }
+    }
+    void ltPos;
+  };
   const parseTag = (
     ltPos: number,
-  ): {
-    name: string;
-    attrs: RawAttr[];
-    selfClose: boolean;
-    next: number;
-  } => {
+  ): { name: string; attrs: RawAttr[]; selfClose: boolean; next: number } => {
     let i = ltPos + 1;
     const nm = readName(i);
     if (!nm) perr("not well-formed (invalid token)", i);
     const name = nm![0];
+    validateQName(name, i, ltPos);
     i = nm![1];
     const attrs: RawAttr[] = [];
     const rawSeen = new Set<string>();
@@ -802,6 +826,10 @@ function _parseXml(src: string): XmlElement {
       if (startsWith(i, "/>")) {
         return { name, attrs, selfClose: true, next: i + 2 };
       }
+      if (at(i) === "/") {
+        if (i + 1 >= n) perr("unclosed token", ltPos);
+        perr("not well-formed (invalid token)", i + 1);
+      }
       if (at(i) === ">") {
         return { name, attrs, selfClose: false, next: i + 1 };
       }
@@ -810,6 +838,7 @@ function _parseXml(src: string): XmlElement {
       }
       const an = readName(i);
       if (!an) perr("not well-formed (invalid token)", i);
+      validateQName(an![0], i, ltPos);
       if (rawSeen.has(an![0])) {
         perr("duplicate attribute", i);
       }
@@ -826,13 +855,12 @@ function _parseXml(src: string): XmlElement {
       }
       i++;
       const valParts: string[] = [];
-      const literalParts: string[] = [];
+      let litParts: string[] = [];
       const flushLiteral = (): void => {
-        if (literalParts.length === 0) return;
-        let lit = normalizeNewlines(literalParts.join(""));
-        lit = lit.replace(/[\t\n]/g, " ");
+        if (litParts.length === 0) return;
+        const lit = normalizeNewlines(litParts.join("")).replace(/[\t\n]/g, " ");
         valParts.push(lit);
-        literalParts.length = 0;
+        litParts = [];
       };
       while (true) {
         if (i >= n) perr("unclosed token", ltPos);
@@ -852,21 +880,22 @@ function _parseXml(src: string): XmlElement {
           i = i + 1 + ref.next;
           continue;
         }
+        if (!_validXmlChar(ch.codePointAt(0)!)) {
+          perr("not well-formed (invalid token)", i);
+        }
         if (ch === "\r" || ch === "\n" || ch === "\t") {
-          literalParts.push(ch);
+          litParts.push(ch);
           i++;
           continue;
         }
-        literalParts.push(ch);
+        litParts.push(ch);
         i++;
       }
       flushLiteral();
       attrs.push({ name: an![0], value: valParts.join(""), namePos });
     }
   };
-  interface NsScope {
-    map: Map<string, string>;
-  }
+  const XML_NS = "http://www.w3.org/XML/1998/namespace";
   const resolveTagName = (
     rawTag: string,
     tagStart: number,
@@ -898,51 +927,31 @@ function _parseXml(src: string): XmlElement {
     }
     return rawAttr;
   };
-  const XML_NS = "http://www.w3.org/XML/1998/namespace";
-
-  let i = 0;
-  let root: XmlElement | null = null;
-  const stack: Array<{
-    el: XmlElement;
-    rawName: string;
-    scope: Map<string, string>;
-  }> = [];
-  let lastChildOfCurrent: XmlElement | null = null;
-  let current: XmlElement | null = null;
-
-  const appendText = (txt: string): void => {
-    if (!txt) return;
-    if (!current) return;
-    if (lastChildOfCurrent) lastChildOfCurrent.tail += txt;
-    else current.text += txt;
-  };
-  const skipMisc = (untilRoot: boolean): void => {
-    while (i < n) {
-      const ch = cps[i];
-      if (/[ \t\r\n]/.test(ch)) {
-        i++;
-        continue;
-      }
-      if (ch === "<" && startsWith(i, "<?")) {
-        const pend = findPiEnd(i);
-        if (pend < 0) perr("unclosed token", i);
-        i = pend + 2;
-        continue;
-      }
-      if (untilRoot) break;
-      break;
-    }
-  };
   const findPiEnd = (ltPos: number): number => {
     for (let j = ltPos + 2; j + 1 < n; j++) {
       if (cps[j] === "?" && cps[j + 1] === ">") return j;
     }
     return -1;
   };
+  const isXmlDecl = (i: number): boolean => {
+    if (!startsWith(i, "<?xml")) return false;
+    const nx = at(i + 5);
+    return nx === " " || nx === "\t" || nx === "\r" || nx === "\n" || nx === "?";
+  };
 
+  let i = 0;
+  if (cps[0] === "\ufeff") i = 1;
+  let root: XmlElement | null = null;
+  let current: XmlElement | null = null;
+  let lastChildOfCurrent: XmlElement | null = null;
+  const stack: Array<{ el: XmlElement; rawName: string; scope: Map<string, string> }> = [];
+  const appendText = (txt: string): void => {
+    if (!txt || !current) return;
+    if (lastChildOfCurrent) lastChildOfCurrent.tail += txt;
+    else current.text += txt;
+  };
   const openTag = (ltPos: number): void => {
     const tag = parseTag(ltPos);
-    // namespace scope
     const parentScope = stack.length
       ? stack[stack.length - 1].scope
       : new Map<string, string>([["xml", XML_NS]]);
@@ -955,7 +964,7 @@ function _parseXml(src: string): XmlElement {
       }
       return scope;
     };
-    for (const a of rankAttrsNs(tag.attrs)) {
+    for (const a of tag.attrs) {
       if (a.name === "xmlns") {
         ensureScope().set("", a.value);
       } else if (a.name.startsWith("xmlns:")) {
@@ -973,8 +982,7 @@ function _parseXml(src: string): XmlElement {
         ensureScope().set(prefix, a.value);
       }
     }
-    const rawFull = scope.has("") ? scope : scope;
-    const tagName = resolveTagName(tag.name, ltPos, rawFull);
+    const tagName = resolveTagName(tag.name, ltPos, scope);
     const attrib: Record<string, string> = Object.create(null);
     for (const a of tag.attrs) {
       if (a.name === "xmlns" || a.name.startsWith("xmlns:")) continue;
@@ -984,13 +992,7 @@ function _parseXml(src: string): XmlElement {
       }
       attrib[expanded] = a.value;
     }
-    const el: XmlElement = {
-      tag: tagName,
-      attrib,
-      text: "",
-      children: [],
-      tail: "",
-    };
+    const el: XmlElement = { tag: tagName, attrib, text: "", children: [], tail: "" };
     if (current) {
       current.children.push(el);
       lastChildOfCurrent = el;
@@ -1001,90 +1003,86 @@ function _parseXml(src: string): XmlElement {
       stack.push({ el, rawName: tag.name, scope });
       current = el;
       lastChildOfCurrent = null;
-    } else if (!current) {
-      root = el;
     }
     i = tag.next;
   };
 
-  function rankAttrsNs(attrs: RawAttr[]): RawAttr[] {
-    return attrs;
+  // Prolog: optional XML declaration at offset 0, then misc and root tag.
+  if (isXmlDecl(i)) {
+    const pend = findPiEnd(i);
+    if (pend < 0) perr("unclosed token", i);
+    i = pend + 2;
   }
-
-  const parseXmlErrorForBadChar = (pos: number): never =>
-    perr("not well-formed (invalid token)", pos);
-
-  // prolog
-  skipMisc(true);
-  if (i >= n) perr("no element found", n);
-  if (at(i) === "<") {
-    if (startsWith(i, "<?xml")) {
-      const next = at(i + 5);
-      if (next === " " || next === "\t" || next === "\r" || next === "\n" || next === "?") {
-        if (i !== 0) perr("XML or text declaration not at start of entity", i);
-        const pend = findPiEnd(i);
-        if (pend < 0) perr("unclosed token", i);
-        i = pend + 2;
-        skipMisc(true);
-        if (i >= n) perr("no element found", n);
+  while (true) {
+    while (i < n && /[ \t\r\n]/.test(at(i))) i++;
+    if (i >= n) perr("no element found", n);
+    if (startsWith(i, "<?")) {
+      if (isXmlDecl(i)) {
+        perr("XML or text declaration not at start of entity", i);
       }
-    }
-    if (startsWith(i, "<?xml") && i !== 0) {
-      // already handled above; kept for clarity
-    }
-    if (at(i) === "<" && i + 1 < n && at(i + 1) === "?") {
       const pend = findPiEnd(i);
       if (pend < 0) perr("unclosed token", i);
       i = pend + 2;
-      skipMisc(true);
-      if (i >= n) perr("no element found", n);
+      continue;
     }
-    if (!(at(i) === "<" && _xmlNameStart(at(i + 1)))) {
-      if (at(i) === "<") {
-        if (i + 1 >= n) perr("unclosed token", i);
-        if (at(i + 1) === "/") perr("not well-formed (invalid token)", i + 1);
-        if (at(i + 1) === "!") perr("not well-formed (invalid token)", i + 1);
-        perr("not well-formed (invalid token)", i + 1);
+    if (at(i) === "<") {
+      if (i + 1 >= n) perr("unclosed token", i);
+      const nx = at(i + 1);
+      if (nx === "/") perr("not well-formed (invalid token)", i + 1);
+      if (nx === "!") perr("not well-formed (invalid token)", i + 1);
+      if (_xmlNameStart(nx)) {
+        openTag(i);
+        break;
       }
-      perr("syntax error", i);
+      perr("not well-formed (invalid token)", i + 1);
     }
-    openTag(i);
-  } else {
-    // text before root
+    let lt = -1;
+    for (let j = i + 1; j < n; j++) {
+      if (cps[j] === "<") {
+        lt = j;
+        break;
+      }
+    }
+    if (lt >= 0) perr("not well-formed (invalid token)", lt);
     perr("syntax error", i);
   }
 
   while (i < n) {
     if (stack.length === 0) {
-      // after root: misc, then junk checks
       while (i < n && /[ \t\r\n]/.test(at(i))) i++;
       if (i >= n) break;
-      if (at(i) === "<" && at(i + 1) === "?") {
+      if (startsWith(i, "<?")) {
+        if (isXmlDecl(i)) {
+          perr("XML or text declaration not at start of entity", i);
+        }
         const pend = findPiEnd(i);
         if (pend < 0) perr("unclosed token", i);
         i = pend + 2;
         continue;
       }
+      if (at(i) === "&") {
+        perr("not well-formed (invalid token)", i);
+      }
       if (at(i) === "<") {
         if (i + 1 >= n) perr("unclosed token", i);
         const nx = at(i + 1);
         if (nx === "/") perr("not well-formed (invalid token)", i + 1);
+        if (nx === "!") {
+          // Comments/CDATA/DOCTYPE are rejected before parsing by the caller.
+          perr("not well-formed (invalid token)", i + 1);
+        }
         if (_xmlNameStart(nx)) perr("junk after document element", i);
         perr("not well-formed (invalid token)", i + 1);
-      }
-      if (i + 1 < n && at(i) !== "<") {
-        // text after root: if no '<' follows, report syntax error at i
-        perr("junk after document element", i);
       }
       perr("junk after document element", i);
     }
     const ch = at(i);
     if (ch === "<") {
-      if (startsWith(i, "<!--") || startsWith(i, "<![CDATA[") || startsWith(i, "<!")) {
-        // rejected before parse by caller; if reached, treat as invalid
-        perr("not well-formed (invalid token)", i + 1);
-      }
+      if (i + 1 >= n) perr("unclosed token", i);
       if (at(i + 1) === "?") {
+        if (isXmlDecl(i)) {
+          perr("XML or text declaration not at start of entity", i);
+        }
         const pend = findPiEnd(i);
         if (pend < 0) perr("unclosed token", i);
         i = pend + 2;
@@ -1106,20 +1104,19 @@ function _parseXml(src: string): XmlElement {
         stack.pop();
         current = stack.length ? stack[stack.length - 1].el : null;
         if (current) {
-          lastChildOfCurrent = current.children[current.children.length - 1] || null;
+          lastChildOfCurrent =
+            current.children[current.children.length - 1] || null;
         }
         i = j + 1;
         continue;
       }
+      if (at(i + 1) === "!") {
+        perr("not well-formed (invalid token)", i + 1);
+      }
       if (!_xmlNameStart(at(i + 1))) {
-        if (i + 1 >= n) perr("unclosed token", i);
         perr("not well-formed (invalid token)", i + 1);
       }
       openTag(i);
-      if (stack.length === 0) {
-        // root self-closed; continue to trailing loop
-        continue;
-      }
       continue;
     }
     if (ch === "&") {
@@ -1139,10 +1136,12 @@ function _parseXml(src: string): XmlElement {
       at(i) !== "&" &&
       !(at(i) === "]" && startsWith(i, "]]>"))
     ) {
+      if (!_validXmlChar(cps[i].codePointAt(0)!)) {
+        perr("not well-formed (invalid token)", i);
+      }
       i++;
     }
-    let txt = normalizeNewlines(cps.slice(start, i).join(""));
-    appendText(txt);
+    appendText(normalizeNewlines(cps.slice(start, i).join("")));
   }
   if (stack.length > 0) perr("no element found", n);
   if (!root) perr("no element found", n);
@@ -1151,7 +1150,7 @@ function _parseXml(src: string): XmlElement {
 
 // ---- SVG validation (matches Python ElementTree/XML messages) -------------
 
-function _strip_svg_ns(tag: string, iconId: string): string {
+export function _strip_svg_ns(tag: string, iconId: string): string {
   if (tag.startsWith("{")) {
     const idx = tag.indexOf("}");
     const ns = tag.slice(1, idx);
@@ -1207,7 +1206,7 @@ function _isStyleVal(s: string): boolean {
   return true;
 }
 
-function _validate_svg_style(value: string, iconId: string, tag: string): string {
+export function _validate_svg_style(value: string, iconId: string, tag: string): string {
   const raw = _pyStrip(value);
   if (!raw) {
     throw new ChangelogError(
@@ -1244,7 +1243,7 @@ function _validate_svg_style(value: string, iconId: string, tag: string): string
   return cleaned.join(";");
 }
 
-function _serialize_svg_element(el: XmlElement, iconId: string): string {
+export function _serialize_svg_element(el: XmlElement, iconId: string): string {
   const local = _strip_svg_ns(el.tag, iconId);
   if (!ALLOWED_SVG_ELEMENTS.has(local)) {
     throw new ChangelogError(
@@ -1272,7 +1271,7 @@ function _serialize_svg_element(el: XmlElement, iconId: string): string {
   return `<${local}${attrsStr}>${inner.join("")}</${local}>`;
 }
 
-function _validate_svg(raw: unknown, iconId: string): string {
+export function _validate_svg(raw: unknown, iconId: string): string {
   if (typeof raw !== "string") {
     throw new ChangelogError(
       `changelog.icons: icon ${_pyRepr(iconId)} must be an SVG string`,
@@ -1372,7 +1371,7 @@ function _load_icons(
 
 // ---- validation ------------------------------------------------------------
 
-function _validate_iso_date(value: unknown, where: string, key: string): string {
+export function _validate_iso_date(value: unknown, where: string, key: string): string {
   const nd = "\\p{Nd}";
   const dateRe = new RegExp(`^${nd}{4}-${nd}{2}-${nd}{2}$`, "u");
   if (typeof value !== "string" || !dateRe.test(_pyStrip(value))) {
@@ -1404,14 +1403,14 @@ function _validYmd(year: number, month: number, day: number): boolean {
   return day <= days[month - 1];
 }
 
-function _month_heading(ym: string): string {
+export function _month_heading(ym: string): string {
   const parts = ym.split("-");
   const year = parts[0];
   const month = parts[1];
   return `${MONTH_NAMES[parseInt(month, 10) - 1]} ${year}`;
 }
 
-function _neutralize_mentions(text: string): string {
+export function _neutralize_mentions(text: string): string {
   let out = text.replace(
     /@(channel|here|everyone)/gi,
     (_m, g1: string) => `@\u200b${g1}`,
@@ -1420,12 +1419,12 @@ function _neutralize_mentions(text: string): string {
   return out;
 }
 
-function _sanitize_slack_text(text: string): string {
+export function _sanitize_slack_text(text: string): string {
   const collapsed = text.replace(WHITESPACE_RE, " ");
   return _neutralize_mentions(_pyStrip(collapsed));
 }
 
-function _validate_emoji(value: unknown, where: string): string | null {
+export function _validate_emoji(value: unknown, where: string): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") {
     throw new ChangelogError(`${where}: 'emoji' must be a string`);
@@ -1452,7 +1451,7 @@ function _isAscii(ch: string): boolean {
   return ch.codePointAt(0)! < 0x80;
 }
 
-function _validate_slack_bounded_str(
+export function _validate_slack_bounded_str(
   value: unknown,
   where: string,
   key: string,
@@ -2258,7 +2257,7 @@ export function digest(
 
 // ---- Slack / Teams ---------------------------------------------------------
 
-function _sanitize_slack_title(title: string): string {
+export function _sanitize_slack_title(title: string): string {
   let neutralized = _sanitize_slack_text(title);
   if (
     neutralized &&
@@ -2269,7 +2268,7 @@ function _sanitize_slack_title(title: string): string {
   return neutralized;
 }
 
-function _format_slack_list_title(title: string): string {
+export function _format_slack_list_title(title: string): string {
   let neutralized = _sanitize_slack_text(title);
   if (neutralized) {
     neutralized = _cpAt(neutralized, 0)!.toUpperCase() + _cpRest(neutralized, 1);
@@ -2280,7 +2279,7 @@ function _format_slack_list_title(title: string): string {
     .split("]").join("\\]");
 }
 
-function _format_slack_hook(summary: string): string {
+export function _format_slack_hook(summary: string): string {
   const neutralized = _sanitize_slack_text(summary);
   const dotIdx = neutralized.indexOf(". ");
   let hook = dotIdx >= 0 ? neutralized.slice(0, dotIdx) : neutralized;
@@ -2305,13 +2304,13 @@ function _cpRest(s: string, from: number): string {
   return Array.from(s).slice(from).join("");
 }
 
-function _sanitize_slack_url(url: string): string {
+export function _sanitize_slack_url(url: string): string {
   const stripped = _pyStrip(url);
   const clean = stripped.replace(WHITESPACE_RE, "%20");
   return _neutralize_mentions(clean);
 }
 
-function _sanitize_slack_link_url(url: string): string {
+export function _sanitize_slack_link_url(url: string): string {
   return _sanitize_slack_url(url)
     .split("\\").join("%5C")
     .split("(").join("%28")
@@ -3048,9 +3047,24 @@ function _parseArgs(argv: string[], prog: string): ParsedOk | ParsedErr {
 
 // ---- main ------------------------------------------------------------------
 
+function _cliArgv(): string[] {
+  // Bun consumes a leading "--" separator before the script args; recover
+  // the real argv from /proc/self/cmdline on Linux when available.
+  try {
+    const raw = fs.readFileSync("/proc/self/cmdline", "utf-8").split("\0");
+    if (raw.length > 0 && raw[raw.length - 1] === "") raw.pop();
+    const script = process.argv[1];
+    const idx = raw.indexOf(script);
+    if (idx >= 0) return raw.slice(idx + 1);
+  } catch {
+    // fall back to process.argv below
+  }
+  return process.argv.slice(2);
+}
+
 export function main(argv?: string[]): number {
   const prog = path.basename(process.argv[1] || "render_changelog.ts");
-  const cliArgv = argv ?? process.argv.slice(2);
+  const cliArgv = argv ?? _cliArgv();
   const parsed = _parseArgs(cliArgv, prog);
   if (!parsed.ok) return parsed.code;
   const args = parsed.args;
