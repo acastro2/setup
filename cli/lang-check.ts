@@ -19,7 +19,18 @@ const VENDORED_SKILLS = new Set([
   "xlsx",
 ]);
 
-const ALLOWED_SHIMS = new Set(["bin/setup-sync", "bin/setup-apply", "bin/setup-doctor"]);
+const ALLOWED_SHIMS = new Set([
+  "bin/setup-sync",
+  "bin/setup-apply",
+  "bin/setup-doctor",
+  "clients/claude/hooks/run",
+]);
+
+// Vendored files installed and overwritten by upstream tools.
+const VENDORED_FILES = new Set([
+  // Herdr installs and overwrites this hook script.
+  "clients/claude/hooks/herdr-agent-state.sh",
+]);
 
 const ALLOWED_PREFIXES = [
   "clients/opencode/evals/strong-lane/tasks/",
@@ -32,6 +43,7 @@ const SHEBANG_REGEX =
 function isAllowedPath(file: string, baselineSet: Set<string>): boolean {
   if (baselineSet.has(file)) return true;
   if (ALLOWED_SHIMS.has(file)) return true;
+  if (VENDORED_FILES.has(file)) return true;
   for (const prefix of ALLOWED_PREFIXES) {
     if (file.startsWith(prefix)) return true;
   }

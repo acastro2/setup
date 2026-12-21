@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  exit 0
+fi
+
+hook="$1"
+case "$hook" in
+  "" | *[!abcdefghijklmnopqrstuvwxyz-]*) exit 0 ;;
+esac
+
+src="$0"
+while [ -L "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd -P)"
+  target="$(readlink "$src")"
+  case "$target" in
+    /*) src="$target" ;;
+    *) src="$dir/$target" ;;
+  esac
+done
+hooks_dir="$(cd -P "$(dirname "$src")" && pwd -P)"
+
+script="$hooks_dir/$hook.ts"
+[ -f "$script" ] || exit 0
+
+bun_bin="$(command -v bun 2>/dev/null || true)"
+for cand in "${HOME:-}/.local/share/mise/shims/bun" "${HOME:-}/.bun/bin/bun"; do
+  if [ -z "$bun_bin" ] && [ -n "${HOME:-}" ] && [ -x "$cand" ]; then
+    bun_bin="$cand"
+  fi
+done
+[ -n "$bun_bin" ] || exit 0
+
+shift
+rc=0
+if [ "$#" -gt 0 ]; then
+  "$bun_bin" "$script" "$@" || rc=$?
+else
+  "$bun_bin" "$script" || rc=$?
+fi
+
+# Claude treats exit code 2 as a blocking error; hooks must never emit it.
+if [ "$rc" -eq 2 ]; then
+  exit 0
+fi
+exit "$rc"

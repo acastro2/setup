@@ -67,7 +67,6 @@ bootstrap/vm/transfer.test.sh
 bootstrap/vm/vm-backup.sh
 bootstrap/vm/vm-disk-cleanup
 bootstrap/vm/vm-up.sh
-clients/claude/hooks/herdr-agent-state.sh
 clients/claude/hooks/herdr-tab-label.py
 clients/claude/hooks/mermaid-render-guard.py
 clients/claude/hooks/rex-tab-label.py
