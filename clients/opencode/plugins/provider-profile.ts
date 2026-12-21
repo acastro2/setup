@@ -126,17 +126,21 @@ export default {
     const defaultModel = claude ? "sonnet" : "deepseek-v4.1-flash"
     // The work machine personal-account aliases need ~/.claude-personal; hide them on home.
 
-    let agentChanged = false
     const applyAgents = (editor: any) => {
-      agentChanged = false
       for (const [id, ref] of Object.entries(overrides)) {
         const agent = editor.get(id)
         if (!agent) continue
-        const next = parseModel(ref)
-        if (!sameModel(agent.model, next)) {
-          agent.model = next
-          agentChanged = true
-        }
+        agent.model = parseModel(ref)
+      }
+    }
+
+    const agentsNeedFix = async () => {
+      try {
+        const res = await ctx.agent.list?.()
+        const list = Array.isArray(res) ? res : res?.data ?? []
+        return list.some((a: any) => overrides[a?.id] && !sameModel(a.model, parseModel(overrides[a.id])))
+      } catch {
+        return false
       }
     }
 
@@ -152,10 +156,11 @@ export default {
 
     // User plugins activate before OpenCode's builtin config plugins (opencode.config.agent
     // and opencode.config.model). Re-register after their *.updated events so home overrides
-    // sit after config pins in the transform pipeline without looping.
+    // sit after config pins in the transform pipeline. Re-registering emits *.updated again,
+    // more than once, so act only when the effective value is wrong. Counting events to skip
+    // loops forever and hangs the service.
     if (typeof ctx.event?.subscribe === "function") {
       const controller = new AbortController()
-      let skipNextAgent = false
       let skipNextModel = false
 
       void (async () => {
@@ -169,13 +174,9 @@ export default {
             if (evDir && ownDir && evDir !== ownDir) continue
 
             if (ev?.type === "agent.updated") {
-              if (skipNextAgent) {
-                skipNextAgent = false
-                continue
-              }
+              if (!(await agentsNeedFix())) continue
               await agentSub?.dispose?.()
               agentSub = await ctx.agent.transform(applyAgents)
-              skipNextAgent = agentChanged
             } else if (ev?.type === "model.updated") {
               if (skipNextModel) {
                 skipNextModel = false
