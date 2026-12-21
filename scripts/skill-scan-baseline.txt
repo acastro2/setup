@@ -104,3 +104,11 @@ HIGH	archify	PROMPT_INJECTION_CONCEALMENT	references/explainer-authoring.md
 HIGH	autoresearch	DATA_EXFIL_ENV_DUMP	scripts/orchestrate.sh
 HIGH	autoresearch	YARA_system_manipulation_generic	scripts/orchestrate.sh
 HIGH	impeccable	PROMPT_INJECTION_CONCEALMENT	reference/craft.md
+# 2026-12-21: TS port (#12) of scripts already baselined under their old files. Same benign fixed-argv spawns and shell-parsing regexes.
+HIGH	autoresearch	YARA_system_manipulation_generic	scripts/orchestrate.ts
+CRITICAL	desk	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/curator/outlook_draft.ts
+CRITICAL	git-pull-acastro2	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/git-pull-acastro2.ts
+CRITICAL	m365	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/m365.ts
+CRITICAL	oreilly-answers	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/ask.ts
+CRITICAL	scribe	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/voicememo_transcript.ts
+CRITICAL	ticket-writer	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/git_change_analyzer.ts
