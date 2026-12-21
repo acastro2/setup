@@ -127,7 +127,9 @@ export function resolveProfileAuto(homeDir: string): "home" | "work" {
   if (isRegularFile(savedFile)) {
     try {
       const content = readFileSync(savedFile, "utf8");
-      saved = content.split(/\r?\n/, 1)[0] ?? "";
+      // Same as bash `read`: a first line with no newline is ignored, and a CR is kept (so CRLF never matches).
+      const newline = content.indexOf("\n");
+      saved = newline === -1 ? "" : content.slice(0, newline);
     } catch {
       saved = "";
     }
