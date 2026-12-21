@@ -26,7 +26,7 @@ When `configRepo` contains an executable `bin/setup-sync`:
 
 1. `clients/opencode/scripts/config-freshness.ts` checks only that single monorepo. Skills live inside the monorepo, so no separate skills repo is checked.
 2. It runs `"<configRepo>/bin/setup-sync" "<configRepo>"` with non-interactive git environment variables and the hard timeout (`--max-seconds`).
-3. `bin/setup-sync` acquires its own per-repo lock, runs `git fetch --prune origin`, skips dirty or diverged worktrees, and runs `git merge --ff-only @{u}` only when clean and strictly behind.
+3. `bin/setup-sync` acquires its own per-repo lock, runs `git fetch --prune origin`, skips dirty or diverged worktrees, and runs `git merge --ff-only @{u}` only when clean and strictly behind. After a fast-forward of the installed checkout it also runs `bin/setup-apply`.
 4. `config-freshness.ts` maps `bin/setup-sync` output to a status row and reads metadata (`branch`, `dirty`, `ahead`, `behind`, `localSha`, `remoteSha`, `changedFiles`) with read-only git commands.
 
 | `bin/setup-sync` output | Freshness state | Notable | Backoff |
@@ -99,13 +99,13 @@ The prompt hook only schedules a background check and returns immediately. Child
 - Plugin: `clients/opencode/plugins/config-freshness.ts`
 - Checker CLI and library: `clients/opencode/scripts/config-freshness.ts`
 - Single-writer sync script: `bin/setup-sync`
-- Core tests: `clients/opencode/tests/config-freshness.test.mjs`
+- Core tests: `clients/opencode/tests/config-freshness.test.ts`
 - Plugin tests: `clients/opencode/tests/config-freshness-plugin.test.ts`
 
 Verify after changes:
 
 ```sh
-node --test clients/opencode/tests/config-freshness.test.mjs
+bun test clients/opencode/tests/config-freshness.test.ts
 bun test clients/opencode/tests/config-freshness-plugin.test.ts
 ```
 

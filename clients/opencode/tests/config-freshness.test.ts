@@ -5,9 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { checkFreshness, formatReport, formatNotice, readStatus, USAGE } from "../scripts/config-freshness.mjs"
+import { checkFreshness, formatReport, formatNotice, readStatus, USAGE } from "../scripts/config-freshness.ts"
 
-const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "config-freshness.mjs")
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "config-freshness.ts")
 const REAL_GIT = execFileSync("which", ["git"], { encoding: "utf8" }).trim()
 
 function git(cwd, args, { allowFail = false, env } = {}) {

@@ -8,7 +8,7 @@ The old `oc-open` script is gone.
 - PATH: `~/.local/bin/harness` -> `~/.local/state/harness/current/harness/bin/harness`.
   It follows the applied harness, so a new apply needs no relink.
 - Slash command: `commands/open-chats.md` calls the `open_chats` MCP tool.
-- Presence plugin: `open-sessions/tui.js` (in `cli.json` plugins). Each TUI writes
+- Presence plugin: `open-sessions/tui.ts` (in `cli.json` plugins). Each TUI writes
   `~/.cache/opencode/open-sessions/<pid>.json` with the root session it shows, and
   deletes it on exit. `harness open` counts a session as open when its pid is alive,
   so a plain `opencode` or `opencode -c` TUI no longer gets a second tab.

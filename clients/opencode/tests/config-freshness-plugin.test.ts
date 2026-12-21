@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import path from "node:path"
 import plugin from "../plugins/config-freshness.ts"
-import { readStatus } from "../scripts/config-freshness.mjs"
+import { readStatus } from "../scripts/config-freshness.ts"
 
 const REAL_GIT = execFileSync("which", ["git"], { encoding: "utf8" }).trim()
 
