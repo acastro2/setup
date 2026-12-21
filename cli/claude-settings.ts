@@ -1,4 +1,4 @@
-import { constants, copyFileSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, constants, copyFileSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isExecutableFile, isRegularFile } from "./common";
 
@@ -87,6 +87,7 @@ export function migrateClaudeSettings(opts: {
     if (!opts.dryRun) {
       const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
       writeFileSync(tmp, after, { flag: "wx", mode: stat.mode & 0o777 });
+      chmodSync(tmp, stat.mode & 0o777); // writeFileSync applies the umask
       copyFileSync(file, `${file}.setup-bak-${stamp}`, constants.COPYFILE_EXCL);
       if (!readFileSync(file).equals(before)) throw new Error("it changed during the edit");
       renameSync(tmp, file);
