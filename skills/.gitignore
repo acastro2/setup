@@ -12,6 +12,13 @@ desk/curated.json
 
 # Skill evals (fixtures, eval sets, run output) — local only, any skill
 evals/
+# Allow synthetic acme.test curator test fixtures (desk/tests/curator/test_render_view.py)
+!desk/evals/
+desk/evals/*
+!desk/evals/curator/
+desk/evals/curator/*
+!desk/evals/curator/files/
+!desk/evals/curator/files/**
 
 # Python
 __pycache__/
