@@ -14,12 +14,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
       - name: Leak check
-        run: ./scripts/leak-check.sh
+        run: bun cli/setup.ts leak-check
+
+      - name: Language lock check
+        run: bun cli/setup.ts lang-check
+
+      - name: Typecheck setup CLI
+        working-directory: cli
+        run: |
+          bun install --frozen-lockfile
+          bun x tsc --noEmit -p .
 
       - name: Gitleaks full-history scan
         run: |
@@ -29,7 +43,7 @@ jobs:
           /tmp/gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
 
       - name: Syntax check (bash -n)
-        run: bash -n scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
+        run: bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
 
       - name: ShellCheck
         run: |

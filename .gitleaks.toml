@@ -6,7 +6,7 @@ useDefault = true
 [allowlist]
 description = "Known secret scrubbers, leak-check definitions, and synthetic token fixtures"
 paths = [
-  '''^scripts/leak-check\.sh$''',
+  '''^cli/leak-check\.ts$''',
   '''^\.gitleaks\.toml$''',
   '''^bootstrap/vm/transfer\.py$''',
   '''^harness/src/ledger/journal\.ts$''',

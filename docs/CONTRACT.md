@@ -8,7 +8,7 @@ It sets the invariants, the `profiles/work/` and 1Password secrets model, and th
 
 ```mermaid
 flowchart TB
-  Setup[acastro2/setup single repo] --> Gate[leak-check.sh and shellcheck]
+  Setup[acastro2/setup single repo] --> Gate[bun cli/setup.ts leak-check + lang-check]
   Setup --> Sync[bin/setup-sync]
   Sync --> OC[~/.config/opencode named files]
   Sync --> CL[~/.claude named files]
@@ -29,7 +29,7 @@ Every change to this repo must keep all 5 invariants true.
 | 2 | Single `--ff-only` no-stash sync | Use `bin/setup-sync` as the only automated git sync command. It takes a per-repo atomic lock, fetches `origin --prune`, skips dirty or diverged repos, and only runs `git merge --ff-only @{u}`. | `bin/setup-sync` | `./bin/setup-sync --check <repo-dir>` |
 | 3 | Named-file ownership | Link only named config files into `~/.config/opencode` and `~/.claude`. Link each skill individually into `~/.agents/skills`. Never replace those whole directories because they contain runtime state, caches, and auth files. | Bootstrap manifest (Phase 1+) | Inspect symlinks in target directories |
 | 4 | Split apply gates | Keep `harness_apply` SHA-gated and path-scoped to harness artifacts. Keep `den apply` separate for rendering 1Password secrets into `.secrets/<KEY>`. | Separate entry points and CI checks | Confirm neither command calls the other |
-| 5 | Fail-closed secret gate | Block commits and PRs when any tracked file or git history commit contains a secret, credential, internal work data (real AWS account IDs/ARNs, private IPv4 addresses, colleague emails), or forbidden secret file path. Employer and org names are allowed because `profiles/work/` holds non-secret work config. `harness/eval-fixtures/*` and `harness/tests/*` are scanned. | `scripts/leak-check.sh`, `.gitleaks.toml`, and `.github/workflows/checks.yml` | `./scripts/leak-check.sh` exits 0 |
+| 5 | Fail-closed secret gate | Block commits and PRs when any tracked file or git history commit contains a secret, credential, internal work data (real AWS account IDs/ARNs, private IPv4 addresses, colleague emails), or forbidden secret file path. Employer and org names are allowed because `profiles/work/` holds non-secret work config. `harness/eval-fixtures/*` and `harness/tests/*` are scanned. | `cli/leak-check.ts`, `.gitleaks.toml`, and `.github/workflows/checks.yml` | `bun cli/setup.ts leak-check` exits 0 |
 
 ## Single-repo work profile and secrets model
 
@@ -61,11 +61,11 @@ Example `den.json` secret entry structure (placeholder values only):
 }
 ```
 
-## Secret gate scope (`scripts/leak-check.sh` and `.gitleaks.toml`)
+## Secret gate scope (`bun cli/setup.ts leak-check` and `.gitleaks.toml`)
 
-`scripts/leak-check.sh [<repo-dir>]` blocks secrets, credentials, forbidden secret files, and internal work data across all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`. It does not block employer or org names. Repo resolution order: positional `<repo-dir>`, current git repo, then the repo containing the script (symlink-resolved).
+`bun cli/setup.ts leak-check [<repo-dir>]` blocks secrets, credentials, forbidden secret files, and internal work data across all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`. It does not block employer or org names. Repo resolution order: positional `<repo-dir>`, current git repo, then the repo containing the script (symlink-resolved).
 
-CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0`), runs `./scripts/leak-check.sh`, and runs a pinned `gitleaks` full-history scan (`gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1`).
+CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0`), runs `bun cli/setup.ts leak-check`, and runs a pinned `gitleaks` full-history scan (`gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1`).
 
 | Check type | Blocked entries |
 | --- | --- |
@@ -74,7 +74,18 @@ CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0
 | Internal work data | Real 12-digit AWS account IDs in `arn:aws:` ARNs, `amazonaws.com/` URLs, or standalone prose (synthetic placeholders `123456789012`, `000000000000`, `111122223333` are allowed), RFC1918 private IPv4 addresses (`10.x`, `172.16-31.x`, `192.168.x`), and internal colleague emails (`@myqops.com`, `@chamberlain.com`) |
 | Fixtures and tests | `harness/eval-fixtures/*` and `harness/tests/*` are scanned (no blanket skips); only named secret scrubbers and exact synthetic token fixtures are narrow-allowlisted |
 | History lock (CI) | Full-history `gitleaks detect` with `.gitleaks.toml` runs on every push to `main` and every pull request |
-| Self-exclusion | `scripts/leak-check.sh` and `.gitleaks.toml` are skipped so pattern definitions do not self-match |
+| Self-exclusion | `cli/leak-check.ts` and `.gitleaks.toml` are skipped so pattern definitions do not self-match |
+
+## Script language
+
+Bun + TypeScript is the default language for all owned scripts in `acastro2/setup`.
+
+Exceptions:
+- **Bootstrap** (`bootstrap/`): stays in bash until ported; a thin bash shim stays forever because Bun is not installed yet on a fresh host.
+- **Vendored skills**: kept in their upstream language (`skills/{anatomy,archify,cad,fea,mcp-builder,peekaboo,personal-finance-advisor,prune-tests,security-audit,skill-creator,unslop,xlsx}/`).
+- **Eval task data**: Python on purpose (`clients/opencode/evals/strong-lane/tasks/`, `clients/opencode/evals/promptfoo/fixtures/`).
+
+`bun cli/setup.ts lang-check` enforces this lock in CI and fails on any new `.py`, `.sh`, `.bash`, `.zsh`, or shell/Python-shebang file outside the allowed paths. Existing legacy scripts are listed in `scripts/lang-baseline.txt`, which only shrinks (`lang-check` fails if a listed path no longer exists).
 
 ## Sync status contract (`bin/setup-sync`)
 
@@ -98,7 +109,7 @@ Stale locks whose PID is no longer running are cleaned before retry.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Scaffold `acastro2/setup`, `profiles/work/`, `bin/setup-sync`, `scripts/leak-check.sh`, CI, and `docs/CONTRACT.md` | Done |
+| 0 | Scaffold `acastro2/setup`, `profiles/work/`, `bin/setup-sync`, leak check, CI, and `docs/CONTRACT.md` | Done |
 | 1 | Move `mac-bootstrap` content into `bootstrap/` | Done |
 | 2 | Move `opencode_config` and `.claude` named files into `clients/` and non-secret work config into `profiles/work/` | In progress (work/home split) |
 | 3 | Move `alex-skills` into `skills/` with per-skill link manifest | Done |
@@ -113,12 +124,14 @@ Run these commands from the repo root:
 
 ```bash
 git add -N .
-./scripts/leak-check.sh
+bun cli/setup.ts leak-check
+bun cli/setup.ts lang-check
 shellcheck bin/* scripts/*.sh
 ```
 
 Expected results:
-- `./scripts/leak-check.sh` prints `OK: no leaks found` and exits `0`.
+- `bun cli/setup.ts leak-check` prints `OK: no leaks found` and exits `0`.
+- `bun cli/setup.ts lang-check` prints `OK: no new non-Bun scripts` and exits `0`.
 - `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
 
 ## What not to do
@@ -127,4 +140,4 @@ Expected results:
 - Do not create a second repo for work config; put non-secret work config in `profiles/work/`.
 - Do not add `git reset --hard`, `git stash`, or `git pull --rebase --autostash` to any sync tool.
 - Do not commit secrets, `.secrets/`, `service.json`, `cookies.json`, or `.cookies.json`.
-- Do not bypass `scripts/leak-check.sh` or remove CI checks in `.github/workflows/checks.yml`.
+- Do not bypass `bun cli/setup.ts leak-check` or remove CI checks in `.github/workflows/checks.yml`.
