@@ -10,7 +10,7 @@ import { compactState } from "./policies/compact.ts"
 import { repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
-import { recordCommitAuthorship } from "./policies/authorship.ts"
+import { recordCommitAuthorship, snapshotCommitHeads } from "./policies/authorship.ts"
 import {
   endSessionProcesses,
   keptProcessLine,
@@ -418,7 +418,11 @@ async function route(env: Env, off: boolean): Promise<Out> {
       }
       let o: Out | null = null
       if (!off) o = chain(...guardsFor(kind).map((g) => () => g.run(env)))
-      return { ...(o ?? allow()), data: { ...base, ...(o?.data ?? {}) } }
+      const commitHeads = !off && o?.decision.outcome !== "deny" ? snapshotCommitHeads(ev) : null
+      return {
+        ...(o ?? allow()),
+        data: { ...base, ...(o?.data ?? {}), ...(commitHeads ? { commit_heads_before: commitHeads } : {}) },
+      }
     }
     case "tool.after": {
       if (off) return allow({ data: toolData(ev) })

@@ -8,7 +8,7 @@ import { append } from "../ledger/journal.ts"
 import { cdDir, parse } from "../shell/parse.ts"
 import { toolKind } from "../turn.ts"
 import type { HarnessEvent } from "../types.ts"
-import { spawnGit, type Git } from "../worktree/lifecycle.ts"
+import type { Git } from "../worktree/lifecycle.ts"
 import { parentSessionOf } from "./root.ts"
 import { q1, type Env } from "./util.ts"
 
@@ -16,6 +16,33 @@ export const NOTES_REF = "harness"
 const HEX40 = /^[0-9a-f]{40}$/i
 const MAX_GIT_CHECKS = 200
 const DAY = 86_400_000
+const GIT_TIMEOUT_MS = 2000
+const GIT_PATH = "/usr/local/bin:/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:/usr/local/git/bin"
+const GIT_BIN = Bun.which("git") ?? Bun.which("git", { PATH: GIT_PATH }) ?? null
+
+// Bounded git spawn so a hung git process cannot block tool.before or tool.after.
+const spawnGitTimeout: Git = (args, cwd) => {
+  if (!existsSync(cwd)) return { ok: false, out: "", err: `cwd does not exist: ${cwd}` }
+  if (!GIT_BIN) return { ok: false, out: "", err: `git not found: PATH=${process.env.PATH ?? "(unset)"}` }
+  try {
+    const r = Bun.spawnSync([GIT_BIN, ...args], {
+      cwd,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: GIT_TIMEOUT_MS,
+    })
+    const err = r.stderr.toString().trim()
+    if (r.exitCode === 0) return { ok: true, out: r.stdout.toString().trim(), err }
+    return {
+      ok: false,
+      out: r.stdout.toString().trim(),
+      err: err || (r.signalCode ? `git killed by ${r.signalCode} (timeout ${GIT_TIMEOUT_MS}ms)` : ""),
+    }
+  } catch (e) {
+    return { ok: false, out: "", err: e instanceof Error ? e.message : String(e) }
+  }
+}
 
 const COMMIT_VALUE_FLAGS = new Set([
   "-m",
@@ -116,28 +143,92 @@ function resolveIdentity(
   return { model, agent, parent_session_id }
 }
 
-export function recordCommitAuthorship(env: Env, git: Git = spawnGit): void {
-  const { db, ev, turn } = env
-  if (toolKind(ev.toolName) !== "shell" || ev.failed) return
+export interface CommitHeadSnapshot {
+  dir: string
+  sha: string | null
+}
+
+function commitTargetDirs(ev: HarnessEvent): string[] {
+  if (toolKind(ev.toolName) !== "shell") return []
   const input = ev.input as Record<string, unknown> | undefined
   const command = String(input?.command ?? "")
-  if (!/\bcommit\b/.test(command)) return
-
+  if (!/\bcommit\b/.test(command)) return []
   const baseCwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : ev.cwd
-  let dirs: string[]
   try {
-    dirs = commitDirs(command, baseCwd)
+    return commitDirs(command, baseCwd)
   } catch {
-    return
+    return []
   }
+}
+
+// Snapshot pre-command HEAD per commit dir on tool.before so tool.after only attributes when HEAD moved.
+// Stored as `{ dir, sha }` objects so journal.ts `HASH_KEY` preserves the 40-char hex `sha` without redacting it.
+export function snapshotCommitHeads(ev: HarnessEvent, git: Git = spawnGitTimeout): CommitHeadSnapshot[] | null {
+  const dirs = commitTargetDirs(ev)
+  if (!dirs.length) return null
+  const out: CommitHeadSnapshot[] = []
+  for (const dir of dirs) {
+    try {
+      const head = git(["rev-parse", "HEAD"], dir)
+      out.push({ dir, sha: head.ok && HEX40.test(head.out) ? head.out : null })
+    } catch {
+      out.push({ dir, sha: null })
+    }
+  }
+  return out
+}
+
+function lookupBeforeHeads(db: Database, ev: HarnessEvent, dirs: string[]): Map<string, string | null> | null {
+  const agentKey = ev.agentId ?? ""
+  const rows = db
+    .query(
+      `select data_json from journal
+        where session_id = ?
+          and event = 'tool.before'
+          and json_extract(data_json, '$.commit_heads_before') is not null
+          and coalesce(json_extract(data_json, '$.agent_id'), '') = ?
+        order by seq desc
+        limit 10`,
+    )
+    .all(ev.session, agentKey) as { data_json: string | null }[]
+  const want = new Set(dirs)
+  for (const r of rows) {
+    if (!r.data_json) continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(r.data_json)
+    } catch {
+      continue
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue
+    const list = (parsed as Record<string, unknown>).commit_heads_before
+    if (!Array.isArray(list)) continue
+    const map = new Map<string, string | null>()
+    for (const item of list) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue
+      const rec = item as Record<string, unknown>
+      if (typeof rec.dir !== "string") continue
+      map.set(rec.dir, typeof rec.sha === "string" ? rec.sha : null)
+    }
+    if (dirs.every((d) => map.has(d)) || [...map.keys()].some((k) => want.has(k))) return map
+  }
+  return null
+}
+
+export function recordCommitAuthorship(env: Env, git: Git = spawnGitTimeout): void {
+  const { db, ev, turn } = env
+  if (ev.failed) return
+  const dirs = commitTargetDirs(ev)
   if (!dirs.length) return
 
+  const beforeHeads = lookupBeforeHeads(db, ev, dirs)
   const seen = new Set<string>()
   for (const dir of dirs) {
     try {
       const head = git(["rev-parse", "HEAD"], dir)
       if (!head.ok || !HEX40.test(head.out)) continue
       const sha = head.out
+      if (beforeHeads?.has(dir) && beforeHeads.get(dir) === sha) continue
       const repo = resolveRepo(git, dir)
       const dedupeKey = `${repo ?? dir}:${sha}`
       if (seen.has(dedupeKey)) continue
@@ -206,7 +297,7 @@ export const AUTHORSHIP_FIX_DEFINITION =
 export function authorshipReport(
   db: Database,
   opts: { days: number; limit: number; now: number },
-  git: Git = spawnGit,
+  git: Git = spawnGitTimeout,
 ): { rows: AuthorshipRow[]; definition: string } {
   const since = opts.now - opts.days * DAY
   const raw = db
@@ -221,12 +312,14 @@ export function authorshipReport(
   const seenCommit = new Set<string>()
   for (const r of raw) {
     if (!r.data_json) continue
-    let d: Record<string, unknown>
+    let parsed: unknown
     try {
-      d = JSON.parse(r.data_json) as Record<string, unknown>
+      parsed = JSON.parse(r.data_json)
     } catch {
       continue
     }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue
+    const d = parsed as Record<string, unknown>
     const sha = typeof d.sha === "string" && d.sha ? d.sha : null
     if (!sha) continue
     const repo = typeof d.repo === "string" && d.repo ? d.repo : null

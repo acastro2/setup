@@ -214,7 +214,7 @@ Verify with `cd harness && bun /tmp/opencode/self-eval-check.ts`.
 Use `days` (1 to 90, default 14) and `limit` (1 to 200, default 50).
 
 How it works:
-- On every successful shell `tool.after` running `git commit` (including `git -C <dir> commit`, `git commit -m`, `git commit --amend`; skipping `--dry-run`/`--help`), `harness/src/policies/authorship.ts` resolves `HEAD` via read-only `git rev-parse`, appends one `commit.created` journal row (`{sha, repo, branch, session_id, model, agent, parent_session_id}`), and writes the same compact JSON as a commit note under `refs/notes/harness`.
+- On every shell `tool.before` running `git commit` (including `git -C <dir> commit`, `git commit -m`, `git commit --amend`; skipping `--dry-run`/`--help`), `harness/src/policies/authorship.ts` snapshots `HEAD` via read-only `git rev-parse` (2000 ms timeout). On `tool.after`, only when `HEAD` changed, it appends one `commit.created` journal row (`{sha, repo, branch, session_id, model, agent, parent_session_id}`) and writes the same compact JSON as a commit note under `refs/notes/harness`.
 - Note write failures append `commit.note_failed` (`outcome: "warn"`) and never fail or block the commit. Own format on purpose: `git-ai` owns `refs/notes/ai` with a line-level format; the harness never writes there.
 - Output rows group by `(model, agent)` with `commits`, `sessions`, and `commits_touched_by_later_fix` (commits whose changed files via `git diff-tree` overlap a later `commit.created` in the same repo within the window, capped at the 200 newest commits; repos missing on disk are skipped cleanly).
 
