@@ -324,7 +324,7 @@
     "acastro2/opencode-chart-tui#v0.3.0",
     "acastro2/opencode-subagent-board#v0.1.3",
     "acastro2/opencode-current-task#v0.1.0",
-    "acastro2/opencode-system-monitor#v0.1.0",
+    "acastro2/opencode-system-monitor#v0.1.1",
     "acastro2/opencode-jev-badge#v0.1.0",
     "cursor-opencode-provider",
     "./plugin-extras/cursor-options-scope",
