@@ -50,7 +50,7 @@ Each rule says what I ask and why. Use the why to judge edge cases the rule does
 - **GitHub API rate-limit hit? Use the browser UI. Do not wait.** When `gh` or the GitHub API hits a rate limit (HTTP 403 rate limit, GraphQL limit, or `x-ratelimit-remaining: 0`), stop retrying, never wait for reset, and never swap accounts. Use Edge or Brave signed in as me via browser control and state the switch in one line. Merges still go through `approve_command`, or open the PR page and ask me to click merge.
 
 # Skills
-My skills live in `~/.agents/skills` (repo `acastro2/alex-skills`). A SessionStart hook (`~/.claude/hooks/sync-agents-skills.sh`) links them into `~/.claude/skills`. Gotchas: a new skill appears only next session, and a real folder with the same name in `~/.claude/skills` blocks the link.
+My skills live in `acastro2/setup` (`skills/`). `bin/setup-apply` manages per-skill symlinks into `~/.agents/skills` and `~/.claude/skills`; the SessionStart hook (`~/.claude/hooks/sync-agents-skills.sh`) delegates to `bin/setup-apply`. Gotchas: a new skill appears only next session, and a real folder with the same name in `~/.claude/skills` blocks the link.
 - **Load on your own:** `coding` (single source of truth for coding, web UI, and PR descriptions), `codebase-design`, `domain-modeling`.
 - **Tell me first:** a build from a spec or tickets (`coding`, part 1). Start it only when I say so.
 - **Before I commit a real change:** suggest `/code-review` on the diff and name any spec gaps yourself.

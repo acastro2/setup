@@ -32,9 +32,9 @@ Move your agent chats and config to a new Mac in about an hour, with one file to
 ## On the new work Mac
 
 1. Run the one-liner with `DEN_PROFILE=work`:
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/acastro2/mac-bootstrap/main/bootstrap.sh | DEN_PROFILE=work bash
-   ```
+```bash
+curl -fsSL https://raw.githubusercontent.com/acastro2/setup/main/bootstrap/bootstrap.sh | DEN_PROFILE=work bash
+```
    It saves `work` to `~/.config/den/profile`, so later `den up` runs use it too. This first run starts `den up` before `~/.config/den/local.env` exists, so the work git identity, vault and backup overrides are not applied yet. The `work` profile is lean: the VM only, common Brewfile plus Microsoft Edge, host mise only Bun, no host agent permission rows.
 2. Run `den setup` and pick `work` (the profile is already saved at `~/.config/den/profile`), or fill machine-local work values in `~/.config/den/local.env` by hand:
    - `GIT_WORK_NAME`, `GIT_WORK_EMAIL`, `GIT_WORK_ORGS` (the setup wizard asks for these on the work profile) and `GIT_WORK_DIRS` for the directories that use the work git identity. Global git identity stays personal.

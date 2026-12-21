@@ -61,7 +61,7 @@ The picture is code: `python3 docs/den/scenes/bridges/build.py`.
 On a fresh Mac:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/acastro2/mac-bootstrap/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/acastro2/setup/main/bootstrap/bootstrap.sh | bash
 ```
 
 Stage 0 installs the Xcode Command Line Tools (they bring git), Homebrew, gum and jq, clones this repo, installs the 1Password app into `/Applications` and the 1Password CLI if missing (it warns and continues on failure), then runs `den up`. If git is still missing after that, it stops and says so.
@@ -104,8 +104,8 @@ Then every phase runs unattended. Each one ends **done**, **skipped** (with the 
 | `den permissions` / `den permissions fix` | The macOS privacy grants: check them, or walk the Settings panes. |
 | `den clean [--dry-run] [--host-drift] [--yes]` | Remove only what den installed. `--host-drift` lists undeclared Homebrew leaves. It shows the plan and asks you to type `clean`. `--yes` skips that for den's own installs, never with `--host-drift`. |
 | `den sessions export` / `import <file>` | Move agent chats to a new Mac. Import takes a snapshot first and never leaves you half-restored. |
-| `den update` | `git pull --ff-only`, then `den up`. |
-| `den nightly` | Mac and EC2 Linux: unattended 04:00 pull, Homebrew upgrade, `den up`, and idle-only Rex or host/VM restart. |
+| `den update` | `setup-sync` (`--ff-only`), then `den up` (which runs `setup-apply`). |
+| `den nightly` | Mac and EC2 Linux: unattended 04:00 `setup-sync`, Homebrew upgrade, `den up` (`setup-apply`), and idle-only Rex or host/VM restart. |
 
 ![den phases: every phase, its toggle, what it needs, and what it does](docs/den/img/den-phases.png)
 
@@ -183,12 +183,12 @@ On an EC2 Linux host (detected via `/sys/class/dmi/id/sys_vendor`, or any Linux 
 
 | Host | Scheduler | When | What runs | Log | Turn off |
 | --- | --- | --- | --- | --- | --- |
-| **Mac + Lima VM** | launchd `io.mac-bootstrap.nightly` | 04:00 local (or wake) | `git pull --ff-only`, `DEN_BREW_UPGRADE=1 den up` (Mac + VM), idle-gated guest `rex.service` or `den vm restart` | `~/.local/state/den/nightly.log` | `DEN_NIGHTLY=0` + `den up --only=nightly` |
-| **EC2 Linux box** | systemd user `den-nightly.timer` | 04:00 host time or `DEN_NIGHTLY_TZ` (`Persistent=true`) | `git pull --ff-only`, `DEN_BREW_UPGRADE=1 den up`, local idle-gated `rex.service` or `sudo -n systemctl reboot` | `~/.local/state/den/nightly.log` | `DEN_NIGHTLY=0` + `den up --only=nightly` |
+| **Mac + Lima VM** | launchd `io.mac-bootstrap.nightly` | 04:00 local (or wake) | `setup-sync`, `DEN_BREW_UPGRADE=1 den up` (Mac + VM, includes `setup-apply`), idle-gated guest `rex.service` or `den vm restart` | `~/.local/state/den/nightly.log` | `DEN_NIGHTLY=0` + `den up --only=nightly` |
+| **EC2 Linux box** | systemd user `den-nightly.timer` | 04:00 host time or `DEN_NIGHTLY_TZ` (`Persistent=true`) | `setup-sync`, `DEN_BREW_UPGRADE=1 den up` (includes `setup-apply`), local idle-gated `rex.service` or `sudo -n systemctl reboot` | `~/.local/state/den/nightly.log` | `DEN_NIGHTLY=0` + `den up --only=nightly` |
 
 ```mermaid
 flowchart LR
-  A[04:00 launchd / systemd: den nightly] --> B[git pull --ff-only<br/>default branch + clean tree only]
+  A[04:00 launchd / systemd: den nightly] --> B[setup-sync<br/>default branch + clean tree only]
   B --> C[DEN_BREW_UPGRADE=1 den up<br/>brew update + brew bundle --upgrade]
   C --> D[Idle check<br/>vm/rex-idle-restart.sh]
   D -->|pending + every pane idle| E[Restart rex.service<br/>or reboot on reboot-required]
@@ -306,7 +306,7 @@ Rex is the terminal. Its server runs in the VM, so a tab on the `vm` host is a z
 
 1. On the old Mac: push your config repos, then `den sessions export`. It writes a mode-600 tarball to `~/.local/state/den/exports/`, and says to carry it by AirDrop or USB. See [MIGRATION.md](MIGRATION.md) for the full checklist, including the `den doctor` move-readiness warnings.
 2. On the new personal Mac: run the one-liner, sign in to 1Password (then `den fix` if secrets were skipped), then `den sessions import <file>` and `browse pair` on the Mac.
-3. On a new work Mac: run `curl -fsSL https://raw.githubusercontent.com/acastro2/mac-bootstrap/main/bootstrap.sh | DEN_PROFILE=work bash` (it saves `work` to `~/.config/den/profile`; its first `den up` starts before `local.env` exists), pick `work` in `den setup` or fill `~/.config/den/local.env` for work git, vault, OneDrive, backup and orgs, then run `den up` again explicitly so those overrides apply; add the work `gh` login plus the `acastro2` login.
+3. On a new work Mac: run `curl -fsSL https://raw.githubusercontent.com/acastro2/setup/main/bootstrap/bootstrap.sh | DEN_PROFILE=work bash` (it saves `work` to `~/.config/den/profile`; its first `den up` starts before `local.env` exists), pick `work` in `den setup` or fill `~/.config/den/local.env` for work git, vault, OneDrive, backup and orgs, then run `den up` again explicitly so those overrides apply; add the work `gh` login plus the `acastro2` login.
 
 Import checks every path in the archive, takes a snapshot of what it replaces, extracts to a temp folder, and only then swaps the files in. A bad archive leaves your current data untouched.
 

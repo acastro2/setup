@@ -10,7 +10,7 @@ den_phase config-repos \
   --needs "net"
 
 phase_config_repos() {
-  local repo="" sync_out="" sync_rc=0 profile="" doctor_out="" doctor_rc=0
+  local repo="" sync_out="" sync_rc=0 doctor_out="" doctor_rc=0
   local line="" opencode_install="" kb_bin=""
 
   repo=$(cd "$DEN_ROOT/.." && pwd -P) || den_fail "cannot resolve setup repo root from $DEN_ROOT" "den up --only=config-repos"
@@ -27,22 +27,13 @@ phase_config_repos() {
     ui_warn "setup-sync skipped or failed (continuing with local checkout): ${sync_out:-exit $sync_rc}"
   fi
 
-  if [ -n "${SETUP_PROFILE:-}" ]; then
-    profile=$SETUP_PROFILE
-  elif [ -e "$HOME/.opencode/opencode.jsonc" ] || [ -L "$HOME/.opencode/opencode.jsonc" ] ||
-    [ -e "$HOME/.config/setup/work-policy.json" ] || [ -L "$HOME/.config/setup/work-policy.json" ]; then
-    profile="work"
-  else
-    profile="home"
+  if ! "$repo/bin/setup-apply" --home "$HOME" --repo "$repo"; then
+    den_fail "setup-apply failed" "$repo/bin/setup-apply --home $HOME --repo $repo"
   fi
-
-  if ! "$repo/bin/setup-apply" --profile "$profile" --home "$HOME" --repo "$repo"; then
-    den_fail "setup-apply failed for profile $profile" "$repo/bin/setup-apply --profile $profile --home $HOME --repo $repo"
-  fi
-  ui_ok "setup-apply complete (profile: $profile)"
+  ui_ok "setup-apply complete"
 
   doctor_rc=0
-  doctor_out=$("$repo/bin/setup-doctor" --profile "$profile" --home "$HOME" --repo "$repo" 2>&1) || doctor_rc=$?
+  doctor_out=$("$repo/bin/setup-doctor" --home "$HOME" --repo "$repo" 2>&1) || doctor_rc=$?
   if [ -n "$doctor_out" ]; then
     while IFS= read -r line; do
       [ -n "$line" ] && ui_info "setup-doctor: $line"
@@ -51,7 +42,7 @@ $doctor_out
 EOF
   fi
   if [ "$doctor_rc" -ne 0 ]; then
-    den_fail "setup-doctor failed for profile $profile" "$repo/bin/setup-doctor --profile $profile --home $HOME --repo $repo"
+    den_fail "setup-doctor failed" "$repo/bin/setup-doctor --home $HOME --repo $repo"
   fi
 
   opencode_install="$repo/clients/opencode/bin/install.sh"

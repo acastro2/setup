@@ -1,7 +1,7 @@
 # Unified Setup Contract
 
 Date: 2026-12-21
-Status: Phase 0 scaffold. Code migration has not started.
+Status: Active (migrated). Core code is live in `acastro2/setup`; remaining host cutovers and verification are tracked in Migration phases below.
 
 This document defines the contract for the single public `acastro2/setup` monorepo.
 It sets the invariants, the `profiles/work/` and 1Password secrets model, and the migration phases so people and agents act without guessing.
@@ -71,7 +71,7 @@ CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0
 | --- | --- |
 | Token and key patterns | GitHub tokens (`gh[posur]_`, `github_pat_`), AWS access key IDs (`AKIA`), Anthropic (`sk-ant-`) and OpenAI (`sk-proj-`, `sk-`) keys, Slack (`xox[baprs]-`), Google (`AIza`), JWTs (`eyJ...`), Atlassian (`ATATT`), 1Password service tokens (`ops_eyJ`), and PEM private key headers |
 | Tracked file paths | `.env`, `.env.*` (except `.env.example`, `.env.sample`, `.env.template`), `.secrets/`, `service.json`, `cookies.json`, `.cookies.json`, `.credentials.json`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*` |
-| Internal work data | Real 12-digit AWS account IDs in `arn:aws:` ARNs or `amazonaws.com/` URLs (synthetic placeholders `123456789012`, `000000000000`, `111122223333` are allowed), RFC1918 private IPv4 addresses (`10.x`, `172.16-31.x`, `192.168.x`), and internal colleague emails (`@myqops.com`, `@chamberlain.com`) |
+| Internal work data | Real 12-digit AWS account IDs in `arn:aws:` ARNs, `amazonaws.com/` URLs, or standalone prose (synthetic placeholders `123456789012`, `000000000000`, `111122223333` are allowed), RFC1918 private IPv4 addresses (`10.x`, `172.16-31.x`, `192.168.x`), and internal colleague emails (`@myqops.com`, `@chamberlain.com`) |
 | Fixtures and tests | `harness/eval-fixtures/*` and `harness/tests/*` are scanned (no blanket skips); only named secret scrubbers and exact synthetic token fixtures are narrow-allowlisted |
 | History lock (CI) | Full-history `gitleaks detect` with `.gitleaks.toml` runs on every push to `main` and every pull request |
 | Self-exclusion | `scripts/leak-check.sh` and `.gitleaks.toml` are skipped so pattern definitions do not self-match |
@@ -98,12 +98,14 @@ Stale locks whose PID is no longer running are cleaned before retry.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Scaffold `acastro2/setup`, `profiles/work/`, `bin/setup-sync`, `scripts/leak-check.sh`, CI, and `docs/CONTRACT.md` | Current |
-| 1 | Move `mac-bootstrap` content into `bootstrap/` | Pending |
-| 2 | Move `opencode_config` and `.claude` named files into `clients/` and non-secret work config into `profiles/work/` | Pending |
-| 3 | Move `alex-skills` into `skills/` with per-skill link manifest | Pending |
-| 4 | Move harness source into `harness/` and wire SHA-gated `harness_apply` | Pending |
-| 5 | Cut over hosts, verify `den apply` secrets rendering to `.secrets/<KEY>`, archive old repos | Pending |
+| 0 | Scaffold `acastro2/setup`, `profiles/work/`, `bin/setup-sync`, `scripts/leak-check.sh`, CI, and `docs/CONTRACT.md` | Done |
+| 1 | Move `mac-bootstrap` content into `bootstrap/` | Done |
+| 2 | Move `opencode_config` and `.claude` named files into `clients/` and non-secret work config into `profiles/work/` | In progress (work/home split) |
+| 3 | Move `alex-skills` into `skills/` with per-skill link manifest | Done |
+| 4 | Move harness source into `harness/` and wire SHA-gated `harness_apply` | In progress (next `harness_apply` from `setup` unproven) |
+| 5 | Cut over hosts, verify `den apply` secrets rendering to `.secrets/<KEY>`, archive old repos | In progress (EC2 cut over; Mac/Lima pending; `den apply` unverified; legacy repos archived) |
+
+Note on `config_request` / `config_apply`: both currently fail closed because `~/.config/opencode` and `~/.claude` are no longer git repos (they hold named-file symlinks into `acastro2/setup`). Edit tracked config in `acastro2/setup` and apply with `bin/setup-apply`.
 
 ## Verification
 

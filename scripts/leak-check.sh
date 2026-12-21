@@ -7,6 +7,7 @@ set -euo pipefail
 
 SECRET_REGEX='(gh[posur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|ATATT[A-Za-z0-9_-]{20,}|(^|[^A-Za-z0-9_])ops_eyJ[A-Za-z0-9+/=_-]{20,}|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----)'
 AWS_ACCOUNT_REGEX='(arn:aws:[a-z0-9-]+:[a-z0-9-]*:[0-9]{12}:|amazonaws\.com/[0-9]{12}/)'
+BARE_AWS_ACCOUNT_REGEX='(^|[^A-Za-z0-9.])[0-9]{12}([^A-Za-z0-9.]|\.[^0-9]|\.$|$)'
 PRIVATE_IP_REGEX='(^|[^0-9.])(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3})([^0-9.]|$)'
 INTERNAL_EMAIL_REGEX='(myqops|chamberlain)\.com'
 
@@ -102,6 +103,46 @@ EOF_LINES
   return "$found"
 }
 
+scan_bare_aws_accounts() {
+  local rc=0
+  local out=""
+  local line=""
+  local match_file=""
+  local rest=""
+  local lineno=""
+  local content=""
+  local scrubbed=""
+  local found=0
+
+  out="$(grep -nIHE -- "$BARE_AWS_ACCOUNT_REGEX" "$@" 2>/dev/null)" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    printf 'ERROR: grep exited %s while scanning tracked files\n' "$rc" >&2
+    exit 2
+  fi
+
+  if [ "$rc" -eq 0 ] && [ -n "$out" ]; then
+    while IFS= read -r line; do
+      match_file="${line%%:*}"
+      rest="${line#*:}"
+      lineno="${rest%%:*}"
+      content="${rest#*:}"
+      # Allow documented synthetic AWS account IDs (123456789012, 000000000000, 111122223333).
+      # Run twice so adjacent placeholders separated by a single delimiter are both scrubbed.
+      scrubbed="$(printf '%s' "$content" | sed -E \
+        -e 's/(^|[^A-Za-z0-9.])(123456789012|000000000000|111122223333)([^A-Za-z0-9.]|\.[^0-9]|\.$|$)/\1PLACEHOLDER\3/g' \
+        -e 's/(^|[^A-Za-z0-9.])(123456789012|000000000000|111122223333)([^A-Za-z0-9.]|\.[^0-9]|\.$|$)/\1PLACEHOLDER\3/g')"
+      if grep -Eq -- "$BARE_AWS_ACCOUNT_REGEX" <<< "$scrubbed"; then
+        printf '%s:%s: bare AWS account ID\n' "$match_file" "$lineno"
+        found=1
+      fi
+    done <<EOF_LINES
+$out
+EOF_LINES
+  fi
+
+  return "$found"
+}
+
 main() {
   local repo_root=""
   local script_dir=""
@@ -110,6 +151,7 @@ main() {
   local leak_found=0
   local -a secret_files=()
   local -a aws_files=()
+  local -a bare_aws_files=()
   local -a ip_files=()
   local -a email_files=()
 
@@ -170,6 +212,14 @@ main() {
 
     # AWS account ID/ARN and internal colleague email scans cover every tracked file, including fixtures and tests.
     aws_files+=("$file")
+    # Bare 12-digit AWS account ID scan (narrow allowlist for ms-timestamp threshold and synthetic test fixture).
+    case "$file" in
+      bootstrap/vm/burn.sh|bootstrap/vm/ec2-replace.test.sh)
+        ;;
+      *)
+        bare_aws_files+=("$file")
+        ;;
+    esac
     case "$file" in
       docs/CONTRACT.md)
         # Documents the email regex; no real colleague address.
@@ -201,6 +251,12 @@ main() {
 
   if [ "${#aws_files[@]}" -gt 0 ]; then
     if ! scan_aws_accounts "${aws_files[@]}"; then
+      leak_found=1
+    fi
+  fi
+
+  if [ "${#bare_aws_files[@]}" -gt 0 ]; then
+    if ! scan_bare_aws_accounts "${bare_aws_files[@]}"; then
       leak_found=1
     fi
   fi
