@@ -504,7 +504,13 @@ function portableHome(p: string): string {
 /** Compare the global OpenCode config's harness command with the wanted one; rewrite only that array when it differs. */
 function opencodeConfigStep(opts: Options, server: string[]): "absent" | string {
   const file = opts.opencodeConfig
-  if (!file || !existsSync(file)) return "absent"
+  if (!file) return "absent"
+  try {
+    if (lstatSync(file).isSymbolicLink()) return `skip: ${file} (symlink managed by setup)`
+  } catch {
+    return "absent"
+  }
+  if (!existsSync(file)) return "absent"
   const text = readFileSync(file, "utf8")
   const span = findHarnessCommand(text)
   if (!span) return "absent"
