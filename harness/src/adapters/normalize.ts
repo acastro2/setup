@@ -127,6 +127,7 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
     ev.agentId = str(s.agent_id)
     ev.agentType = str(s.agent_type)
   }
+  if (str(s.model)) ev.model = str(s.model)
   if (name === "tool.before" || name === "tool.after") {
     const toolName = claudeToolName(str(s.tool_name) ?? "")
     ev.toolName = toolName
@@ -169,6 +170,7 @@ export function fromOpenCode(name: EventName, data: any): HarnessEvent {
     time: Date.now(),
   }
   if (str(d.agentType)) ev.agentType = str(d.agentType)
+  if (str(d.model)) ev.model = str(d.model)
   if (name === "tool.before" || name === "tool.after") {
     const toolName = opencodeToolName(str(d.tool) ?? "")
     ev.toolName = toolName

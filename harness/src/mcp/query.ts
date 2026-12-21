@@ -4,8 +4,9 @@
 import type { Database } from "bun:sqlite"
 import { selfEval } from "../eval/self.ts"
 import { scrub } from "../ledger/journal.ts"
+import { authorshipReport } from "../policies/authorship.ts"
 
-export const REPORTS = ["verdicts", "rule_hits", "session", "shipped", "self_eval", "status"] as const
+export const REPORTS = ["verdicts", "rule_hits", "session", "shipped", "self_eval", "status", "authorship"] as const
 export type Report = (typeof REPORTS)[number]
 
 const DAY = 86_400_000
@@ -109,6 +110,16 @@ export function query(db: Database, a: QueryArgs, now = Date.now()): Record<stri
 
   if (report === "self_eval") {
     return selfEval(db, { days, limit }, now)
+  }
+
+  if (report === "authorship") {
+    const res = authorshipReport(db, { days, limit, now })
+    return {
+      report,
+      days,
+      definition: res.definition,
+      rows: clean(res.rows as unknown as Record<string, unknown>[]),
+    }
   }
 
   if (report === "status") {

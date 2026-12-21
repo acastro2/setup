@@ -1,6 +1,17 @@
 # HANDOFF: harness
 
-Updated: 2026-12-21, cheap lane switched from Gemini 4 Hydrogen to Gemini Helium, and false-positive guard denies narrowed
+Updated: 2026-12-21, commit authorship journal rows, `refs/notes/harness` notes, and `authorship` query report
+
+## 2026-12-21: Commit authorship notes and `authorship` report (`authorship-notes`)
+
+- **Why:** Commits made by agents had no durable link back to the session, model, or agent that authored them, and no read-only report to track per-model commit volume and churn (`commits_touched_by_later_fix`).
+- **What changed:**
+  - `harness/src/policies/authorship.ts`: detects successful `git commit` shell `tool.after` calls via `parse()`/`cdDir()` (supporting `git -C`, `-m`, `--amend`; skipping `--dry-run`/`--help`), resolves `HEAD` via read-only `spawnGit`, appends one `commit.created` journal row (`{sha, repo, branch, session_id, model, agent, parent_session_id}`), and writes the same compact JSON note to `refs/notes/harness` (`git notes --ref=harness add -f -m <json> <sha>`). Note failures append `commit.note_failed` (`outcome: "warn"`) and never fail the decision.
+  - `harness/src/types.ts`, `harness/src/adapters/normalize.ts`, `harness/src/core.ts`: added optional `model` on `HarnessEvent`, persisted it in `ensureSession`, and wired `recordCommitAuthorship(env)` into `tool.after`.
+  - `harness/src/mcp/query.ts`, `harness/src/mcp/agent.ts`: added read-only `authorship` report to `harness_query` returning per-`(model, agent)` `commits`, `sessions`, and `commits_touched_by_later_fix` (overlap of `git diff-tree` changed files with a later `commit.created` in the same repo within the window, capped at 200 newest commits).
+  - `harness/README.md`, `skills/docs/specs/harness-evolution.md`: documented `commit.created`, `refs/notes/harness`, the `authorship` report, and separation from `git-ai` (`refs/notes/ai`).
+- **Check:** `cd harness && bun check && bun lint && bun fmt --check && bun test`; `./scripts/leak-check.sh`.
+- **Do not:** write to `refs/notes/ai` (owned by `git-ai` line-level format), fail a commit decision when note writing fails, or add a deny rule for this journal writer.
 
 ## 2026-12-21: Narrow false-positive guard denies (`guard-false-denies`)
 

@@ -1,0 +1,334 @@
+// Commit authorship tracking: records session/model/agent metadata for each successful `git commit`
+// in the ledger journal (`commit.created`) and as a compact JSON commit note under `refs/notes/harness`.
+// Own format on purpose: the git-ai standard owns `refs/notes/ai` with a line-level format; never write there.
+import type { Database } from "bun:sqlite"
+import { existsSync } from "node:fs"
+import { basename, dirname, resolve } from "node:path"
+import { append } from "../ledger/journal.ts"
+import { cdDir, parse } from "../shell/parse.ts"
+import { toolKind } from "../turn.ts"
+import type { HarnessEvent } from "../types.ts"
+import { spawnGit, type Git } from "../worktree/lifecycle.ts"
+import { parentSessionOf } from "./root.ts"
+import { q1, type Env } from "./util.ts"
+
+export const NOTES_REF = "harness"
+const HEX40 = /^[0-9a-f]{40}$/i
+const MAX_GIT_CHECKS = 200
+const DAY = 86_400_000
+
+const COMMIT_VALUE_FLAGS = new Set([
+  "-m",
+  "--message",
+  "-F",
+  "--file",
+  "-C",
+  "--reuse-message",
+  "-c",
+  "--reedit-message",
+  "--fixup",
+  "--squash",
+  "--author",
+  "--date",
+  "-t",
+  "--template",
+  "--trailer",
+  "--cleanup",
+  "-u",
+  "--untracked-files",
+  "-S",
+  "--gpg-sign",
+  "--pathspec-from-file",
+])
+
+const COMMIT_NON_WRITING_FLAGS = new Set(["--dry-run", "--short", "--porcelain", "--long", "--help", "-h"])
+
+export interface CommitAuthorship {
+  sha: string
+  repo: string | null
+  branch: string | null
+  session_id: string
+  model: string | null
+  agent: string | null
+  parent_session_id: string | null
+}
+
+// Extract target directories for real `git commit` invocations in a shell command.
+export function commitDirs(command: string, cwd: string): string[] {
+  const dirs: string[] = []
+  const P = parse(command)
+  for (const [n, a] of P.commands.entries()) {
+    if (a[0] !== "git") continue
+    let dir = cdDir(P.dirs[n], cwd)
+    let i = 1
+    for (; i < a.length; i++) {
+      const w = a[i]!
+      if (w === "-C" && a[i + 1] !== undefined) dir = resolve(dir, a[++i]!)
+      else if (w.startsWith("-C") && w.length > 2) dir = resolve(dir, w.slice(2))
+      else if (w === "-c" || w === "--git-dir" || w === "--work-tree" || w === "--namespace") i++
+      else if (!w.startsWith("-")) break
+    }
+    if (a[i] !== "commit") continue
+
+    let skip = false
+    for (let j = i + 1; j < a.length; j++) {
+      const w = a[j]!
+      if (w === "--") break
+      if (COMMIT_VALUE_FLAGS.has(w)) {
+        j++
+        continue
+      }
+      if (COMMIT_NON_WRITING_FLAGS.has(w)) {
+        skip = true
+        break
+      }
+    }
+    if (skip) continue
+    if (dirs[dirs.length - 1] !== dir) dirs.push(dir)
+  }
+  return dirs
+}
+
+// Key the repo by its main checkout so commits across linked worktrees share the same repo key.
+function resolveRepo(git: Git, dir: string): string | null {
+  const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], dir)
+  if (common.ok && common.out) {
+    return basename(common.out) === ".git" ? dirname(common.out) : common.out
+  }
+  const top = git(["rev-parse", "--show-toplevel"], dir)
+  return top.ok && top.out ? top.out : null
+}
+
+function resolveIdentity(
+  db: Database,
+  ev: HarnessEvent,
+): { model: string | null; agent: string | null; parent_session_id: string | null } {
+  const sess = q1<{ model: string | null }>(db, "select model from sessions where id = ?", ev.session)
+  const workerKey = ev.agentId ?? ev.session
+  const worker = q1<{ model: string | null; agent: string | null }>(
+    db,
+    "select model, agent from workers where worker_session_id = ? order by rowid desc limit 1",
+    workerKey,
+  )
+  const model = ev.model?.trim() || sess?.model?.trim() || worker?.model?.trim() || null
+  const agent = ev.agentType?.trim() || worker?.agent?.trim() || null
+  const parent_session_id = parentSessionOf(db, ev)
+  return { model, agent, parent_session_id }
+}
+
+export function recordCommitAuthorship(env: Env, git: Git = spawnGit): void {
+  const { db, ev, turn } = env
+  if (toolKind(ev.toolName) !== "shell" || ev.failed) return
+  const input = ev.input as Record<string, unknown> | undefined
+  const command = String(input?.command ?? "")
+  if (!/\bcommit\b/.test(command)) return
+
+  const baseCwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : ev.cwd
+  let dirs: string[]
+  try {
+    dirs = commitDirs(command, baseCwd)
+  } catch {
+    return
+  }
+  if (!dirs.length) return
+
+  const seen = new Set<string>()
+  for (const dir of dirs) {
+    try {
+      const head = git(["rev-parse", "HEAD"], dir)
+      if (!head.ok || !HEX40.test(head.out)) continue
+      const sha = head.out
+      const repo = resolveRepo(git, dir)
+      const dedupeKey = `${repo ?? dir}:${sha}`
+      if (seen.has(dedupeKey)) continue
+      seen.add(dedupeKey)
+
+      const br = git(["rev-parse", "--abbrev-ref", "HEAD"], dir)
+      const branch = br.ok && br.out ? br.out : null
+      const { model, agent, parent_session_id } = resolveIdentity(db, ev)
+      const record: CommitAuthorship = {
+        sha,
+        repo,
+        branch,
+        session_id: ev.session,
+        model,
+        agent,
+        parent_session_id,
+      }
+
+      append(db, {
+        session_id: ev.session,
+        turn,
+        time: ev.time,
+        event: "commit.created",
+        outcome: "allow",
+        data: record,
+      })
+
+      const note = git(["notes", `--ref=${NOTES_REF}`, "add", "-f", "-m", JSON.stringify(record), sha], dir)
+      if (!note.ok) {
+        append(db, {
+          session_id: ev.session,
+          turn,
+          time: ev.time,
+          event: "commit.note_failed",
+          outcome: "warn",
+          reason: (note.err || "git notes add failed").slice(0, 500),
+          data: { sha, repo, ref: NOTES_REF },
+        })
+      }
+    } catch {
+      // Never block or fail a commit decision on authorship recording errors.
+    }
+  }
+}
+
+export interface AuthorshipRow {
+  model: string | null
+  agent: string | null
+  commits: number
+  sessions: number
+  commits_touched_by_later_fix: number
+}
+
+interface ParsedCommit {
+  seq: number
+  sha: string
+  repo: string | null
+  session_id: string
+  model: string | null
+  agent: string | null
+}
+
+export const AUTHORSHIP_FIX_DEFINITION =
+  "commits_touched_by_later_fix counts commits whose changed files overlap a later commit.created in the same repo within the window (computed via git diff-tree when the repo is on disk, capped at 200 newest commits)."
+
+export function authorshipReport(
+  db: Database,
+  opts: { days: number; limit: number; now: number },
+  git: Git = spawnGit,
+): { rows: AuthorshipRow[]; definition: string } {
+  const since = opts.now - opts.days * DAY
+  const raw = db
+    .query(
+      `select seq, session_id, data_json from journal
+        where event = 'commit.created' and time >= ?
+        order by time asc, seq asc`,
+    )
+    .all(since) as { seq: number; session_id: string | null; data_json: string | null }[]
+
+  const commits: ParsedCommit[] = []
+  const seenCommit = new Set<string>()
+  for (const r of raw) {
+    if (!r.data_json) continue
+    let d: Record<string, unknown>
+    try {
+      d = JSON.parse(r.data_json) as Record<string, unknown>
+    } catch {
+      continue
+    }
+    const sha = typeof d.sha === "string" && d.sha ? d.sha : null
+    if (!sha) continue
+    const repo = typeof d.repo === "string" && d.repo ? d.repo : null
+    const key = `${repo ?? ""}:${sha}`
+    if (seenCommit.has(key)) continue
+    seenCommit.add(key)
+    commits.push({
+      seq: r.seq,
+      sha,
+      repo,
+      session_id: typeof d.session_id === "string" && d.session_id ? d.session_id : (r.session_id ?? ""),
+      model: typeof d.model === "string" && d.model ? d.model : null,
+      agent: typeof d.agent === "string" && d.agent ? d.agent : null,
+    })
+  }
+
+  // Compute changed files for up to MAX_GIT_CHECKS newest commits whose repo exists on disk.
+  const filesBySeq = new Map<number, Set<string>>()
+  const toCheck = commits.slice(-MAX_GIT_CHECKS)
+  const repoExists = new Map<string, boolean>()
+  for (const c of toCheck) {
+    if (!c.repo) continue
+    let ok = repoExists.get(c.repo)
+    if (ok === undefined) {
+      ok = existsSync(c.repo)
+      repoExists.set(c.repo, ok)
+    }
+    if (!ok) continue
+    const res = git(["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", c.sha], c.repo)
+    if (!res.ok || !res.out) continue
+    const files = new Set(res.out.split(/\r?\n/).filter(Boolean))
+    if (files.size) filesBySeq.set(c.seq, files)
+  }
+
+  // Group by repo to find commits whose files overlap any later commit in the same repo.
+  const byRepo = new Map<string, ParsedCommit[]>()
+  for (const c of commits) {
+    if (!c.repo) continue
+    const list = byRepo.get(c.repo)
+    if (list) list.push(c)
+    else byRepo.set(c.repo, [c])
+  }
+
+  const touchedSeqs = new Set<number>()
+  for (const list of byRepo.values()) {
+    if (list.length < 2) continue
+    for (let i = 0; i < list.length - 1; i++) {
+      const f1 = filesBySeq.get(list[i]!.seq)
+      if (!f1) continue
+      for (let j = i + 1; j < list.length; j++) {
+        if (list[j]!.sha === list[i]!.sha) continue
+        const f2 = filesBySeq.get(list[j]!.seq)
+        if (!f2) continue
+        let overlap = false
+        for (const f of f1) {
+          if (f2.has(f)) {
+            overlap = true
+            break
+          }
+        }
+        if (overlap) {
+          touchedSeqs.add(list[i]!.seq)
+          break
+        }
+      }
+    }
+  }
+
+  const groups = new Map<
+    string,
+    { model: string | null; agent: string | null; commits: number; sessions: Set<string>; touched: number }
+  >()
+  for (const c of commits) {
+    const k = `${c.model ?? "\0"}\x01${c.agent ?? "\0"}`
+    let g = groups.get(k)
+    if (!g) {
+      g = { model: c.model, agent: c.agent, commits: 0, sessions: new Set(), touched: 0 }
+      groups.set(k, g)
+    }
+    g.commits++
+    if (c.session_id) g.sessions.add(c.session_id)
+    if (touchedSeqs.has(c.seq)) g.touched++
+  }
+
+  const rows: AuthorshipRow[] = [...groups.values()]
+    .map((g) => ({
+      model: g.model,
+      agent: g.agent,
+      commits: g.commits,
+      sessions: g.sessions.size,
+      commits_touched_by_later_fix: g.touched,
+    }))
+    .sort((a, b) => {
+      if (b.commits !== a.commits) return b.commits - a.commits
+      const am = a.model ?? ""
+      const bm = b.model ?? ""
+      if (am !== bm) return am < bm ? -1 : 1
+      const aa = a.agent ?? ""
+      const ba = b.agent ?? ""
+      return aa < ba ? -1 : aa > ba ? 1 : 0
+    })
+    .slice(0, opts.limit)
+
+  return { rows, definition: AUTHORSHIP_FIX_DEFINITION }
+}

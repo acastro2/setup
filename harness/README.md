@@ -42,7 +42,7 @@ flowchart LR
 | `harness/guard-lite.ts` | Pure fail-closed fallback guard for `tool.before` when the core fails or locks |
 | `harness/src/adapters/` | `claude.ts`, `opencode-plugin.ts`, and `normalize.ts` |
 | `harness/src/shell/` | Structural shell parser (`parse.ts`, including `cdDir`), GitHub command classifier (`gh.ts`), rule checks (`rules.ts`), path matching (`paths.ts`), context (`ctx.ts`) |
-| `harness/src/policies/` | Policy modules for guards, stops, workers, prompts, cgroups, janitor, wrap-up, and inter-agent messages |
+| `harness/src/policies/` | Policy modules for guards, stops, workers, prompts, cgroups, janitor, wrap-up, commit authorship, and inter-agent messages |
 | `harness/src/ledger/` | SQLite open/migrate (`db.ts`), hash-chained `journal.ts`, `registry.ts`, `authority.ts`, `integrity.ts`, `killaudit.ts`, `ulid.ts`, and migrations `001` to `021` |
 | `harness/src/mcp/` | Stdio MCP server (`agent.ts`), fixed ledger reports (`query.ts`), `roster.ts`, and approval offers (`confirm.ts`) |
 | `harness/src/proof/` | `verify.ts`, `run-verify.ts`, `bundle.ts`, `gate.ts`, `apply.ts`, and `config-apply.ts`. During worker verify, `verify.ts` restores base test files and drops undeclared test files added at head unless listed in `TESTS-CHANGED`. A green worker verdict (except `docs only`) ends with a `Next:` line that tells the parent to spawn the read-only `verifier` agent (`~/.config/opencode/agents/verifier.md`) with only the OBJECTIVE, ACCEPTANCE and worktree path; `wrap_up` enforces this as a gate unless `no_verifier_reason` is given. |
@@ -208,13 +208,23 @@ What counts:
 Implementation: `harness/src/eval/self.ts`, wired in `harness/src/mcp/query.ts` and `harness/src/mcp/agent.ts`.
 Verify with `cd harness && bun /tmp/opencode/self-eval-check.ts`.
 
+### Authorship report
+
+`harness_query(report="authorship")` summarizes agent commit authorship from `commit.created` journal rows.
+Use `days` (1 to 90, default 14) and `limit` (1 to 200, default 50).
+
+How it works:
+- On every successful shell `tool.after` running `git commit` (including `git -C <dir> commit`, `git commit -m`, `git commit --amend`; skipping `--dry-run`/`--help`), `harness/src/policies/authorship.ts` resolves `HEAD` via read-only `git rev-parse`, appends one `commit.created` journal row (`{sha, repo, branch, session_id, model, agent, parent_session_id}`), and writes the same compact JSON as a commit note under `refs/notes/harness`.
+- Note write failures append `commit.note_failed` (`outcome: "warn"`) and never fail or block the commit. Own format on purpose: `git-ai` owns `refs/notes/ai` with a line-level format; the harness never writes there.
+- Output rows group by `(model, agent)` with `commits`, `sessions`, and `commits_touched_by_later_fix` (commits whose changed files via `git diff-tree` overlap a later `commit.created` in the same repo within the window, capped at the 200 newest commits; repos missing on disk are skipped cleanly).
+
 | Tool | Purpose |
 | --- | --- |
 | `worktree_new` | Creates a git worktree at `~/.worktrees/<repo>/<name>` from `origin/HEAD` and records it |
 | `workstream_update` | Updates title, one-line objective, `non_goals`, state, and ordered steps in the live handoff |
 | `keep_process` | Marks a PID to survive (`keep=true`) or die with (`keep=false`) session end |
 | `harness_status` | Returns kill switch, all 37 rule modes, open grants, live sessions, `chainOk`, and `integrity` |
-| `harness_query` | Fixed read-only reports (`verdicts`, `rule_hits`, `session`, `shipped`, `self_eval`, `status`), text scrubbed |
+| `harness_query` | Fixed read-only reports (`verdicts`, `rule_hits`, `session`, `shipped`, `self_eval`, `status`, `authorship`), text scrubbed |
 | `wrapups` | Read-only alias over `harness_query(report='shipped')` with optional `target_session` filter |
 | `verify` | Runs acceptance commands against a clean diff and records a signed proof `bundle` |
 | `harness_request` | Builds and journals a review for a 40-char harness commit SHA |
