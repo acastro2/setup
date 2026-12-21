@@ -2864,13 +2864,9 @@ interface ManifestItem {
 type CidAttachment = [string, string, string];
 
 function _makeMsgId(domain: string): string {
-  const ts = new Date();
-  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
-  const stamp =
-    `${ts.getUTCFullYear()}${pad(ts.getUTCMonth() + 1)}${pad(ts.getUTCDate())}` +
-    `${pad(ts.getUTCHours())}${pad(ts.getUTCMinutes())}${pad(ts.getUTCSeconds())}`;
+  const timeval = Math.floor(Date.now() / 10);
   const rand = crypto.randomBytes(8).readBigUInt64BE(0).toString();
-  return `${stamp}.${process.pid}.${rand}@${domain}`;
+  return `${timeval}.${process.pid}.${rand}@${domain}`;
 }
 
 function _render_email_parts(
@@ -3718,9 +3714,9 @@ function _base64Lines(buf: Buffer): string {
   return lines.join("\n") + "\n";
 }
 
-function _qpEncode(buf: Buffer): string {
-  // Matches Python quopri.encodestring(..., quotetabs=False) + email.quoprimime.body_encode
-  const MAXLEN = 76;
+function _qpEncode(buf: Buffer, maxLen = 78): string {
+  // Matches Python email.quoprimime.body_encode(s, maxlinelen=78)
+  // Note: body_encode wraps lines so len(line) <= maxLen (up to maxLen - 1 chars + '=').
   const out: string[] = [];
   let i = 0;
   while (i < buf.length) {
@@ -3729,23 +3725,30 @@ function _qpEncode(buf: Buffer): string {
     const hasNl = lineEnd < buf.length && buf[lineEnd] === 0x0a;
     const line = buf.subarray(i, lineEnd);
     let cur = "";
-    for (let j = 0; j < line.length; j++) {
-      const b = line[j];
-      const isLast = j === line.length - 1;
-      const needsEscape =
-        b === 0x3d || // '='
-        b < 0x20 && b !== 0x09 ||
-        b > 0x7e ||
-        (isLast && (b === 0x20 || b === 0x09));
-      const enc = needsEscape ? "=" + b.toString(16).toUpperCase().padStart(2, "0") : String.fromCharCode(b);
-      if (cur.length + enc.length >= MAXLEN) {
+    const pushChar = (enc: string) => {
+      if (cur.length + enc.length > maxLen - 1) {
         out.push(cur + "=");
         cur = enc;
       } else {
         cur += enc;
       }
+    };
+    for (let j = 0; j < line.length; j++) {
+      const b = line[j];
+      const isLast = j === line.length - 1;
+      const needsEscape =
+        b === 0x3d || // '='
+        (b < 0x20 && b !== 0x09) ||
+        b > 0x7e ||
+        (isLast && (b === 0x20 || b === 0x09));
+      const enc = needsEscape ? "=" + b.toString(16).toUpperCase().padStart(2, "0") : String.fromCharCode(b);
+      pushChar(enc);
     }
-    out.push(cur + (hasNl ? "" : "="));
+    if (hasNl) {
+      out.push(cur);
+    } else if (cur.length > 0 || line.length === 0) {
+      out.push(cur);
+    }
     i = hasNl ? lineEnd + 1 : lineEnd;
   }
   return out.join("\n") + "\n";
@@ -3788,21 +3791,34 @@ function _rfc2047EncodeHeader(name: string, value: string): string {
   if (_isPureAscii(value) && name.length + 2 + value.length <= MAXLEN) {
     return `${name}: ${value}`;
   }
-  // Split into whitespace-delimited tokens while preserving leading whitespace of each token
-  const tokens: string[] = [];
-  const re = /\s*\S+|\s+/g;
+
+  // Split into whitespace-prefixed tokens, then coalesce consecutive non-ASCII tokens
+  // (matching Python email._header_value_parser._refold_parse_tree).
+  const rawTokens: { ws: string; word: string; nonAscii: boolean }[] = [];
+  const re = /(\s*)(\S+)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(value)) !== null) {
-    tokens.push(m[0]);
+    rawTokens.push({ ws: m[1], word: m[2], nonAscii: !_isPureAscii(m[2]) });
   }
+  const tokens: { ws: string; word: string; nonAscii: boolean }[] = [];
+  for (const t of rawTokens) {
+    if (t.nonAscii && tokens.length > 0 && tokens[tokens.length - 1].nonAscii) {
+      const prev = tokens[tokens.length - 1];
+      const merged = prev.word + t.ws + t.word;
+      if (encodeWord(merged).length <= MAXLEN - 1) {
+        prev.word = merged;
+        continue;
+      }
+    }
+    tokens.push({ ...t });
+  }
+
   const lines: string[] = [];
   let current = `${name}: `;
   for (let idx = 0; idx < tokens.length; idx++) {
-    let tok = tokens[idx];
-    const leadWsMatch = /^(\s*)(.*)$/.exec(tok)!;
-    const ws = idx === 0 ? "" : leadWsMatch[1];
-    const word = idx === 0 ? tok : leadWsMatch[2];
-    const piece = _isPureAscii(word) ? word : encodeWord(word);
+    const t = tokens[idx];
+    const ws = idx === 0 ? "" : t.ws;
+    const piece = t.nonAscii ? encodeWord(t.word) : t.word;
     if (current.length + ws.length + piece.length <= MAXLEN) {
       current += ws + piece;
     } else {
@@ -3815,18 +3831,36 @@ function _rfc2047EncodeHeader(name: string, value: string): string {
 }
 
 function _encodeTextPart(text: string): { cte: string; body: string } {
-  const buf = Buffer.from(text, "utf-8");
-  const lines = text.split("\n");
-  const maxLineLen = lines.reduce((m, l) => Math.max(m, Buffer.byteLength(l, "utf-8")), 0);
-  if (_isPureAscii(text) && maxLineLen <= 78) {
-    return { cte: "7bit", body: text.endsWith("\n") ? text : text + "\n" };
+  // Mirrors Python email.contentmanager._encode_text(string, "utf-8", None, email.policy.default)
+  const MAXLEN = 78;
+  const rawBuf = Buffer.from(text, "utf-8");
+  const splitLines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  if (splitLines.length > 0 && splitLines[splitLines.length - 1] === "") {
+    splitLines.pop();
   }
-  const qp = _qpEncode(buf);
-  const b64 = _base64Lines(buf);
-  if (qp.length <= b64.length) {
-    return { cte: "quoted-printable", body: qp };
+  const maxLineBytes = splitLines.reduce((m, l) => Math.max(m, Buffer.byteLength(l, "utf-8")), 0);
+  const normalBody = splitLines.join("\n") + "\n";
+  if (maxLineBytes <= MAXLEN) {
+    if (_isPureAscii(text)) {
+      return { cte: "7bit", body: normalBody };
+    }
+    return { cte: "8bit", body: normalBody };
   }
-  return { cte: "base64", body: b64 };
+  const sniffStr = splitLines.slice(0, 10).join("\n") + "\n";
+  const sniffBuf = Buffer.from(sniffStr, "utf-8");
+  const sniffQp = _qpEncode(sniffBuf, MAXLEN);
+  const sniffB64Len = Math.ceil(sniffBuf.length / 3) * 4 + 1;
+  if (sniffQp.length > sniffB64Len) {
+    const fullBuf = Buffer.from(normalBody, "utf-8");
+    const b64 = fullBuf.toString("base64");
+    const outLines: string[] = [];
+    for (let i = 0; i < b64.length; i += 76) outLines.push(b64.slice(i, i + 76));
+    return { cte: "base64", body: outLines.join("\n") + "\n" };
+  }
+  if (splitLines.length <= 10) {
+    return { cte: "quoted-printable", body: sniffQp };
+  }
+  return { cte: "quoted-printable", body: _qpEncode(Buffer.from(normalBody, "utf-8"), MAXLEN) };
 }
 
 function _formatFilenameParam(filename: string): string {
@@ -3864,8 +3898,7 @@ function _build_eml(
     const relParts: string[] = [];
     relParts.push(
       'Content-Type: text/html; charset="utf-8"\n' +
-        `Content-Transfer-Encoding: ${htmlEnc.cte}\n` +
-        "MIME-Version: 1.0\n\n" +
+        `Content-Transfer-Encoding: ${htmlEnc.cte}\n\n` +
         htmlEnc.body
     );
     for (const [cid, imgPath, mime] of cidAttachments) {
@@ -3881,7 +3914,9 @@ function _build_eml(
       );
     }
     secondPart =
-      `Content-Type: multipart/related; boundary="${relBoundary}"\n\n` +
+      "MIME-Version: 1.0\n" +
+      "Content-Type: multipart/related;\n" +
+      ` boundary="${relBoundary}"\n\n` +
       relParts.map((p) => `--${relBoundary}\n${p}`).join("\n") +
       `\n--${relBoundary}--\n`;
   }
@@ -3890,7 +3925,8 @@ function _build_eml(
     `${_rfc2047EncodeHeader("Subject", subject)}\n` +
     "X-Unsent: 1\n" +
     "MIME-Version: 1.0\n" +
-    `Content-Type: multipart/alternative; boundary="${altBoundary}"\n\n` +
+    "Content-Type: multipart/alternative;\n" +
+    ` boundary="${altBoundary}"\n\n` +
     `--${altBoundary}\n` +
     plainPart +
     `\n--${altBoundary}\n` +
@@ -4037,8 +4073,8 @@ interface CliArgs {
 
 function _usageText(prog: string): string {
   return (
-    `usage: ${prog} [-h] --input INPUT [--ledger LEDGER] [--brand BRAND]\n` +
-    `                            [--artifact-url ARTIFACT_URL]\n` +
+    `usage: ${prog} [-h] --input INPUT [--ledger LEDGER]\n` +
+    `                            [--brand BRAND] [--artifact-url ARTIFACT_URL]\n` +
     `                            [--outlook-draft-url OUTLOOK_DRAFT_URL]\n` +
     `                            [--no-outlook-draft] [--create-outlook-draft]\n` +
     `                            [--to TO] [--cc CC] [--tenant TENANT]\n` +
@@ -4227,11 +4263,11 @@ function _parseArgs(argv: string[], prog: string): { ok: true; args: CliArgs } |
     }
     unrecognized.push(raw);
   }
-  if (unrecognized.length > 0) {
-    return fail(`unrecognized arguments: ${unrecognized.join(" ")}`);
-  }
   if (!hasInput) {
     return fail("the following arguments are required: --input");
+  }
+  if (unrecognized.length > 0) {
+    return fail(`unrecognized arguments: ${unrecognized.join(" ")}`);
   }
   return { ok: true, args };
 }
