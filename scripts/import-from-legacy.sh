@@ -257,13 +257,13 @@ main() {
   write_harness_loader
 
   if [ "$DRY_RUN" -eq 0 ]; then
-    if [ ! -f "$TARGET_DIR/scripts/leak-check.sh" ]; then
-      printf 'ERROR: missing %s/scripts/leak-check.sh\n' "$TARGET_DIR" >&2
+    if [ ! -f "$TARGET_DIR/cli/setup.ts" ]; then
+      printf 'ERROR: missing %s/cli/setup.ts\n' "$TARGET_DIR" >&2
       return 1
     fi
-    (cd "$TARGET_DIR" && bash "$TARGET_DIR/scripts/leak-check.sh")
+    (cd "$TARGET_DIR" && bun "$TARGET_DIR/cli/setup.ts" leak-check)
   else
-    printf 'DRY-RUN: skipped leak-check.sh\n'
+    printf 'DRY-RUN: skipped leak-check\n'
   fi
 
   return 0

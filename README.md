@@ -12,15 +12,15 @@ flowchart LR
   Links --> Host[Local host]
   Work --> WorkHost[Work hosts only]
   Secrets --> Host
-  Leak[scripts/leak-check.sh] -.gates.-> Repo
+  Leak[bun cli/setup.ts leak-check] -.gates.-> Repo
 ```
 
 ## Layout
 
 | Path | Owns |
 | --- | --- |
-| `bin/setup-sync` | Single-writer `--ff-only` git sync script with per-repo lock |
-| `scripts/leak-check.sh` | Fail-closed scanner for secrets, internal work data, and forbidden tracked paths (scans fixtures and tests) |
+| `cli/setup.ts` | Unified Bun + TypeScript setup CLI (`sync`, `apply`, `doctor`, `leak-check`, `lang-check`) |
+| `bin/setup-*` | Thin bash shims that invoke `cli/setup.ts` (`setup-sync`, `setup-apply`, `setup-doctor`) |
 | `.gitleaks.toml` | Gitleaks config for the CI full-history secret scan (`fetch-depth: 0`) |
 | `docs/CONTRACT.md` | Unified contract, 5 invariants, profile and secrets model, migration phases |
 | `bootstrap/` | Host bootstrap scripts and package manifests |
@@ -37,7 +37,7 @@ flowchart LR
 Non-secret work config (work MCPs, work rules addendum, work policy) lives in `profiles/work/`.
 Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
-`scripts/leak-check.sh` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
+`bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
 See `docs/CONTRACT.md` for the full contract and schema.
 
@@ -49,10 +49,11 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Fast-forward clean repos | `./bin/setup-sync [<repo-dir>...]` |
 | Apply named links for a profile | `./bin/setup-apply --profile work` |
 | Run stack health checks | `./bin/setup-doctor --profile work` |
-| Scan tracked files for secret leaks | `./scripts/leak-check.sh [<repo-dir>]` |
+| Scan tracked files for secret leaks | `bun cli/setup.ts leak-check [<repo-dir>]` |
+| Check script language lock | `bun cli/setup.ts lang-check [<repo-dir>]` |
 | Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
 
-When `<repo-dir>` is omitted, `setup-sync`, `setup-apply`, `setup-doctor`, and `leak-check.sh` default to the repo containing the script (following symlinks), or the current git repo for `leak-check.sh`.
+When `<repo-dir>` is omitted, `setup-sync`, `setup-apply`, `setup-doctor`, and `leak-check` default to the repo containing the script (following symlinks), or the current git repo for `leak-check`.
 
 ## What not to do
 
