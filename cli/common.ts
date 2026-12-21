@@ -78,16 +78,6 @@ export function isExecutableFile(p: string): boolean {
   }
 }
 
-export function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException)?.code;
-    return code === "EPERM";
-  }
-}
-
 export function isDir(p: string): boolean {
   try {
     return statSync(p).isDirectory();

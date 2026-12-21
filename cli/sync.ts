@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { defaultRepoRoot, isDir, isExecutableFile, isPidAlive, isRegularFile, runGit } from "./common";
+import { defaultRepoRoot, isDir, isExecutableFile, isRegularFile, runGit } from "./common";
 
 let currentLockDir = "";
 let signalsRegistered = false;
@@ -49,6 +49,16 @@ function registerSignalHandlers(): void {
 
 function repoLockKey(repoPath: string): string {
   return createHash("sha256").update(repoPath).digest("hex");
+}
+
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    return code === "EPERM";
+  }
 }
 
 function tryMkdirLock(lockDir: string): boolean {
