@@ -45,37 +45,13 @@ const IP_ALLOWLIST = new Set([
   "skills/security-audit/advise.test.cjs",
 ]);
 
+// Same full-path globs as bash `case`, where * also matches "/": .env.d/x and id_rsa.d/x are forbidden too.
+const ALLOWED_ENV_PATH = /(^|\/)\.env\.(example|sample|template)$/;
+const FORBIDDEN_PATH =
+  /(^|\/)(\.env$|\.env\.|\.secrets\/|service\.json$|\.?cookies\.json$|\.credentials\.json$|id_(rsa|ed25519)($|\.))|\.(pem|key|p12)$/;
+
 function isForbiddenSecretPath(file: string): boolean {
-  const base = path.basename(file);
-  if (base === ".env.example" || base === ".env.sample" || base === ".env.template") {
-    return false;
-  }
-  if (base === ".env" || base.startsWith(".env.")) {
-    return true;
-  }
-  if (file.startsWith(".secrets/") || file.includes("/.secrets/")) {
-    return true;
-  }
-  if (
-    base === "service.json" ||
-    base === "cookies.json" ||
-    base === ".cookies.json" ||
-    base === ".credentials.json"
-  ) {
-    return true;
-  }
-  if (base.endsWith(".pem") || base.endsWith(".key") || base.endsWith(".p12")) {
-    return true;
-  }
-  if (
-    base === "id_rsa" ||
-    base.startsWith("id_rsa.") ||
-    base === "id_ed25519" ||
-    base.startsWith("id_ed25519.")
-  ) {
-    return true;
-  }
-  return false;
+  return !ALLOWED_ENV_PATH.test(file) && FORBIDDEN_PATH.test(file);
 }
 
 type ReadLinesResult =
