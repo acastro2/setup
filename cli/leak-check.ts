@@ -78,28 +78,41 @@ function isForbiddenSecretPath(file: string): boolean {
   return false;
 }
 
-function readTextLines(repoRoot: string, relFile: string, cache: Map<string, string[] | null>): string[] | null {
-  if (cache.has(relFile)) {
-    return cache.get(relFile) ?? null;
+type ReadLinesResult =
+  | { kind: "lines"; lines: string[] }
+  | { kind: "binary" }
+  | { kind: "error"; file: string };
+
+function readTextLines(
+  repoRoot: string,
+  relFile: string,
+  cache: Map<string, ReadLinesResult>,
+): ReadLinesResult {
+  const cached = cache.get(relFile);
+  if (cached) {
+    return cached;
   }
   let buf: Buffer;
   try {
     buf = readFileSync(path.join(repoRoot, relFile));
   } catch {
-    cache.set(relFile, null);
-    return null;
+    const errRes: ReadLinesResult = { kind: "error", file: relFile };
+    cache.set(relFile, errRes);
+    return errRes;
   }
   if (buf.includes(0)) {
-    cache.set(relFile, null);
-    return null;
+    const binRes: ReadLinesResult = { kind: "binary" };
+    cache.set(relFile, binRes);
+    return binRes;
   }
   const text = buf.toString("utf8");
   const lines = text.split("\n");
   if (lines.length > 0 && lines[lines.length - 1] === "") {
     lines.pop();
   }
-  cache.set(relFile, lines);
-  return lines;
+  const okRes: ReadLinesResult = { kind: "lines", lines };
+  cache.set(relFile, okRes);
+  return okRes;
 }
 
 function usage(stderr: (s: string) => void): void {
@@ -172,13 +185,17 @@ export function runLeakCheck(
     }
   }
 
-  const lineCache = new Map<string, string[] | null>();
+  const lineCache = new Map<string, ReadLinesResult>();
 
   for (const file of secretFiles) {
-    const lines = readTextLines(repoRoot, file, lineCache);
-    if (!lines) continue;
-    for (let idx = 0; idx < lines.length; idx++) {
-      if (SECRET_REGEX.test(lines[idx]!)) {
+    const res = readTextLines(repoRoot, file, lineCache);
+    if (res.kind === "error") {
+      stderr(`ERROR: cannot read ${file} while scanning tracked files\n`);
+      return 2;
+    }
+    if (res.kind === "binary") continue;
+    for (let idx = 0; idx < res.lines.length; idx++) {
+      if (SECRET_REGEX.test(res.lines[idx]!)) {
         stdout(`${file}:${idx + 1}: forbidden secret pattern\n`);
         leakFound = true;
       }
@@ -186,10 +203,14 @@ export function runLeakCheck(
   }
 
   for (const file of awsFiles) {
-    const lines = readTextLines(repoRoot, file, lineCache);
-    if (!lines) continue;
-    for (let idx = 0; idx < lines.length; idx++) {
-      const line = lines[idx]!;
+    const res = readTextLines(repoRoot, file, lineCache);
+    if (res.kind === "error") {
+      stderr(`ERROR: cannot read ${file} while scanning tracked files\n`);
+      return 2;
+    }
+    if (res.kind === "binary") continue;
+    for (let idx = 0; idx < res.lines.length; idx++) {
+      const line = res.lines[idx]!;
       if (!AWS_ACCOUNT_REGEX.test(line)) continue;
       const scrubbed = line.replace(AWS_PLACEHOLDER_SCRUB, "$1PLACEHOLDER$3");
       if (AWS_ACCOUNT_REGEX.test(scrubbed)) {
@@ -200,10 +221,14 @@ export function runLeakCheck(
   }
 
   for (const file of bareAwsFiles) {
-    const lines = readTextLines(repoRoot, file, lineCache);
-    if (!lines) continue;
-    for (let idx = 0; idx < lines.length; idx++) {
-      const line = lines[idx]!;
+    const res = readTextLines(repoRoot, file, lineCache);
+    if (res.kind === "error") {
+      stderr(`ERROR: cannot read ${file} while scanning tracked files\n`);
+      return 2;
+    }
+    if (res.kind === "binary") continue;
+    for (let idx = 0; idx < res.lines.length; idx++) {
+      const line = res.lines[idx]!;
       if (!BARE_AWS_ACCOUNT_REGEX.test(line)) continue;
       const scrubbed = line
         .replace(BARE_AWS_PLACEHOLDER_SCRUB, "$1PLACEHOLDER$3")
@@ -216,10 +241,14 @@ export function runLeakCheck(
   }
 
   for (const file of ipFiles) {
-    const lines = readTextLines(repoRoot, file, lineCache);
-    if (!lines) continue;
-    for (let idx = 0; idx < lines.length; idx++) {
-      if (PRIVATE_IP_REGEX.test(lines[idx]!)) {
+    const res = readTextLines(repoRoot, file, lineCache);
+    if (res.kind === "error") {
+      stderr(`ERROR: cannot read ${file} while scanning tracked files\n`);
+      return 2;
+    }
+    if (res.kind === "binary") continue;
+    for (let idx = 0; idx < res.lines.length; idx++) {
+      if (PRIVATE_IP_REGEX.test(res.lines[idx]!)) {
         stdout(`${file}:${idx + 1}: private IPv4 address\n`);
         leakFound = true;
       }
@@ -227,10 +256,14 @@ export function runLeakCheck(
   }
 
   for (const file of emailFiles) {
-    const lines = readTextLines(repoRoot, file, lineCache);
-    if (!lines) continue;
-    for (let idx = 0; idx < lines.length; idx++) {
-      if (INTERNAL_EMAIL_REGEX.test(lines[idx]!)) {
+    const res = readTextLines(repoRoot, file, lineCache);
+    if (res.kind === "error") {
+      stderr(`ERROR: cannot read ${file} while scanning tracked files\n`);
+      return 2;
+    }
+    if (res.kind === "binary") continue;
+    for (let idx = 0; idx < res.lines.length; idx++) {
+      if (INTERNAL_EMAIL_REGEX.test(res.lines[idx]!)) {
         stdout(`${file}:${idx + 1}: internal colleague email/domain\n`);
         leakFound = true;
       }

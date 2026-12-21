@@ -64,12 +64,15 @@ function isPidAlive(pid: number): boolean {
 function tryMkdirLock(lockDir: string): boolean {
   try {
     mkdirSync(lockDir);
-    writeFileSync(path.join(lockDir, "pid"), `${process.pid}\n`, "utf8");
-    currentLockDir = lockDir;
-    return true;
-  } catch {
-    return false;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException)?.code === "EEXIST") {
+      return false;
+    }
+    throw err;
   }
+  writeFileSync(path.join(lockDir, "pid"), `${process.pid}\n`, "utf8");
+  currentLockDir = lockDir;
+  return true;
 }
 
 function acquireLock(repoPath: string, stdout: (s: string) => void): boolean {

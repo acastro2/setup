@@ -13,9 +13,11 @@ done
 root="$(cd -P "$(dirname "$src")/.." && pwd -P)"
 
 bun_bin="$(command -v bun 2>/dev/null || true)"
-if [ -z "$bun_bin" ] && [ -x "$HOME/.bun/bin/bun" ]; then
-  bun_bin="$HOME/.bun/bin/bun"
-fi
+for cand in "${HOME:-}/.local/share/mise/shims/bun" "${HOME:-}/.bun/bin/bun"; do
+  if [ -z "$bun_bin" ] && [ -n "${HOME:-}" ] && [ -x "$cand" ]; then
+    bun_bin="$cand"
+  fi
+done
 if [ -n "$bun_bin" ]; then
   exec "$bun_bin" "$root/cli/setup.ts" doctor "$@"
 fi

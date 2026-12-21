@@ -45,25 +45,32 @@ function isAllowedPath(file: string, baselineSet: Set<string>): boolean {
   return false;
 }
 
-function readShebangInterpreter(fullPath: string): string | null {
+type ShebangResult =
+  | { kind: "match"; interpreter: string }
+  | { kind: "none" }
+  | { kind: "error" };
+
+function readShebangInterpreter(fullPath: string): ShebangResult {
   if (isSymlink(fullPath) || !isRegularFile(fullPath)) {
-    return null;
+    return { kind: "none" };
   }
   let fd: number;
   try {
     fd = openSync(fullPath, "r");
   } catch {
-    return null;
+    return { kind: "error" };
   }
   try {
     const buf = Buffer.alloc(256);
     const bytesRead = readSync(fd, buf, 0, 256, 0);
-    if (bytesRead === 0) return null;
+    if (bytesRead === 0) return { kind: "none" };
     const slice = buf.subarray(0, bytesRead);
-    if (slice.includes(0)) return null;
+    if (slice.includes(0)) return { kind: "none" };
     const firstLine = slice.toString("utf8").split(/\r?\n/, 1)[0] ?? "";
     const match = SHEBANG_REGEX.exec(firstLine);
-    return match ? (match[1] ?? null) : null;
+    return match && match[1] ? { kind: "match", interpreter: match[1] } : { kind: "none" };
+  } catch {
+    return { kind: "error" };
   } finally {
     closeSync(fd);
   }
@@ -133,10 +140,14 @@ export function runLangCheck(args: string[]): number {
       continue;
     }
     if (ext === "") {
-      const interp = readShebangInterpreter(path.join(repoRoot, file));
-      if (interp) {
+      const shebang = readShebangInterpreter(path.join(repoRoot, file));
+      if (shebang.kind === "error") {
+        process.stderr.write(`ERROR: cannot read ${file} while scanning tracked files\n`);
+        return 2;
+      }
+      if (shebang.kind === "match") {
         process.stdout.write(
-          `${file}: new ${interp} script; write it in Bun+TS (see docs/CONTRACT.md "Script language")\n`,
+          `${file}: new ${shebang.interpreter} script; write it in Bun+TS (see docs/CONTRACT.md "Script language")\n`,
         );
         violations += 1;
       }
