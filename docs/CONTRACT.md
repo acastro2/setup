@@ -108,7 +108,8 @@ flowchart LR
 - `setup-apply` switches the old Python hook commands in `~/.claude/settings.json` to `clients/claude/hooks/run`. It changes only the exact commands listed in `cli/claude-settings.ts`, saves `settings.json.setup-bak-<time>` first, and writes nothing if anything looks wrong.
 - The old `clients/claude/hooks/*.py` files stay until every host has switched. Do not delete them earlier: `python3` exits 2 on a missing file, and that blocks Claude's Stop hook.
 - Still manual on purpose: `harness_apply` (one-tap approval per host) and secrets (`den apply`).
-- A host whose checkout is `DIRTY` or `DIVERGED` stops updating until a person fixes it. `setup-doctor` reports it.
+- A host whose checkout is `DIRTY` or `DIVERGED` stops updating until a person fixes it. OpenCode shows a notice in the session, and `setup-doctor` reports it. Claude Code shows nothing yet. Nothing stashes or discards the local edits.
+- Never edit the installed checkout. Make changes in a worktree and open a PR.
 
 Check a host: `~/.local/share/setup/bin/setup-doctor` shows `UP_TO_DATE`, and `grep -c 'hooks/run' ~/.claude/settings.json` is above 0 if the host uses these hooks.
 

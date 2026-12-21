@@ -33,7 +33,8 @@ When `configRepo` contains an executable `bin/setup-sync`:
 |---|---|---|---|
 | `UPDATED old..new` | `updated` | Yes | No |
 | `UP_TO_DATE` | `up-to-date` | No | No |
-| `DIRTY` | `dirty` | No | No |
+| `DIRTY`, not behind | `dirty` | No | No |
+| `DIRTY` and behind (updates are blocked) | `behind-dirty` | Yes | No |
 | `DIVERGED` | `diverged` | Yes | No |
 | `NO_UPSTREAM` | `no-upstream` | No | No |
 | `LOCKED` | skipped (`reason: "locked"`) | No | No |
@@ -91,7 +92,7 @@ All state lives in the state directory, never inside `~/.local/share/setup`:
 Files updated on disk do not reload a running OpenCode session.
 After `UPDATED`, the report and synthetic notice state that loaded config is NOT confirmed fresh and tell you to run `/reload`, start a new session, or run `opencode service restart`.
 
-The plugin sends at most one synthetic notice per session per status signature for notable states (`updated`, `diverged`, `error`, plus legacy states).
+The plugin sends at most one synthetic notice per session per status signature for notable states (`updated`, `behind-dirty`, `diverged`, `error`, plus legacy states).
 The prompt hook only schedules a background check and returns immediately. Child sessions (`parentID`) are skipped.
 
 ## Code, tests, and verification
