@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>harness</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the main view</a>
+    <div id="app" class="app">
+      <header class="topbar" id="topbar" role="banner"></header>
+      <nav class="rail" id="rail" aria-label="Views"></nav>
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <noscript><p class="noscript">The harness page needs JavaScript.</p></noscript>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,527 @@
+// decide(event) -> decision: the one interface between the tools and every policy (spec: Shape, Interface).
+// Every event appends exactly one journal row with its decision. The kill switch allows all but still journals.
+import type { Database } from "bun:sqlite"
+import type { LiteCall } from "../guard-lite.ts"
+import { isOff } from "./ledger/authority.ts"
+import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
+import { append, upsertSession } from "./ledger/journal.ts"
+import { seed } from "./ledger/registry.ts"
+import { compactState } from "./policies/compact.ts"
+import { repoOf } from "./policies/guard.ts"
+import { injections } from "./policies/inject.ts"
+import { afterTool } from "./policies/after.ts"
+import {
+  endSessionProcesses,
+  keptProcessLine,
+  registerShellProcesses,
+  SESSION_END_BUDGET_MS,
+} from "./policies/processes.ts"
+import { objectiveLine } from "./policies/objective.ts"
+import { rememberAgentPid } from "./policies/cgroup.ts"
+import { killedLine } from "./policies/janitor.ts"
+import { handlePrompt } from "./policies/prompt.ts"
+import { agentOf, hasPendingQuestion } from "./policies/root.ts"
+import { agentData, lastProcId, runtimeInjections, staleInjections, workerStartData } from "./policies/staleworker.ts"
+import { focusInjections } from "./policies/focus.ts"
+import { agentMessageInjections, drainQueuedAgentMessages } from "./policies/agentmsg.ts"
+import { stopChecks } from "./policies/stop.ts"
+import { guardsFor } from "./policies/table.ts"
+import { transferFreeze } from "./policies/transfer.ts"
+import { allow, q1, toolData, type Env, type Out } from "./policies/util.ts"
+import { startVerify, verifyFinishedWorker } from "./policies/worker.ts"
+import { toolKind } from "./turn.ts"
+import { takeInbox } from "./waker/deliver.ts"
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
+import { parse } from "./shell/parse.ts"
+import { cdDir } from "./shell/parse.ts"
+import { writeLive } from "./worktree/handoff.ts"
+import { land, spawnGit } from "./worktree/lifecycle.ts"
+import { ALLOW, type Decision, type HarnessEvent } from "./types.ts"
+
+const LIVE_MS = 30 * 60_000
+export const DECIDE_TIMEOUT_MS = 2500
+
+export function setHookBusyTimeout(): void {
+  setBusyTimeout(HOOK_BUSY_MS)
+}
+
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`decide timed out after ${ms} ms`)), ms)
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    )
+  })
+}
+
+/**
+ * Failure-mode check for a call the core could not decide: the pure rules of guard-lite.ts (destructive shell, ledger-write,
+ * harness-self, harness-config-write, page-port, main-checkout-write, execute, harness MCP, subagent spawn) and a push to the default branch.
+ * Fails closed when guard-lite cannot run.
+ */
+export async function failureCheck(call: LiteCall): Promise<string | null> {
+  try {
+    const { unavailableCheck } = await import("../guard-lite.ts")
+    return await unavailableCheck(call)
+  } catch {
+    return "harness unavailable: fallback guard failed; retry after recovery."
+  }
+}
+
+function eventToLiteCall(ev: HarnessEvent): LiteCall | null {
+  const input = (ev.input && typeof ev.input === "object" ? ev.input : {}) as Record<string, unknown>
+  const kind = toolKind(ev.toolName)
+  if (kind === "shell") {
+    const command = typeof input.command === "string" ? input.command : ""
+    const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : ev.cwd
+    const call: LiteCall = { tool: "shell", command, cwd }
+    if (input.background === true) call.background = true
+    if (input.run_in_background === true) call.run_in_background = true
+    return call
+  }
+  if (kind === "edit") {
+    const path = typeof input.path === "string" ? input.path : ""
+    return { tool: ev.toolName === "write" ? "write" : "edit", path, cwd: ev.cwd }
+  }
+  if (kind === "harness" || kind === "subagent" || kind === "browse" || kind === "fetch") {
+    return { tool: kind, toolName: ev.toolName, input, cwd: ev.cwd }
+  }
+  if (ev.toolName === "execute") {
+    return { tool: "execute", toolName: "execute", input, cwd: ev.cwd }
+  }
+  return null
+}
+
+/** Fail-closed fallback Decision when decide() throws or times out. */
+export async function fallbackDecision(ev: HarnessEvent): Promise<Decision> {
+  if (ev.event !== "tool.before") return ALLOW
+  const call = eventToLiteCall(ev)
+  if (!call) return ALLOW
+  const msg = await failureCheck(call)
+  return msg === null ? ALLOW : { outcome: "deny", message: msg }
+}
+
+/** Run decide(ev) under DECIDE_TIMEOUT_MS, falling back to pure fail-closed guards on error or timeout. */
+export async function decideWithFallback(
+  ev: HarnessEvent,
+  timeoutMs = DECIDE_TIMEOUT_MS,
+  decideFn: (ev: HarnessEvent) => Promise<Decision> = decide,
+): Promise<Decision> {
+  try {
+    if (process.env.HARNESS_TEST_THROW === "1") throw new Error("HARNESS_TEST_THROW")
+    return await withTimeout(decideFn(ev), timeoutMs)
+  } catch {
+    return fallbackDecision(ev)
+  }
+}
+
+let handle: { key: string; db: Database } | null = null
+
+// One ledger handle per process. A different HARNESS_STATE_DIR (tests) opens a new one.
+function ledger(): Database {
+  const key = process.env.HARNESS_STATE_DIR ?? ""
+  if (handle?.key === key) return handle.db
+  closeCore()
+  const db = openLedger()
+  seed(db)
+  handle = { key, db }
+  return db
+}
+
+export function closeCore(): void {
+  try {
+    handle?.db.close()
+  } catch {}
+  handle = null
+}
+
+// D7, D22, D40: a successful push to the default branch from inside an active worktree lands it.
+// Returns the git push's target dir and branch when the command is a real push to origin's default branch, else null.
+function pushToMain(command: string, cwd: string): { dir: string; target: string } | null {
+  let defaultBranch: string | null = null
+  const P = parse(command)
+  for (const [n, a] of P.commands.entries()) {
+    if (a[0] !== "git") continue
+    let dir = cdDir(P.dirs[n], cwd)
+    let i = 1
+    for (; i < a.length; i++) {
+      if (a[i] === "-C" && a[i + 1] !== undefined) dir = resolve(dir, a[++i]!)
+      else if (a[i] === "-c" || a[i] === "--git-dir" || a[i] === "--work-tree") i++
+      else if (!a[i]!.startsWith("-")) break
+    }
+    if (a[i] !== "push") continue
+    const pos: string[] = []
+    let dryOrDelete = false
+    let repoOpt: string | null = null
+    for (i++; i < a.length; i++) {
+      const w = a[i]!
+      if (
+        w === "--dry-run" ||
+        w === "-n" ||
+        w === "--delete" ||
+        w === "-d" ||
+        (/^-[a-zA-Z]+$/.test(w) && (w.includes("n") || w.includes("d")))
+      ) {
+        dryOrDelete = true
+        break
+      }
+      if (w === "--repo") repoOpt = a[++i] ?? ""
+      else if (w.startsWith("--repo=")) repoOpt = w.slice(7)
+      else if (w === "-o" || w === "--push-option" || w === "--receive-pack" || w === "--exec") i++
+      else if (!w.startsWith("-")) pos.push(w)
+    }
+    if (dryOrDelete) continue
+    const remote = pos[0] ?? repoOpt
+    if (remote !== "origin") continue
+    defaultBranch ??=
+      gitOut(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], dir)?.replace(/^origin\//, "") ?? null
+    const mains = new Set(["main", "master", ...(defaultBranch ? [defaultBranch] : [])])
+    const target = pos
+      .slice(1)
+      .map((r) =>
+        r
+          .replace(/^\+/, "")
+          .split(":")
+          .pop()!
+          .replace(/^refs\/heads\//, ""),
+      )
+      .find((t) => mains.has(t))
+    if (target) return { dir, target }
+  }
+  return null
+}
+
+const gitOut = (args: string[], cwd: string): string | null => {
+  const r = spawnGit(args, cwd)
+  return r.ok && r.out ? r.out : null
+}
+
+function landOnPush(env: Env): void {
+  const { db, ev } = env
+  if (toolKind(ev.toolName) !== "shell" || ev.failed) return
+  const command = String((ev.input as any)?.command ?? "")
+  if (!/\bpush\b/.test(command)) return
+  try {
+    const hit = pushToMain(command, ev.cwd)
+    if (!hit) return
+    const w = q1<{ id: string; path: string }>(
+      db,
+      "select id, path from worktrees where state = 'active' and session_id = ? and (path = ? or substr(?, 1, length(path) + 1) = path || '/') order by length(path) desc limit 1",
+      ev.session,
+      hit.dir,
+      hit.dir,
+    )
+    if (!w) return
+    // A row can outlive its folder (the tree was removed while the session lived on). Judging the push against a
+    // deleted path used to throw `ENOENT posix_spawn 'git'` into `land.failed`; skip it, and say it once an hour.
+    if (!existsSync(w.path)) {
+      const why = `worktree is gone: ${w.path}`
+      const said = q1(
+        db,
+        "select 1 as x from journal where session_id = ? and event = 'land.skipped' and reason = ? and time > ?",
+        ev.session,
+        why,
+        ev.time - 3600_000,
+      )
+      if (!said) append(db, { session_id: ev.session, event: "land.skipped", reason: why, data: { worktreeId: w.id } })
+      return
+    }
+    const head = spawnGit(["rev-parse", "HEAD"], w.path)
+    if (!head.ok || !head.out) throw new Error(`no HEAD in ${w.path}: ${head.err || "empty rev-parse output"}`)
+    const remoteRef = spawnGit(["rev-parse", "--verify", "-q", `refs/remotes/origin/${hit.target}^{commit}`], w.path)
+    if (!remoteRef.ok || remoteRef.out !== head.out) return
+    land(db, { worktreeId: w.id, pushedSha: head.out })
+  } catch (e: any) {
+    try {
+      append(db, { session_id: ev.session, event: "land.failed", reason: String(e?.message ?? e).slice(0, 500) })
+    } catch {}
+  }
+}
+
+function ensureSession(db: Database, ev: HarnessEvent): void {
+  const row = q1<{ tool: string; ended_at: number | null }>(
+    db,
+    "select tool, ended_at from sessions where id = ?",
+    ev.session,
+  )
+  if (row && row.tool !== "unknown" && (row.ended_at == null || ev.event === "session.end")) return
+  if (ev.parentSession && !q1(db, "select 1 as x from sessions where id = ?", ev.parentSession)) {
+    upsertSession(db, { id: ev.parentSession, tool: ev.tool })
+  }
+  upsertSession(db, {
+    id: ev.session,
+    tool: ev.tool,
+    parent_session_id: ev.parentSession ?? null,
+    cwd: ev.cwd,
+    repo: repoOf(ev.cwd),
+  })
+}
+
+function liveNeighbours(db: Database, ev: HarnessEvent): string[] {
+  const repo = q1<{ repo: string | null }>(db, "select repo from sessions where id = ?", ev.session)?.repo
+  if (!repo) return []
+  const rows = db
+    .query(
+      `select s.id, s.tool from sessions s
+       where s.repo = ? and s.id != ? and s.ended_at is null
+         and coalesce(s.parent_session_id, '') != ?
+         and s.id != coalesce((select parent_session_id from sessions where id = ?), '')
+         and coalesce((select max(time) from journal where session_id = s.id), 0) > ?`,
+    )
+    .all(repo, ev.session, ev.session, ev.session, ev.time - LIVE_MS) as { id: string; tool: string }[]
+  return rows.map((r) => `Session ${r.id} (${r.tool}) is also working in ${repo}. Use a worktree to change code.`)
+}
+
+// D38: render the live handoff of a repo with active worktrees; say so when another live session works there.
+function liveHandoffLine(db: Database, ev: HarnessEvent): string | null {
+  const s = q1<{ repo: string | null; cwd: string | null }>(
+    db,
+    "select repo, cwd from sessions where id = ?",
+    ev.session,
+  )
+  const main = q1<{ repo: string }>(
+    db,
+    "select repo from worktrees where state = 'active' and (repo = ? or path = ? or substr(?, 1, length(path) + 1) = path || '/') limit 1",
+    s?.repo ?? "",
+    s?.repo ?? "",
+    s?.cwd ?? "",
+  )?.repo
+  if (!main) return null
+  writeLive(db, main)
+  const other = q1(
+    db,
+    `select s.id from sessions s
+     where s.ended_at is null and s.id != ? and coalesce(s.parent_session_id, '') != ?
+       and s.id != coalesce((select parent_session_id from sessions where id = ?), '')
+       and (s.repo = ? or s.id in (select session_id from worktrees where repo = ? and state = 'active')
+            or s.id in (select owner_session_id from workstreams where repo = ? and coalesce(state, '') != 'done'))
+       and coalesce((select max(time) from journal where session_id = s.id), 0) > ?
+     limit 1`,
+    ev.session,
+    ev.session,
+    ev.session,
+    main,
+    main,
+    main,
+    ev.time - LIVE_MS,
+  )
+  return other
+    ? `Other sessions work in ${main}. Read .harness/HANDOFF.live.md (in each worktree) to see who does what, and update your own entry with \`workstream_update\`.`
+    : null
+}
+
+const joinContext = (parts: (string | null | undefined)[]): string | undefined => {
+  const t = parts.filter(Boolean).join("\n")
+  return t || undefined
+}
+
+// Runs the policies for one tool call in order. The first deny ends the chain and wins; else the first
+// hit that names a rule leads. Every policy's data goes to the journal row.
+function chain(...policies: (() => Out | null)[]): Out | null {
+  const outs: Out[] = []
+  for (const p of policies) {
+    const o = p()
+    if (!o) continue
+    outs.push(o)
+    if (o.decision.outcome === "deny") break
+  }
+  if (!outs.length) return null
+  const lead = outs.find((o) => o.decision.outcome === "deny") ?? outs.find((o) => o.ruleId) ?? outs[0]
+  const data = Object.assign({}, ...outs.map((o) => o.data ?? {}))
+  return { ...lead, data: Object.keys(data).length ? data : undefined }
+}
+
+async function route(env: Env, off: boolean): Promise<Out> {
+  const { db, ev } = env
+  switch (ev.event) {
+    case "prompt": {
+      const frozen = transferFreeze(db, ev.session)
+      if (frozen) return frozen
+      const { context, out } = handlePrompt(env)
+      // The janitor and the cgroup need the session's agent root: record it once per prompt, one /proc read.
+      if (!off) rememberAgentPid(db, ev.session)
+      const text = joinContext([
+        takeInbox(ev.session),
+        ...context,
+        off ? null : objectiveLine(db, ev.session),
+        off ? null : killedLine(db, ev.session, ev.time),
+      ])
+      const answered = hasPendingQuestion(db, ev.session) && !out.event
+      return {
+        decision: text ? { outcome: "modify", context: text, ruleId: out.ruleId ?? undefined } : ALLOW,
+        ...out,
+        event: answered ? "question.answered" : out.event,
+        data: { ...(out.data ?? {}), ...(answered ? { via: "prompt" } : {}) },
+      }
+    }
+    case "session.start": {
+      const restored = off ? null : compactState(env)
+      const text = joinContext([
+        takeInbox(ev.session),
+        ...(off ? [] : liveNeighbours(db, ev)),
+        off ? null : liveHandoffLine(db, ev),
+        off ? null : keptProcessLine(db, ev.session, ev.time),
+        restored?.text,
+      ])
+      if (!text) return allow()
+      const ruleId = restored?.ruleId
+      return allow({
+        decision: { outcome: "modify", context: text, ruleId },
+        ...(restored ? { ruleId, outcome: "inject", data: { source: "compact", chars: restored.text.length } } : {}),
+      })
+    }
+    case "session.end": {
+      db.query("update sessions set ended_at = ? where id = ?").run(ev.time, ev.session)
+      // D20: the unkept processes die with the session. The kill switch leaves them alone.
+      // Its background workers die with it: their shells too (stale-worker). Claude never kills an agent from outside.
+      if (off) return allow()
+      const deadlineMs = Date.now() + SESSION_END_BUDGET_MS
+      const workerSessions = [
+        ...new Set(
+          (
+            db
+              .query(
+                "select worker_session_id as s from workers where parent_session_id = ? and worker_session_id is not null",
+              )
+              .all(ev.session) as {
+              s: string
+            }[]
+          ).map((r) => r.s),
+        ),
+      ]
+      const killed = (
+        await Promise.all([
+          endSessionProcesses(db, ev.session, ev.time, true, "session.end", { deadlineMs }),
+          ...workerSessions.map((s) => endSessionProcesses(db, s, ev.time, false, "worker.end", { deadlineMs })),
+        ])
+      ).flat()
+      return allow(killed.length ? { data: { killed } } : {})
+    }
+    case "tool.before": {
+      const kind = toolKind(ev.toolName)
+      const base = toolData(ev)
+      const frozen = transferFreeze(db, ev.session)
+      if (frozen) return { ...frozen, data: { ...base, ...(frozen.data ?? {}) } }
+      if (kind === "question") {
+        const qs = (ev.input as any)?.questions ?? ev.input ?? {}
+        return allow({ event: "question.asked", data: { ...base, questions: qs } })
+      }
+      let o: Out | null = null
+      if (!off) o = chain(...guardsFor(kind).map((g) => () => g.run(env)))
+      return { ...(o ?? allow()), data: { ...base, ...(o?.data ?? {}) } }
+    }
+    case "tool.after": {
+      if (off) return allow({ data: toolData(ev) })
+      // The verify starts first: it is quick.
+      const worker = toolKind(ev.toolName) === "subagent" ? startVerify(env) : null
+      const o = afterTool(env)
+      try {
+        registerShellProcesses(env)
+      } catch {} // a failed lookup must never block the tool call
+      landOnPush(env)
+      if (!worker) return o
+      const context = joinContext([o.decision.context, worker.context])
+      return {
+        ...o,
+        decision: { ...o.decision, outcome: "modify", context },
+        data: { ...(o.data ?? {}), workerId: worker.workerId, ...workerStartData(env, worker.workerId) },
+      }
+    }
+    case "stop": {
+      if (off) return allow({ data: { reply: (ev.reply ?? "").slice(0, 4000) } })
+      verifyFinishedWorker(env)
+      const stopOut = await stopChecks(env)
+      if (stopOut.decision.outcome === "allow") {
+        const queued = drainQueuedAgentMessages(env)
+        if (queued) {
+          return {
+            decision: { outcome: "deny", message: queued },
+            event: "stop",
+            outcome: "allow",
+            data: { ...(stopOut.data ?? {}), agent_message_stop_delivery: true },
+          }
+        }
+      }
+      return stopOut
+    }
+  }
+}
+
+export async function decide(ev: HarnessEvent): Promise<Decision> {
+  let db: Database | undefined
+  const t0 = performance.now()
+  try {
+    db = ledger()
+    ensureSession(db, ev)
+    const prior =
+      q1<{ t: number | null }>(db, "select max(turn) as t from journal where session_id = ?", ev.session)?.t ?? 0
+    const turn = prior + (ev.event === "prompt" ? 1 : 0)
+    const off = isOff(db)
+    const env: Env = { db, ev, turn }
+
+    const procMark = agentOf(ev) && ev.event === "tool.after" ? lastProcId(db) : 0
+    let out: Out = await route(env, off)
+    // The kill switch allows every call, and the journal says what the rules would have done.
+    if (off && ev.event !== "prompt" && out.event !== "transfer.frozen")
+      out = { ...out, decision: ALLOW, reason: out.reason ?? "harness off" }
+    const base = out.decision
+
+    // Phase 7 injections ride on the call's decision. Each gets its own journal row, so "once per session" can be checked.
+    const inj =
+      base.outcome === "deny" || base.outcome === "ask"
+        ? []
+        : [
+            ...injections(env),
+            ...staleInjections(env),
+            ...runtimeInjections(env),
+            ...focusInjections(env),
+            ...agentMessageInjections(env),
+          ]
+    const sent = inj.filter((i) => !i.advise).map((i) => i.text)
+    // The outcome stays as it was: an allow that carries context is an allow with a note.
+    const d: Decision = sent.length ? { ...base, context: joinContext([base.context, ...sent]) } : base
+
+    // A stop reply goes to the journal for the waker (data.reply, 4000 chars).
+    const stopData = ev.event === "stop" ? { reply: (ev.reply ?? "").slice(0, 4000), ...(out.data ?? {}) } : out.data
+    const tag = agentData(db, ev, procMark)
+    const tagged = Object.keys(tag).length ? { ...(stopData ?? {}), ...tag } : stopData
+    const data = { ...(tagged ?? {}), ms: Math.max(0, Math.round(performance.now() - t0)) }
+    append(db, {
+      session_id: ev.session,
+      turn,
+      time: ev.time,
+      event: out.event ?? ev.event,
+      rule_id: out.ruleId ?? base.ruleId ?? null,
+      outcome: out.outcome ?? base.outcome,
+      reason: out.reason ?? base.message ?? base.context,
+      prompt_text: ev.event === "prompt" ? (ev.prompt ?? "") : undefined,
+      args: ev.input,
+      output: ev.output,
+      data,
+    })
+    for (const i of inj) {
+      append(db, {
+        session_id: ev.session,
+        turn,
+        time: ev.time,
+        event: "inject",
+        rule_id: i.ruleId,
+        outcome: i.advise ? "advise" : "inject",
+        reason: i.text,
+      })
+    }
+    return d
+  } catch (e: any) {
+    try {
+      if (db)
+        append(db, {
+          session_id: ev.session || null,
+          event: "core.error",
+          reason: String(e?.message ?? e).slice(0, 500),
+        })
+    } catch {}
+    throw e
+  }
+}

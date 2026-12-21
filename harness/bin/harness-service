@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# harness-service: run `harness serve` (the page, the waker, the jobs) as a user service (D59).
+# systemd --user on Linux, a LaunchAgent on macOS. Idempotent: a re-run with no change restarts nothing.
+# Usage: harness-service install|uninstall|status [--bun <path>] [--port <n>]
+set -euo pipefail
+
+cmd=${1:-status}
+shift || true
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+bun=$(command -v bun 2>/dev/null || true)
+# The Mac defaults to 4316: Lima forwards the VM's page to the Mac's localhost:4317, and two
+# pages on one port would clash. The passkey binds to the host name, not the port, so both work.
+if [ "$(uname)" = Darwin ]; then port=${HARNESS_PORT:-4316}; else port=${HARNESS_PORT:-4317}; fi
+while [ $# -gt 0 ]; do
+  case $1 in
+    --bun) bun=$2; shift 2 ;;
+    --port) port=$2; shift 2 ;;
+    *) echo "harness-service: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+if [ -z "$bun" ] && command -v mise >/dev/null 2>&1; then bun=$(mise which bun 2>/dev/null || true); fi
+if [ "$cmd" = install ] && [ ! -x "$bun" ]; then echo "harness-service: bun not found; pass --bun" >&2; exit 1; fi
+
+# The page serves https when the cert from harness-tls exists (src/serve/tls.ts).
+tlsdir=${HARNESS_TLS_DIR:-$HOME/.config/harness/tls}
+scheme=http
+if [ -f "$tlsdir/localhost.pem" ] && [ -f "$tlsdir/localhost-key.pem" ]; then scheme=https; fi
+
+# The service gets the installer's PATH: jobs shell out to gh, git and opencode, and a
+# user unit's default PATH has no Homebrew or mise (seen live: the waker failed on gh).
+svc_path=$(dirname "$bun"):$PATH
+label=com.alex.harness-serve
+main="$root/bin/harness-serve-run"
+# The launcher execs bun itself and resolves the applied copy at start; never pass it to bun.
+chmod +x "$main" 2>/dev/null || true
+# The launcher resolves the applied copy at every start, so `apply` makes a serve fix live with a restart.
+
+if [ "$(uname)" = Darwin ]; then
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  want=$(cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$main</string></array>
+  <key>EnvironmentVariables</key><dict><key>HARNESS_PORT</key><string>$port</string><key>PATH</key><string>$svc_path</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/harness-serve.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/harness-serve.log</string>
+</dict></plist>
+EOF
+)
+  case $cmd in
+    install)
+      mkdir -p "$(dirname "$plist")"
+      if [ -f "$plist" ] && [ "$(cat "$plist")" = "$want" ] && launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then
+        echo "no change: $plist"; exit 0
+      fi
+      launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+      # bootout returns before launchd drops the job; a bootstrap then fails with
+      # "5: Input/output error" (seen live 2026-11-26). Wait up to 10 s for it to go.
+      for _ in $(seq 1 50); do
+        launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || break
+        sleep 0.2
+      done
+      printf '%s\n' "$want" > "$plist"
+      launchctl bootstrap "gui/$(id -u)" "$plist"
+      echo "installed: $plist ($scheme://localhost:$port)" ;;
+    uninstall)
+      launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+      rm -f "$plist"; echo "removed: $plist" ;;
+    status) launchctl print "gui/$(id -u)/$label" 2>/dev/null | grep -E "state|pid" || echo "not running" ;;
+    *) echo "usage: harness-service install|uninstall|status" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+
+unit="$HOME/.config/systemd/user/harness-serve.service"
+want=$(cat <<EOF
+[Unit]
+Description=harness serve: page, waker and jobs (D59)
+
+[Service]
+ExecStart=$main
+Environment=HARNESS_PORT=$port
+Environment="PATH=$svc_path"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+)
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+case $cmd in
+  install)
+    mkdir -p "$(dirname "$unit")"
+    if [ -f "$unit" ] && [ "$(cat "$unit")" = "$want" ] && systemctl --user is-active --quiet harness-serve; then
+      echo "no change: $unit"; exit 0
+    fi
+    printf '%s\n' "$want" > "$unit"
+    systemctl --user daemon-reload
+    systemctl --user enable --now harness-serve >/dev/null 2>&1
+    systemctl --user restart harness-serve
+    echo "installed: $unit ($scheme://localhost:$port)" ;;
+  uninstall)
+    systemctl --user disable --now harness-serve >/dev/null 2>&1 || true
+    rm -f "$unit"; systemctl --user daemon-reload; echo "removed: $unit" ;;
+  status) systemctl --user is-active harness-serve || true ;;
+  *) echo "usage: harness-service install|uninstall|status" >&2; exit 2 ;;
+esac

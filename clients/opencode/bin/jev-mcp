@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// Jev (TypeSafe System One) over MCP, for any MCP client: Claude Code, OpenCode, Cursor.
+//
+// This is a thin adapter on purpose. It shells out to the `jev` script that sits next
+// to it, so the HTTP call, the API-key lookup and the model default live in exactly one
+// place, and a change to that script reaches every harness at once. The pair is
+// self-contained wherever it is cloned; bin/install.sh links both onto PATH.
+//
+// Registered as "jev" with both harnesses. Tool name: ask_jev.
+import { spawn } from "node:child_process"
+import { createInterface } from "node:readline"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const JEV = process.env.JEV_BIN ?? join(dirname(fileURLToPath(import.meta.url)), "jev")
+const LATEST = "2025-11-25"
+const SUPPORTED = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
+
+const TOOL = {
+  name: "ask_jev",
+  title: "Ask Jev",
+  description:
+    "Call this before you answer a judgement call instead of deciding in prose. " +
+    "Use it to route or pick (which lane, agent, skill, or existing record matches; " +
+    "one of N options), classify, check a yes/no claim against evidence, score " +
+    "(severity, risk, quality, priority), or gate (blocker, ready, pass). " +
+    "It returns typed answers with probabilities and confidence, so the same evidence " +
+    "gets the same answer twice and an unsure call shows up as a number. Prefer it " +
+    "whenever the answer is one of a fixed set or you need a number to branch on. " +
+    "One request carries several independent questions; they are judged in parallel " +
+    "and cannot see each other. Pass `assets` to judge an image: give a file path, " +
+    "then reference it in the state or the question. " +
+    "State leaves the machine: send a short summary, never a transcript, a " +
+    "credential, or privileged text.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      state: {
+        type: "string",
+        description:
+          "The evidence to judge: text, or JSON when the context has several parts.",
+      },
+      questions: {
+        type: "object",
+        description:
+          "Map of question ID to question. The ID is for your code only and is not " +
+          "sent to the model. Shapes: " +
+          '{"type":"noul","instructions":"yes/no question"} returns noul 0-1; ' +
+          '{"type":"choice","instructions":"pick one","criteria":{"key":"meaning"}} ' +
+          "returns choice plus probabilities and confidence; " +
+          '{"type":"score","instructions":"rate it","criteria":["low","mid","high"]} ' +
+          "returns score on that ordered scale plus probabilities and confidence. " +
+          "Put the judgment in instructions and define its possible answers in criteria.",
+      },
+      assets: {
+        type: "object",
+        description:
+          "Images for this request, keyed by a reference string you choose. Write " +
+          "the reference in the state, in a question's instructions, or in that " +
+          "question's criteria, inside backticks, and the model sees the picture " +
+          "there. Experimental: accepted by jev-1.13 and jev-1.14, and jev adds the " +
+          "images header for you. Put an image in the state when several questions " +
+          "use it; an image in instructions is sent once per question. Every asset " +
+          "must be referenced or the request fails.",
+        additionalProperties: {
+          type: "object",
+          properties: {
+            path: {
+              type: "string",
+              description:
+                "Absolute path to a PNG or JPEG on this machine. jev reads the file " +
+                "and sends the bytes, so the image never rides in the tool call.",
+            },
+            format: {
+              type: "string",
+              enum: ["png", "jpg", "jpeg"],
+              description: "Image format. Defaults to the file extension.",
+            },
+          },
+          required: ["path"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["state", "questions"],
+    additionalProperties: false,
+  },
+}
+
+function send(message) {
+  process.stdout.write(JSON.stringify(message) + "\n")
+}
+
+function reply(id, result) {
+  send({ jsonrpc: "2.0", id, result })
+}
+
+function fail(id, code, message) {
+  send({ jsonrpc: "2.0", id, error: { code, message } })
+}
+
+function runJev(payload) {
+  return new Promise((resolve) => {
+    const child = spawn(JEV, ["--raw", "-"], { stdio: ["pipe", "pipe", "pipe"] })
+    let out = ""
+    let err = ""
+    child.stdout.on("data", (chunk) => (out += chunk))
+    child.stderr.on("data", (chunk) => (err += chunk))
+    child.on("error", (error) => resolve({ code: -1, out: "", err: String(error.message) }))
+    child.on("close", (code) => resolve({ code, out, err }))
+    child.stdin.end(JSON.stringify(payload))
+  })
+}
+
+createInterface({ input: process.stdin }).on("line", async (line) => {
+  const trimmed = line.trim()
+  if (!trimmed) return
+
+  let message
+  try {
+    message = JSON.parse(trimmed)
+  } catch {
+    return
+  }
+
+  const { id, method, params } = message
+  const isRequest = id !== undefined && id !== null
+
+  if (method === "initialize") {
+    const requested = params?.protocolVersion
+    reply(id, {
+      protocolVersion: SUPPORTED.includes(requested) ? requested : LATEST,
+      capabilities: { tools: {} },
+      serverInfo: { name: "jev", title: "Jev (TypeSafe System One)", version: "0.1.0" },
+    })
+    return
+  }
+
+  if (method === "tools/list") {
+    reply(id, { tools: [TOOL] })
+    return
+  }
+
+  if (method === "tools/call") {
+    if (params?.name !== TOOL.name) {
+      if (isRequest) fail(id, -32602, `unknown tool: ${params?.name}`)
+      return
+    }
+    const args = params?.arguments ?? {}
+    const payload = { state: args.state, questions: args.questions }
+    if (args.assets && Object.keys(args.assets).length > 0) payload.assets = args.assets
+    const { code, out, err } = await runJev(payload)
+    if (code !== 0) {
+      reply(id, {
+        content: [{ type: "text", text: err.trim() || `jev exited with code ${code}` }],
+        isError: true,
+      })
+      return
+    }
+    reply(id, { content: [{ type: "text", text: out.trim() }] })
+    return
+  }
+
+  // notifications (no id) are fire-and-forget and get no response
+  if (isRequest) fail(id, -32601, `unsupported method: ${method}`)
+})

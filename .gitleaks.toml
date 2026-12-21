@@ -1,0 +1,20 @@
+title = "acastro2/setup gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known secret scrubbers, leak-check definitions, and synthetic token fixtures"
+paths = [
+  '''^scripts/leak-check\.sh$''',
+  '''^\.gitleaks\.toml$''',
+  '''^bootstrap/vm/transfer\.py$''',
+  '''^harness/src/ledger/journal\.ts$''',
+  '''^harness/src/policies/egress\.ts$''',
+  '''^skills/archify/explainer/sources\.mjs$''',
+  '''^skills/autoresearch/tests/test_screen_cmd\.sh$''',
+  '''^clients/opencode/evals/strong-lane/tf/provider\.tf$''',
+  '''^harness/tests/agents-roster\.test\.ts$''',
+  '''^harness/tests/sec-l08-jobs\.test\.ts$''',
+  '''^harness/tests/sec-l09-serve\.test\.ts$''',
+]

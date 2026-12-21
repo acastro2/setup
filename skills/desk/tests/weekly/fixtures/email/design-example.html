@@ -1,0 +1,266 @@
+<html><head><meta charset="utf-8"><style>
+:root{color-scheme:light dark;supported-color-schemes:light dark;}
+@media only screen and (max-width:600px){
+[class~="bt-card"],.bt-card{width:100% !important;}
+[class~="bt-stack"],.bt-stack{display:block !important;width:100% !important;}
+}
+@media (prefers-color-scheme: dark){
+[class~="bt-page"]{background-color:transparent !important;background-image:none !important;}
+[class~="bt-card"]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+[class~="bt-head"]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+[class~="bt-strip"]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[class~="bt-hs"]{color:#E3E5E8 !important;}
+[class~="bt-hm"]{color:#8D939B !important;}
+[class~="bt-hsig"]{color:#5CA2F0 !important;}
+[class~="bt-tp"]{color:#E3E5E8 !important;}
+[class~="bt-ts"]{color:#C3C7CC !important;}
+[class~="bt-tm"]{color:#8D939B !important;}
+[class~="bt-sig"]{color:#69AFFE !important;}
+[class~="bt-ok"]{color:#3FB950 !important;}
+[class~="bt-warn"]{color:#D29922 !important;}
+[class~="bt-box"]{border-color:#454A52 !important;}
+[class~="bt-rule"]{border-color:#2A2D32 !important;}
+[class~="bt-num"]{background-color:#E3E5E8 !important;background-image:none !important;border:1px solid #E3E5E8 !important;color:#050505 !important;}
+[class~="bt-pick"]{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[class~="bt-call"]{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[class~="bt-pill"]{background-color:transparent !important;border-color:#69AFFE !important;color:#69AFFE !important;}
+[class~="bt-alert"]{background-color:transparent !important;background-image:none !important;border-color:#D29922 !important;}
+[class~="bt-panel"]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[class~="bt-bar-hi"]{background-color:#5CA2F0 !important;background-image:none !important;}
+[class~="bt-bar"]{background-color:#2D73BE !important;background-image:none !important;}
+[class~="bt-bar-bug"]{background-color:#8D939B !important;background-image:none !important;}
+[class~="bt-axis"]{border-color:#454A52 !important;}
+[class~="bt-hi"]{background-color:transparent !important;background-image:none !important;border-color:#5CA2F0 !important;}
+}
+.bt-page[data-ogsb]{background-color:transparent !important;background-image:none !important;}
+.bt-page[data-ogab]{background-color:transparent !important;background-image:none !important;}
+.bt-card[data-ogsb]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+.bt-card[data-ogab]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+.bt-head[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+.bt-head[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+.bt-panel[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-panel[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-strip[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-strip[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-card{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+[data-ogsb] .bt-head{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+[data-ogsb] .bt-strip{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-hs{color:#E3E5E8 !important;}
+[data-ogsb] .bt-hm{color:#8D939B !important;}
+[data-ogsb] .bt-hsig{color:#5CA2F0 !important;}
+[data-ogsb] .bt-tp{color:#E3E5E8 !important;}
+[data-ogsb] .bt-ts{color:#C3C7CC !important;}
+[data-ogsb] .bt-tm{color:#8D939B !important;}
+[data-ogsb] .bt-sig{color:#69AFFE !important;}
+[data-ogsb] .bt-ok{color:#3FB950 !important;}
+[data-ogsb] .bt-warn{color:#D29922 !important;}
+[data-ogsb] .bt-box{border-color:#454A52 !important;}
+[data-ogsb] .bt-rule{border-color:#2A2D32 !important;}
+[data-ogsb] .bt-num{background-color:#E3E5E8 !important;background-image:none !important;border:1px solid #E3E5E8 !important;color:#050505 !important;}
+[data-ogsb] .bt-pick{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[data-ogsb] .bt-call{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[data-ogsb] .bt-pill{background-color:transparent !important;border-color:#69AFFE !important;color:#69AFFE !important;}
+[data-ogsb] .bt-alert{background-color:transparent !important;background-image:none !important;border-color:#D29922 !important;}
+[data-ogsb] .bt-panel{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-bar-hi{background-color:#5CA2F0 !important;background-image:none !important;}
+[data-ogsb] .bt-bar{background-color:#2D73BE !important;background-image:none !important;}
+[data-ogsb] .bt-bar-bug{background-color:#8D939B !important;background-image:none !important;}
+[data-ogsb] .bt-axis{border-color:#454A52 !important;}
+[data-ogsb] .bt-hi{background-color:transparent !important;background-image:none !important;border-color:#5CA2F0 !important;}
+</style></head><body class="bt-page" style="margin:0;padding:0;background-color:#EAEAE7;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;">3 decisions need you: scheduler move, log retention, gateway on-call.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EAEAE7" class="bt-page" style="background-color:#EAEAE7;">
+<tr><td align="center" class="bt-page" bgcolor="#EAEAE7" style="padding:24px 12px;background-color:#EAEAE7;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;">
+<table role="presentation" width="880" cellpadding="0" cellspacing="0" border="0" align="center" bgcolor="#FFFFFE" class="bt-card" style="width:880px;max-width:100%;background-color:#FFFFFE;border:1px solid #141414;">
+<tr><td bgcolor="#141414" class="bt-head" style="background-color:#141414;border-bottom:1px solid #141414;padding:22px 28px 20px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td colspan="2" class="bt-hm" style="padding:0 0 10px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#A3A3A3;"><span class="bt-hsig" style="color:#5CA2F0;">&#9679;</span>&nbsp; Weekly recap // Nov 9&#8211;13, 2026</td></tr>
+<tr>
+<td valign="bottom" class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:40px;line-height:44px;font-weight:700;letter-spacing:-1px;color:#FFFFFE;"><span class="bt-hsig" style="color:#5CA2F0;">&gt;</span> W46<span class="bt-hsig" style="color:#5CA2F0;">&#9608;</span></td>
+<td valign="bottom" align="right" class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:20px;color:#FFFFFE;">Alex <span class="bt-hsig" style="color:#5CA2F0;">&rarr;</span> Dana</td>
+</tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 0 0;"><tr><td class="bt-hm" style="border-top:1px dashed #575757;padding:12px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#A3A3A3;"><strong class="bt-hsig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#5CA2F0;">3</strong> decisions need you &nbsp;//&nbsp; <strong class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#FFFFFE;">6</strong> done &nbsp;//&nbsp; <strong class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#FFFFFE;">1</strong> blocked</td></tr></table>
+</td></tr>
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Decisions needed</h2></td></tr></table>
+<p class="bt-tm" style="margin:8px 0 0 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#575757;">Reply with the codes, for example <strong class="bt-tp" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;color:#141414;">1A 2B 3A</strong>. The marked option is my pick.</p>
+</td></tr>
+<tr><td style="padding:14px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;">
+<tr><td style="padding:14px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="28" height="28" align="center" valign="middle" bgcolor="#141414" class="bt-num" style="background-color:#141414;width:28px;height:28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:28px;font-weight:700;color:#FFFFFE;">1</td>
+<td valign="middle" class="bt-tp" style="padding-left:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">Move the nightly sync jobs to the managed scheduler before the December freeze?</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:0 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td bgcolor="#E6EEF5" class="bt-pick" style="background-color:#E6EEF5;border-left:3px solid #00539B;padding:9px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#00539B;">1A</td>
+<td valign="top" class="bt-tp" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><strong>Move now.</strong> Two days of work, done by Nov 20.<br><span class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#00539B;">&#9679; My pick</span></td>
+</tr></table>
+</td></tr>
+<tr><td class="bt-rule" style="padding:9px 12px 9px 15px;border-bottom:1px dashed #C4C4BF;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#575757;">1B</td>
+<td valign="top" class="bt-ts" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#333333;">Wait until January.</td>
+</tr></table>
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="bt-ts" style="padding:10px 16px 14px 16px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;"><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">Why //</span> the old cron host loses support on Dec 31, in the middle of the freeze.</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:14px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;">
+<tr><td style="padding:14px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="28" height="28" align="center" valign="middle" bgcolor="#141414" class="bt-num" style="background-color:#141414;width:28px;height:28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:28px;font-weight:700;color:#FFFFFE;">2</td>
+<td valign="middle" class="bt-tp" style="padding-left:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">Keep vendor log retention at 30 days, or cut it to 14?</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:0 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="bt-rule" style="padding:9px 12px 9px 15px;border-bottom:1px dashed #C4C4BF;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#575757;">2A</td>
+<td valign="top" class="bt-ts" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#333333;">Keep 30 days.</td>
+</tr></table>
+</td></tr>
+<tr><td bgcolor="#E6EEF5" class="bt-pick" style="background-color:#E6EEF5;border-left:3px solid #00539B;padding:9px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#00539B;">2B</td>
+<td valign="top" class="bt-tp" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><strong>Cut to 14 days.</strong><br><span class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#00539B;">&#9679; My pick</span></td>
+</tr></table>
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="bt-ts" style="padding:10px 16px 14px 16px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;"><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">Why //</span> no incident this year needed logs older than 7 days.</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:14px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;">
+<tr><td style="padding:14px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="28" height="28" align="center" valign="middle" bgcolor="#141414" class="bt-num" style="background-color:#141414;width:28px;height:28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:28px;font-weight:700;color:#FFFFFE;">3</td>
+<td valign="middle" class="bt-tp" style="padding-left:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">Who owns API gateway on-call after Ravi changes teams on Dec 1?</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:0 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td bgcolor="#E6EEF5" class="bt-pick" style="background-color:#E6EEF5;border-left:3px solid #00539B;padding:9px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#00539B;">3A</td>
+<td valign="top" class="bt-tp" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><strong>Priya&#8217;s team.</strong><br><span class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#00539B;">&#9679; My pick</span></td>
+</tr></table>
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="bt-ts" style="padding:10px 16px 14px 16px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;"><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">Why //</span> they already own most of the gateway routes.</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:28px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Done <span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;font-weight:400;letter-spacing:0;color:#575757;">&nbsp;6</span></h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;">
+<tr><td colspan="2" class="bt-tm" style="padding:6px 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">ARCHITECTURE</td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Event bus ADR approved. Teams can build on it now. <a href="https://example.com/pr/42" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">arch-docs#42</a></td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Tenant isolation reference design published. <a href="https://example.com/browse/PLAT-512" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">PLAT-512</a></td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Billing split reviewed. Two risks sent back. <a href="https://example.com/pr/118" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">billing#118</a></td></tr>
+<tr><td colspan="2" class="bt-tm" style="padding:12px 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">SECURITY</td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Secrets moved out of three pipelines into the vault. <a href="https://example.com/pr/77" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">infra#77</a></td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Pen-test triaged: 0 critical, 2 medium with owners. <a href="https://example.com/browse/SEC-88" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">SEC-88</a></td></tr>
+<tr><td colspan="2" class="bt-tm" style="padding:12px 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">TEAM</td></tr>
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Q1 roadmap draft out to leads for comment. <a href="https://example.com/browse/PLAT-530" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">PLAT-530</a></td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Next</h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;">
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Start the scheduler move, if you pick 1A.</td></tr>
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Final Q1 roadmap by Nov 19.</td></tr>
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Fix the two medium pen-test findings.</td></tr>
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">Write the gateway on-call handover.</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Blocked</h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F0E8" class="bt-alert" style="background-color:#F4F0E8;border:1px solid #8A5A00;margin:10px 0 0 0;">
+<tr><td class="bt-tp" style="padding:10px 14px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><span class="bt-warn" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#8A5A00;">&#9650; Blocked //</span> Partner portal SSO: no SAML certificate yet.<br><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">WAITING ON</span> <strong>Marco</strong></td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:28px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">TEAM &middot; PLATFORM INTEGRATIONS</h2></td></tr></table>
+<h3 class="bt-tp" style="margin:0;padding-top:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">Thursday carried the week: 6 of 14 merges.</h3>
+</td></tr>
+
+<tr><td style="padding:12px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="58%" valign="bottom" class="bt-stack">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">2</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" bgcolor="#3A7FCB" class="bt-bar" style="height:24px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">3</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="36" bgcolor="#3A7FCB" class="bt-bar" style="height:36px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">2</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" bgcolor="#3A7FCB" class="bt-bar" style="height:24px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-sig" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;font-weight:700;color:#00539B;">6</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="72" bgcolor="#00539B" class="bt-bar-hi" style="height:72px;background-color:#00539B;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">1</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="12" bgcolor="#3A7FCB" class="bt-bar" style="height:12px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+</tr>
+<tr>
+<td align="center" class="bt-axis bt-tm" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;text-transform:uppercase;color:#575757;">Mon</td>
+<td align="center" class="bt-axis bt-tm" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;text-transform:uppercase;color:#575757;">Tue</td>
+<td align="center" class="bt-axis bt-tm" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;text-transform:uppercase;color:#575757;">Wed</td>
+<td align="center" class="bt-axis bt-tp" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;text-transform:uppercase;color:#141414;">Thu</td>
+<td align="center" class="bt-axis bt-tm" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;text-transform:uppercase;color:#575757;">Fri</td>
+</tr></table>
+<p class="bt-tm" style="margin:6px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">PRs merged per day</p>
+</td>
+<td width="42%" valign="bottom" class="bt-stack" style="padding-left:20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;"><tr><td style="padding:12px 14px;">
+<p class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:#141414;">14</p>
+<p class="bt-tm" style="margin:0 0 10px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">PRs merged</p>
+<p class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:#141414;">6</p>
+<p class="bt-tm" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">in review, no drafts</p>
+</td></tr></table>
+</td>
+</tr></table>
+</td></tr>
+
+<tr><td style="padding:22px 28px 0 28px;">
+<h3 class="bt-tp" style="margin:0 0 8px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#141414;">Backlog shrank by 4 tickets.</h3>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Resolved</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="100%" height="14" bgcolor="#00539B" class="bt-bar-hi" style="height:14px;background-color:#00539B;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">23</td>
+</tr>
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Created</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="83%" height="14" bgcolor="#3A7FCB" class="bt-bar" style="height:14px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td><td width="17%" style="font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">19</td>
+</tr>
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Bugs</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="17%" height="14" bgcolor="#575757" class="bt-bar-bug" style="height:14px;background-color:#575757;font-size:1px;line-height:1px;">&nbsp;</td><td width="83%" style="font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">4</td>
+</tr>
+</table>
+<p class="bt-tm" style="margin:8px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#575757;">Also 18 stale tickets closed in a cleanup. Not in these numbers.</p>
+</td></tr>
+
+<tr><td style="padding:16px 28px 24px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td width="22" valign="top" class="bt-tm" style="padding:2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#575757;">&ndash;</td><td valign="top" class="bt-ts" style="padding:2px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;">Webhook retries shipped. Failed deliveries now retry 3 times. <a href="https://example.com/pr/203" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">hooks#203</a></td></tr>
+<tr><td width="22" valign="top" class="bt-tm" style="padding:2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#575757;">&ndash;</td><td valign="top" class="bt-ts" style="padding:2px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;">Partner API v2 is in review, not merged. <a href="https://example.com/pr/211" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">api#211</a></td></tr>
+<tr><td width="22" valign="top" class="bt-tm" style="padding:2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#575757;">&ndash;</td><td valign="top" class="bt-ts" style="padding:2px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;">Sam fixed the device sync timeout. <a href="https://example.com/browse/INT-341" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">INT-341</a></td></tr>
+</table>
+</td></tr>
+<tr><td style="height:28px;font-size:1px;line-height:1px;">&nbsp;</td></tr>
+<tr><td bgcolor="#141414" class="bt-head bt-hm" style="background-color:#141414;border-top:1px solid #141414;padding:14px 28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:18px;color:#A3A3A3;">
+<span class="bt-hsig" style="color:#3FB950;">&#10003;</span> Fresh data // collected Nov 13, 4:40 PM CT for Nov 9&#8211;13
+<br>
+Not fetched: Slack, Datadog // team numbers include my own work
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>

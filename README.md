@@ -1,0 +1,61 @@
+# setup
+
+This public monorepo is the only repo for personal machine bootstrap, agent harness code, skills, client config, and non-secret work config.
+It replaces `mac-bootstrap`, `alex-skills`, `opencode_config`, and `.claude` with one clean repository and fresh history.
+
+```mermaid
+flowchart LR
+  Repo[acastro2/setup] --> Sync[bin/setup-sync]
+  Sync --> Links[Named files and per-skill links]
+  Repo --> Work[profiles/work non-secret config]
+  OP[1Password den.json] --> Secrets[.secrets/KEY files]
+  Links --> Host[Local host]
+  Work --> WorkHost[Work hosts only]
+  Secrets --> Host
+  Leak[scripts/leak-check.sh] -.gates.-> Repo
+```
+
+## Layout
+
+| Path | Owns |
+| --- | --- |
+| `bin/setup-sync` | Single-writer `--ff-only` git sync script with per-repo lock |
+| `scripts/leak-check.sh` | Fail-closed scanner for secrets, internal work data, and forbidden tracked paths (scans fixtures and tests) |
+| `.gitleaks.toml` | Gitleaks config for the CI full-history secret scan (`fetch-depth: 0`) |
+| `docs/CONTRACT.md` | Unified contract, 5 invariants, profile and secrets model, migration phases |
+| `bootstrap/` | Host bootstrap scripts and package manifests |
+| `harness/` | Agent harness source and apply tooling |
+| `skills/` | Shared agent skills linked one skill at a time into `~/.agents/skills` |
+| `clients/opencode/` | Named OpenCode config files, plugins, scripts, docs, evals, and tests linked into `~/.config/opencode` |
+| `clients/claude/` | Named Claude config files linked into `~/.claude` |
+| `profiles/work/` | Non-secret work config (applied on work hosts, skipped on home Mac) |
+| `kb/` | Public personal knowledge base templates and notes |
+
+## Work profile, secrets, and leak gate
+
+`acastro2/setup` is the only repository.
+Non-secret work config (work MCPs, work rules addendum, work policy) lives in `profiles/work/`.
+Work hosts apply `profiles/work/`; home Mac skips it.
+All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
+`scripts/leak-check.sh` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
+CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
+See `docs/CONTRACT.md` for the full contract and schema.
+
+## Quick commands
+
+| Goal | Command |
+| --- | --- |
+| Check sync status without changes | `./bin/setup-sync --check [<repo-dir>...]` |
+| Fast-forward clean repos | `./bin/setup-sync [<repo-dir>...]` |
+| Apply named links for a profile | `./bin/setup-apply --profile work` |
+| Run stack health checks | `./bin/setup-doctor --profile work` |
+| Scan tracked files for secret leaks | `./scripts/leak-check.sh [<repo-dir>]` |
+| Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
+
+When `<repo-dir>` is omitted, `setup-sync`, `setup-apply`, `setup-doctor`, and `leak-check.sh` default to the repo containing the script (following symlinks), or the current git repo for `leak-check.sh`.
+
+## What not to do
+
+- Do not commit API keys, passwords, tokens, private keys, real AWS account IDs/ARNs, private IPv4 addresses, colleague emails, `.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, or `cookies.json`.
+- Do not run `git reset --hard`, `git stash`, or `git pull --rebase --autostash` in sync scripts.
+- Do not symlink whole `~/.config/opencode` or `~/.claude` directories because they hold local runtime state.

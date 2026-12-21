@@ -1,0 +1,31 @@
+{
+  "demo": "artifacts-in-90s",
+  "fps": 30,
+  "size": [1920, 1080],
+  "scenes": [
+    {
+      "id": "series-intro",
+      "kind": "clip",
+      "source": "clips/00-series-intro.mp4",
+      "speed": 1
+    },
+    {
+      "id": "create",
+      "kind": "clip",
+      "source": "clips/01-create.mp4",
+      "speed": 1
+    },
+    {
+      "id": "open-link",
+      "kind": "clip",
+      "source": "clips/02-share.mp4",
+      "speed": 1
+    },
+    {
+      "id": "series-outro",
+      "kind": "clip",
+      "source": "clips/03-series-outro.mp4",
+      "speed": 1
+    }
+  ]
+}

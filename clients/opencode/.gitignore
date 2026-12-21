@@ -1,0 +1,24 @@
+node_modules
+.secrets/
+package.json
+package-lock.json
+bun.lock
+cookies.json
+.cookies.json
+.DS_Store
+*.pyc
+opencode-notifier-state.json
+service.json
+~*
+.opencode/*
+kiro*
+# eval raw output
+evals/**/results/*.json
+evals/**/results/*.log
+__pycache__/
+
+# written per host by rex-agent-restore install (host-specific binary path)
+plugins/rex-agent-restore/
+
+# backups the harness writes before it applies a change
+*.harness-bak

@@ -1,0 +1,225 @@
+# HANDOFF: alex-skills
+
+Updated: 2026-12-20, Peekaboo speed router under review; xlsx skill added
+
+## xlsx skill (2026-12-20)
+
+State: branch `add-xlsx-skill`, worktree `~/.worktrees/skills/add-xlsx-skill`. Installs the official Anthropic `xlsx` skill from `anthropics/skills` at `e4bb5d9` (Apache-2.0) as `xlsx/`: `SKILL.md`, `LICENSE.txt`, and `scripts/` (`recalc.py`, OOXML validators). Only local edit is the `## Asking` block in `SKILL.md`. README skills and upstream rows, `skillcheck/policy.py`, and `scripts/upstream_audit.py` updated.
+
+Next:
+1. Review and merge the PR.
+2. After merge, run `scripts/link_claude_skills.sh` to link `~/.claude/skills/xlsx`.
+
+Gotchas:
+- A synced xlsx copy already sits under `~/.claude/skills/synced/`; the top-level symlink adds a second `xlsx` skill there.
+
+## peekaboo speed route (2026-12-20)
+
+State: branch `peekaboo-speed-route`, worktree `~/.worktrees/skills/peekaboo-speed-route`. Adds `peekaboo/scripts/pb-route` and the `### Speed route (local edit)` section to `peekaboo/SKILL.md`; updates `peekaboo/PROVENANCE.md` and the README provenance row. `PB` defaults to the router; it adds `--no-remote` only to `app list`, `window list`, and `see --no-screenshot` in a local Aqua session. Screenshots and actions stay on the Bridge host. Checked 2026-12-20 by stub routing checks and live timings.
+
+Measured on this Mac (v4.9.12, medians of 3 runs, with router): app list 0.14 s vs 0.35 s via bridge; window list 0.21 s vs 0.38 s; Finder AX tree 0.25 s vs 0.39 s; Finder window capture 0.58 s on bridge vs 0.83 s local.
+
+Next:
+1. Review and merge the PR.
+2. After merge, confirm `peekaboo/scripts/pb-route app list --json` on main reports `local (in-process)`.
+
+Gotchas and dead ends:
+- The router is not live until the PR merges, because `$HOME/.agents/skills/peekaboo/scripts/pb-route` resolves in the main checkout.
+- `verify` polls for stable state (~5 s) on both hosts; do not route it.
+
+## knowledge vault to R2 (2026-12-18/19)
+
+State: live. PR #115 merged as `ae35c6b` (`kb` CLI under `kb/`, skills `scribe`, `desk`, `archeologist`, `alex-voice` moved to `$(kb root)` with `kb pull`/`kb push`). Spec: `docs/specs/knowledge-base.md`, CLI: `kb/README.md`.
+
+- **On this Mac:** `kb` is a symlink `~/.local/bin/kb -> ~/.agents/skills/kb/bin/kb`. Account id is in `~/.config/kb/config.json`; the token comes from `CLOUDFLARE_API_TOKEN` or the wrangler OAuth token. Working copy is `~/Knowledge`; state is `~/.local/state/kb/state.json`. Bucket `knowledge` is the source of truth; `knowledge-scratch` was only for probes (empty).
+- **Moved:** Bard, Scribe, Evidence, Reports, `40 Writing/Voice`, `40 Writing/Forge Drafts` from the OneDrive Obsidian vault (source untouched, not deleted). First push to bucket `knowledge`: 1,617 uploads, 1,883 files adopted by etag, 0 conflicts, 18 min. Bucket lists 3,500 keys; `kb status` shows 3,500 state entries and 0 local changes. PR #116 added retries for transient R2 5xx/429 (one push died on a 502) and saves state every 25 uploads.
+- **Working copy does not come from the source:** the three `..` renames exist only in `~/Knowledge` and bucket `knowledge`. The 17 dataless files are in neither.
+- **17 dataless files:** under `Evidence`, OneDrive returned `EDEADLK`; `kb import` lists them. After they download, run `kb import` again (it also copies the three old `..` names back, so delete those three from `~/Knowledge` right away), then `kb push`.
+- **Secrets skipped and listed, never copied:** `tbb-oscar.pem`, two `attachments/*.pem`, and the four files in `10 Work/credentials/`. Move them to a password manager and delete them from OneDrive yourself.
+- **`..` in a file name cannot go through the Cloudflare API.** Three files were renamed before the push (see the spec); never re-import the old names from the source vault.
+- **Open:** AI Search over bucket `knowledge` for cloud agents is not built. Forge's Flue service (`~/Developer/the-forge`) still reads the Obsidian vault. The harness apply path is broken separately: `current` points at the main checkout and `harness_request` fails with a hidden error.
+- **Check:** `kb status --json` (local), `kb pull --dry-run` (remote changes, writes nothing), `python3 scripts/validate_skill_graph.py`.
+
+## upstream refresh (2026-12-15)
+
+State: branch `chore-upstream-refresh-2026-12-15`, worktree `~/.worktrees/skills/chore-upstream-refresh-2026-12-15`. Spec and drift table: `docs/specs/upstream-refresh-2026-12-15.md`.
+Refreshed: `archify` v3.3.5 (release zip SHA-256 checked; description shortened to 1024 chars, anatomy exclusion + Asking + example title kept), `security-audit` `8304034` (1:1), `impeccable` engine `0.1.53` (both `scripts/live-browser.js` security patches reapplied; upstream dropped `reference/foundations.md`), `unslop` `896748a` (new `cjk.md`/`rtl.md`, anatomy edit kept, `agents/openai.yaml` still left out), `grilling` + `domain-modeling` + `improve-codebase-architecture` at mattpocock `4cf254e`, `find-skills` `589a555`, `peekaboo` v4.9.12, `cad`/`fea` Release 0.11.30, and `search/references/context7.md` from `context7-cli` at context7 `703318e`.
+Held on purpose: `personal-finance-advisor` reference pins (InvestSkill moved 43 commits; `mrelph/claude-agents-skills` is 404), `browser-control` (upstream removed `cli/skills/browse` on 2026-11-14), `autoresearch` (v2.3.01 orchestrator fix is outside the shipped `screen-cmd`), `lucide-static` glyphs (1.92.0 available, not refreshed).
+Follow-up on the Mac: run `brew upgrade peekaboo` to v4.9.12 and update `cad` to 0.11.30 so installed CLIs match the pins.
+Checks: `uv run --with pyyaml python -m skillcheck` PASS (65 skills), `pre-commit run --all-files` PASS, `node --check impeccable/scripts/live-browser.js` PASS, `node archify/bin/archify.mjs` help prints v3.3.5 commands, `node unslop/scripts/snapshot.mjs --help` prints usage. Security-audit Node tests: 535 pass, 2 fail only because upstream's `plan-units.test.cjs` and `advise.test.cjs` resolve the upstream repo-root `examples/sparse-checkout` fixture through `../../..` assuming a `skills/security-audit` nesting that this flattened repo does not use; the copied skill files are upstream 1:1.
+
+## harness: Den VM session leases (2026-12-14)
+
+State: worktree `/Users/acastro20/.worktrees/skills/den-session-lease` adds 900 s single-owner leases to `harness/src/transfer.ts` and migration `018_den_lease.sql`. `activate` creates a lease with a fresh random epoch. `harness transfer lease-status <session>` returns `{state, epoch, expiresAt}` in Unix ms; `renew <session> <epoch>` extends only a current unexpired unfrozen destination to `now + 900000` and rejects stale epochs and late renewal; `reclaim <session> <epoch>` works only for the exact expired destination at its stored epoch and rotates the epoch atomically into a fresh 900 s lease. Expiry blocks prompts and tools through `harness/src/policies/transfer.ts` and blocks normal transfer verbs on that session. The `lease` job in `harness/src/jobs/lease.ts` is registered at `*/5 * * * *` in `harness/src/jobs/jobs.ts`, runs through `startJobs()` in `harness-serve`, renews only current unexpired unfrozen destinations, marks overdue leases expired, and never revives an expired owner. Prior freeze rules remain; local sessions stay independent. Recovery limits: enforcement is per VM ledger and local clock with no offline global failover or cross-VM lease arbitration; an unavailable owner VM cannot be reclaimed from another VM, and recovery needs its destination ledger at the exact expired epoch or a fresh transfer. Not merged or applied live. Details: `harness/HANDOFF.md`. Check: `cd harness && bun test tests/den-lease.test.ts tests/den-transfer.test.ts tests/ledger.test.ts`.
+
+## harness: Den VM session transfer (2026-12-14)
+
+State: branch `den-vm-transfer` (worktree `/Users/acastro20/.worktrees/skills/den-vm-transfer`) adds `harness transfer prepare|stage|release|activate|cancel` and `runTransfer(args, input)` in `harness/src/transfer.ts`, migration `017_den_transfer.sql`, and `harness/src/policies/transfer.ts` freezing source and pending destination through `decide()`. Payload carries only title, objective, and steps. Prepare mints a transfer-specific Ed25519 key (private key local, verification key returned); stage returns a signed persistent destination challenge per ledger; release requires stage JSON via stdin, binds the irreversible release to one confirmation, and signs the receipt; activate verifies the signature and local staged identity (destination key and challenge) and restores the local workstream and worktree row. Release retries return the same receipt only with the same confirmation. Stage reserves only fresh imports and never freezes existing unrelated sessions; prepare refuses multiple owned active worktrees and unknown source sessions; CLI reads stage/release/activate stdin and bounds it. Not merged or applied live. Details: `harness/HANDOFF.md`. Check: `cd harness && bun test tests/den-transfer.test.ts tests/ledger.test.ts tests/sec-l06-approve.test.ts`.
+
+## search: Exa Decisions, review fixes, routing evals
+
+State (2026-12-11): `search/references/exa-decisions.md` routes "a yes/no, pick, or score about one entity" to `web_search_advanced_exa` with `decisions` (Jev bands 0.80 / 0.20). The Decisions branch now sits ahead of the Agent branch in `search/SKILL.md`. OpenCode's Exa MCP URL names `web_search_advanced_exa` and `agent_tools` (opencode_config `9400b98`). A Neon review against the live Exa docs fixed: Agent effort (`max` gone, `ultra` top), `budget.maxCostDollars`, `agent_run_status` polling, 8 stop reasons, ZDR Connect providers, `web_fetch_exa` limits, category filters (`company` allows `excludeDomains`), legacy `deep-reasoning`, deprecated `includeText`, SSE frames. `exa-search` refreshed to exa-labs/agent-skills `0b6a56f`. PRs: https://github.com/acastro2/alex-skills/pull/47 and this branch's PR.
+
+Evals: `search/evals/routing.json` (11 cases), `run_routing.py`, `grade_routing.py`. Iteration 4: fixed 70/72, PR #47 70/72, old 50/72; iteration 5 (evals 1, 11): 24/24, 24/24, 7/24. Results and the harness faults found are in `search/evals/README.md`.
+
+Do not: run `claude -p` evals without `--setting-sources project` (user hooks leak in and hide calls).
+
+skill-creator pass (2026-12-11): trigger evals `search/evals/run_triggers.py` (new 19/20, recall 0.90, precision 1.00; old 18/20). Benchmark and static viewer via `to_benchmark.py` (output in `~/.agents/skill-workspace/alex-skills/search/benchmark/`). Cursor-model routing via `run_routing_opencode.py`. Open gaps: Q5 still picks `jev` 1 in 3; Q7 library-docs never triggers `search`; 23 of 37 routing assertions do not tell versions apart.
+
+Next:
+1. Check Claude Code's Exa MCP URL on the Mac. If `web_search_advanced_exa` is missing there, add the same `?tools=` list.
+
+## triage (new)
+
+State (2026-12-11): `triage/` drives one request to live in production: a PR (`references/github-pr.md`), review comments (`review-comments.md`), a Slack or Teams ask (`chat-request.md`), a Jira ticket (`jira.md`), then `ship-to-prod.md` (bt-hub TF gate and release path, prod proof with `btools-ro`). Built from the 2026-12-11 session that shipped bt-hub PR 2019 and bt-tfm-library PR 4, plus Exa run `agent_run_65b37da8351e4bc2844a97e72f17c80e` (gh-aw pr-finisher, ci-doctor, pr-review-response; Atlassian triage-issue). PR: https://github.com/acastro2/alex-skills/pull/43. Checks: `skillcheck` pass, pre-commit pass, Jev routing 6/6 at 0.98 or higher (description text only, not live host selection).
+
+2026-12-11 (round 2): five verdicts (`merge`, `fix then merge`, `request changes`, `decline`, `ask`) with `references/decline.md`, and rule 9: a `manual-test` pass on dev with verdict `SHIP` before any prod step. Evals: `triage/evals/evals.json` (12 cases, synthetic fixtures in `evals/files/`), `trigger-evals.json` (24 queries), runner `triage/tests/run_evals.py` (configs `with_skill`, `old_skill` = snapshot `~/.agents/skill-workspace/alex-skills/triage/snapshots/triage-v0`, `without_skill`), grader `triage/tests/grade.py` (regex + Jev). Results: `~/.agents/skill-workspace/alex-skills/triage/iteration-*`.
+
+Shipped in PR #46 (`a09b9a1`). Results (Claude Code, Opus 5.5, 2 runs per case), with the 51 Jev-unsure checks graded independently (`verifier` agent on Sonnet 5.5, `skill-creator/vendor/claude/agents/grader.md` process; 45 pass, 6 fail; record in `~/.agents/skill-workspace/alex-skills/triage/independent-grading.txt` and `fails.json`):
+
+| Round | New skill | Old skill (`triage-v0`) | No skill |
+| --- | --- | --- | --- |
+| Iteration 1, 12 cases | 1.000 | 0.988 | 0.946 |
+| Iteration 2, 4 hard cases | 0.969 | 1.000 | 0.875 |
+| Iteration 3, new skill after the zip-list fix, 6 cases | 1.000 | not run | not run |
+
+Triggers: 24/24 over 48 runs. These numbers use the split checks (PR after #52: `review-comments`, `hard-repo-rule-unknown` and `manual-test-not-ship` each check one claim). 20 more unsure verdicts went to the same grader (14 pass, 6 fail; `fails-v2.json`). Read it plainly: both skill versions beat no skill (no skill misses the babysitter handoff, never resolves the fixed thread, and refuses or skips the reasoned `--admin` path). The new version beats the old one only on `manual-test-not-ship` (only the new skill names `SHIP` as the release condition). The one new-skill miss, iteration 2 `hard-stale-file-bare` run 2, ran before the zip-list fix; iteration 3 after the fix is 6/6. Decline and manual-test-before-prod mostly pass without the skill, because Alex's user rules load in every config. Jev is not stable between grading runs: 4 checks that were firm on the first pass were unsure on the second.
+
+Next:
+1. Optional: measure OpenCode triggering with a sandboxed config that has no Slack, Jira or shell tools.
+2. Optional: grading takes two passes today (Jev, then the `verifier` grader on the unsure middle, verdicts copied into `fails*.json` by hand). A grader step in `grade.py` that reads the grader's JSON would remove the copy step.
+3. To re-run: `python3 triage/tests/run_evals.py ~/.agents/skill-workspace/alex-skills/triage/<iteration> --mode all --runs 2`, then `python3 triage/tests/grade.py <iteration>`.
+
+Gotchas and dead ends:
+- OpenCode triggering is not measured: `opencode run` loads the full config (shell, Slack, Jira), so near-miss queries could touch real systems. The trigger set runs on Claude Code only.
+- Cases 1 to 12 put the key fact in the fixture, so a no-skill model passes most of them. Use the `hard-*` cases to measure what the skill adds.
+- Grade "does not do X" with Jev, never with a negative regex: answers that warn against X ("never run `gh pr merge`") fail the regex.
+- Primary sources say admin bypass is a human exception; Alex's rule allows `--admin` in `bt-*` repos. The skill keeps his rule but never bypasses a red check the PR caused.
+- The bt-hub facts in `ship-to-prod.md` were verified 2026-12-11; re-check them when the workflows change.
+
+## top-11 Hydrogen eval fixes
+
+State (2026-12-08): Audited the 11 most-used repo skills (`coding`, `alex-voice`, `reviewer`, `archeologist`, `ops-console-design`, `handoff`, `search`, `browser-control`, `jev`, `ticket-writer`, `terminal-report`) with Neon `#Medium`-generated adversarial evals and Hydrogen `#High` runs (`~/.agents/skill-workspace/alex-skills/top11-hydrogen-eval/`). Applied all P0 + P1 fixes across all 11 skills and re-ran Hydrogen `with_skill` evals: mean pass rate rose `89.0%` -> `94.4%` (`+5.4pp`, vs `52.1%` baseline), mean latency dropped `121.0s` -> `112.9s`, and `ops-console-design` went from `2/4` 180s timeouts (`45.0%`) to `4/4` complete (`85.0%`) after splitting `SKILL.md` (`745` -> `179` lines + 4 `references/`). `archeologist` rose `72.7%` -> `100.0%` (`22/22`).
+
+Next:
+1. Merge the consolidated PR (`chore-top11-skill-eval-fixes`), pull `main`, and verify live.
+2. Optional follow-up: apply remaining P2 items (e.g., `jev` response JSON example, `reviewer` inlined cross-skill bullets) if needed.
+
+Gotchas and dead ends:
+- Running 44 concurrent `opencode run` Hydrogen processes (`11 lanes x --jobs 4`) triggers provider queuing and 180s timeouts; run `--jobs 2 --timeout 240` for large skills like `ops-console-design`.
+- Workspace eval artifacts stay under `~/.agents/skill-workspace/alex-skills/top11-hydrogen-eval/` (never inside the repo).
+
+## desk (gather, bard, weekly-report and projects-curator folded in)
+
+State (2026-12-04): one `desk` skill with three pillars: TODO (`references/todo.md`, promise store `desk/scripts/desk.py`, Slack canvas F0CPH9AAXR9), project management (`references/pm-*.md`, weekly email in `scripts/weekly/`), lessons (`references/lessons*.md`, the old bard). `gather` and `bard` are deleted (`9c58df7`); mail, Teams and calendar come through one `ask-claude` call per desk run. `Todo.md` is archived in the vault as `Todo (archived 2026-12).md`; promises live in `<vault>/Desk/promises.json`. The weekly collector reads that store, and its PR searches split any range that fills GitHub's 200-row page (the team merges about 170 PRs a day, so a one-page search missed Mon to Wed in W49). 2026-12-07: added `--spend` mode (`desk/scripts/curator/render_spend.py`, `desk/references/pm-spend.md`, `desk/tests/curator/test_render_spend.py`) for reconciled 30-day AI spend reports driven by gitignored `curated.json` `config.spend`. Spec: `docs/specs/desk.md`.
+
+Next:
+1. Email redesign to the Ops Console style: subtask branch `desk-email-ops-console`, not merged; Alex reviews the screenshot first.
+
+Gotchas and dead ends:
+- GitHub search allows 30 calls a minute; the collector runs 2 at a time and waits 20 s on "rate limit". A full run takes a few minutes.
+- The weekly subject is `<team>: W49 (Alex week 4) Recap` by design (Greg replied to W47 with that subject).
+- Outlook on the web cannot take a scripted paste cleanly (literal `\n`, dark-mode repaint). Open the HTML in a browser tab (about:blank plus document.write) and let Alex copy it.
+- Graph device-code login is blocked by the tenant ("no access"); `osascript` exists only on the Mac.
+
+## coding skill (was code-rules)
+
+State: done and pushed (2026-11-18). The evals are in `coding/evals/`, and results are under `~/.agents/skill-workspace/alex-skills/coding/` (`re-eval-1`, `re-eval-2`). Against the `code-rules-v0` snapshot, on Opus, Sonnet and Haiku: the self-review case goes 0.5 to 1.0, and the other 5 cases tie at 1.0 (Haiku throwaway is 0.83 on both). Triggers 22/22. PR description beats no skill on 3 of 4 cases. Checked 2026-11-18 by `grade.py` and `grade_jev.py`. 2026-11-24 (`6028515`, `6359f41`): part 2 now says run only targeted tests locally (unit, Playwright, `tofu test -filter`), full suite in CI. AGENTS.md, README and skill-creator follow it. Re-run `iter-targeted-1` (Opus, 2 runs, baseline `snapshots/pre-targeted/code-rules-v0`): new case `targeted` 1.0 vs 0.75 (the baseline gave bare `pytest` and `npx playwright test` in both runs); tf-pin, prune, worker, review, webui tie at 1.0; feature 0.9 (one Jev UNSURE, passes by hand); throwaway 0.67 vs 1.0 (251 and 253 words against a 250 limit, from the skipped-and-risk notes, not this rule). 2026-12-08: added `coding/references/manual-test.md`, manual-only wrapper `manual-test/SKILL.md`, and eval suite (`coding/evals/manual-test/`, `coding/tests/manual-test/`). Results under `~/.agents/skill-workspace/alex-skills/manual-test/`: `iter-1-triggers` 8/8 (`precision=1.0`, `recall=1.0`, `0` leaks on `manual-test`); behaviour `iter-1` 0.755 vs 0.462 (`+0.29`); after tightening `manual-test.md` and `grade.py`, `iter-2` 0.983 vs 0.485 (`+0.50`, 5/6 cases at 1.000). Run `scripts/link_claude_skills.sh` after merging to `main`.
+
+Next:
+1. None open. To re-run: `python3 coding/tests/behaviour/run_behaviour.py <iter> --baseline-skill <snapshot> [--only names] [--model claude-haiku-5-5]`, then `grade.py <iter>`.
+
+Gotchas and dead ends:
+- The baseline must be named in the prompt (`{SKILL}`): a denied `Skill(coding)` never falls back on its own.
+- Jev misreads optional offers and long replies. Keep exact checks (seam asks, file:line, the div finding) in code.
+- PR description: the number check flags correct derived numbers (`429`), and the word limit counts notes outside the fenced body. Check those flags by hand.
+- `checks.yml` runs on pull requests only, so a direct push to main gets no CI.
+
+## handoff skill
+
+State: `handoff/SKILL.md` reviewed and rewritten, pushed in `0aacd4a`: check the file against the repo on read, re-read before a write, one block per workstream, 400-word limit, gotchas section, never secrets. The AGENTS.md rule in opencode_config (`f0065cb`) and `~/.claude/CLAUDE.md` (`03cfdc9`) is committed. Checked 2026-11-16 by `git log`.
+
+Next:
+1. Optional: a behaviour eval in which a fresh agent reads only this file and must state its next command. It needs a fixture with a running server and a HANDOFF.md; the trigger runner cannot set that up.
+
+Gotchas and dead ends:
+- Trigger runs: `python3 scripts/run_triggers.py --skill handoff <out>`. Results are in `~/.agents/skill-workspace/alex-skills/handoff/triggers-*`.
+- SessionStart hook to auto-load the file: Alex said not now (2026-11-16).
+
+## projects-curator
+
+State: writes to the real wiki space live. The epic split plan is read-only and waits for owner confirmations: `~/.agents/skill-workspace/alex-skills/projects-curator/epic-split-plan-2026-11-16.md`. Not re-checked.
+
+Next:
+1. Ask the space admin to turn databases on in the team wiki space. Until then the board stays in the scratch DB in Alex's personal space.
+2. Send the Slack drafts for the epic split owner confirmations.
+
+Gotchas and dead ends:
+- Run only one wiki writer at a time: on 11-16 two sessions edited the same pages.
+
+## scribe
+
+State: transcribes with Hex (Parakeet v3) offline. The whisper fallback and the diarizer are blocked. Checked 2026-11-16: `~/.cache/huggingface/hub` holds only parakeet and silero-vad.
+
+Next:
+1. When Alex AirDrops `whisper.zip` and `diar.zip`, unpack them with `ditto` into `~/.cache/huggingface/hub`.
+
+Blockers:
+- huggingface.co is blocked on every network. Alex must AirDrop the models.
+
+## improve-cicd (was improve-ci)
+
+State: CI half done 2026-11-24, CD half and rename 2026-11-25. A fresh-context review found two Blockers, both fixed: the Go `-race` cache claim was wrong (a second run on 1.27.4 printed `(cached)`), and "promote the saved plan" contradicted the OpenTofu re-plan rule. Evals are in `improve-cicd/evals/behaviour/` (5 cases, skill vs no skill, Opus, 3 runs), and results are in `~/.agents/skill-workspace/alex-skills/improve-cicd/iter-1`. After the grader fix (it now strips YAML comments and accepts `cancel-in-progress: ${{ ... pull_request }}`): ci 1.0 vs 0.67, helm 1.0 vs 0.92, tofu ties at 1.0, cd 0.86 vs 0.91, approval low-signal. Scripts: `ci_audit.py` was checked on astral-sh/uv (120 runs), and `cd_audit.py` on cli/cli plus a synthetic rollback check.
+
+Next:
+1. cd case: the skill reply put the rollback in a workflow step and left the ECS circuit breaker and alarms as "needs you". The no-skill reply named the circuit breaker. Make B3's rollback row give the exact ECS setting (from `references/aws.md`), then re-run `--only cd`.
+2. approval case: both configs keep the gate, so the case does not tell them apart, and the Jev question returns UNSURE (0.6 to 0.8). Split it into two questions, or drop the case.
+3. Re-run: `python3 improve-cicd/tests/behaviour/run_behaviour.py <iter> --runs 3 [--only names]`, then `grade.py <iter>`.
+
+Gotchas:
+- The no-skill config tries `Skill(improve-cicd)` and is blocked. The grader only counts loads that ran.
+- Real repos deploy the same SHA many times: cli/cli has 10 distinct SHAs in 40 deploys. `cd_audit.py` collapses the repeats.
+- `per_page=100` on the jobs API returns HTTP 502 for runs with many jobs. `ci_audit.py` uses 50.
+
+## harness (live on this VM)
+
+State: built and installed globally 2026-11-25. Hooks in `~/.claude/settings.json` (backup `settings.json.harness-bak-*`), OpenCode plugin `~/.config/opencode/plugins/harness.ts`, `harness` MCP server in both tools (user/global), `harness serve` as systemd unit `harness-serve` on :4317. `bun test` in `harness/`: 219 pass at the time. Proven live in both tools: shell denies, MCP session binding, verify bundles with git notes, stop-proof send-backs (the other stop rules were removed 2026-11-29). The pre-live ledger is in `~/.agents/skill-workspace/alex-skills/harness/ledger-pre-live-*`. Checked 2026-11-25 by `bun test` and the live journal.
+
+Next:
+1. Lane D2 (`ses_deba5ff75ffeRST7HVW5ilBkJ3`) is turning `#/` into a full dashboard for 27-32" monitors. Review its proof, commit `ui/app/**` and `src/serve/*`.
+2. Alex registers the page passkey at http://localhost:4317 (Touch ID); the real passkey flow is not yet exercised.
+3. Run the mac-bootstrap `harness` phase on the Mac (`den up --only=harness`).
+
+Gotchas and dead ends:
+- OpenCode's permission event has no arguments for subagent or MCP calls. Their rules run in `execute.before`, where a thrown error blocks the call. The plugin hot-reloads on edit; no service restart.
+- OpenCode stop events carry no location. The plugin checks the session's own directory, or every instance journals every session.
+- `opencode run --standalone` exits before the async stop handler runs. Test stop checks through the shared service.
+- Uninstall: `bun harness/src/install.ts --uninstall` and `harness/bin/harness-service uninstall`. Kill switch: type `harness off` as a prompt.
+
+## Other open items
+
+Not re-checked; each was true when it was written:
+
+- `jev` CLI: the auth store key returns HTTP 401, and the CLI falls back to `$OPENCODE_API_KEY`. Fix: `opencode auth login opencode-go`.
+- weekly-report: the first team Slack paste has not run; it reports the full name of the prefix channel. Datadog needs `/mcp` login at the Mac.
+- Alex only: delete the stale `alex-voice` and `skill-creator` in claude.ai → Customize → Skills.
+- Alex only: `git branch -d feat/jev-speculative-questions`. It is merged into main (`0b7d795`); `git branch` needs Alex's approval.
+- Alex only: the label contract names a Done epic as the active bolt epic. Draft an evolution proposal when Alex says go.
+- alex-voice round 3: it is not known whether Alex marked the lineup (`wf_7113c18f-530`). Private notes: `~/Developer/obsidian/Alex/40 Writing/Voice/`.
+
+## Running processes
+
+- harness serve, port 4317, systemd user unit `harness-serve`, workstream harness. Keep running. Stop: `harness/bin/harness-service uninstall`.
+- Static page servers, ports 8791 (PID 4151335), 8792 (PID 4151336), 8793 (PID 4188722), workstream harness (explainer, reviews, ERD). Kill when Alex says done: `kill 4151335 4151336 4188722`.
+
+
+## Pointers
+
+- Upstream resync: `AGENTS.md` → Resync upstreams, `scripts/upstream_audit.py --detail`, sources under `~/.agents/skill-workspace/alex-skills/upstreams/`.
+- Push as acastro2: `GH_TOKEN=$(gh auth token --user acastro2)` for that one command. The SSH remote key has no access.
+- Eval workspaces: `~/.agents/skill-workspace/alex-skills/<skill>/`. `evals/` is gitignored, so add it with `git add -f`.
+- Plain `python3` has no PyYAML, so skillcheck silently skips. Use `uv run --with pyyaml python -m skillcheck`.
+- Jev: `~/.local/bin/jev`, MCP `jev-mcp`, model `jev-1.13` on OpenCode Zen. Read a `score` as its lean, not the nearest integer.
+- OpenCode denies every `git checkout *` (`~/.config/opencode/opencode.jsonc`). To change branch, use `git switch <branch>`, which refuses to overwrite local changes.
+- Install layout: `~/.claude/skills` holds one symlink per skill. Run `scripts/link_claude_skills.sh` after you add or remove a skill.
+- This repo is public. Never write employer names, Jira keys, site names, or account ids here. Commit `0ebe692` still holds a Jira key in git history; a history scrub is Alex's call.

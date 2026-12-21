@@ -1,0 +1,19 @@
+// Non-secret work profile OpenCode overlay.
+// Applied only when SETUP_PROFILE=work (`bin/setup-apply --profile work`).
+// Keep all real credentials in 1Password den.json -> .secrets/<KEY>.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "~/.opencode/WORK.md"
+  ],
+  "mcp": {
+    // Example work MCP placeholder (replace with real non-secret endpoint on work hosts):
+    // "example-work-mcp": {
+    //   "type": "remote",
+    //   "url": "https://example.invalid/mcp",
+    //   "headers": {
+    //     "Authorization": "Bearer {file:~/.config/opencode/.secrets/WORK_MCP_TOKEN}"
+    //   }
+    // }
+  }
+}

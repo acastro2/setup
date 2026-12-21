@@ -1,0 +1,17 @@
+/* ---- theme toggle ---- */
+.theme-btn{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;flex:none;transition:transform 80ms cubic-bezier(.2,.8,.2,1)}
+.theme-btn:active{transform:translateY(1px) scale(.96)}
+@media (pointer:coarse){.theme-btn{width:44px;height:44px}}
+.theme-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.theme-btn .core,.theme-btn .rays line{transform-box:view-box;transform-origin:12px 12px;transition:transform 220ms cubic-bezier(.6,0,.2,1),opacity 150ms}
+.theme-btn .rays line{transition-delay:calc(var(--i)*18ms + 120ms)}
+.theme-btn .core{transition-delay:120ms}
+.theme-btn .moon{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 220ms cubic-bezier(.4,0,1,1)}
+.theme-btn[aria-pressed="true"] .core{transform:scale(.4);opacity:0;transition-delay:0ms}
+.theme-btn[aria-pressed="true"] .rays line{transform:scale(.45);opacity:0;transition-delay:calc(var(--i)*18ms)}
+.theme-btn[aria-pressed="true"] .moon{stroke-dashoffset:0;transition:stroke-dashoffset 360ms cubic-bezier(.6,0,.2,1) 140ms}
+.theme-btn.fixed{position:fixed;z-index:80;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(16px,env(safe-area-inset-right,0px))}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:theme-reveal 360ms cubic-bezier(.6,0,.2,1)}
+@keyframes theme-reveal{from{clip-path:circle(0 at var(--vx,100%) var(--vy,0))}to{clip-path:circle(150vmax at var(--vx,100%) var(--vy,0))}}
+@media (prefers-reduced-motion: reduce){.theme-btn *{transition:none!important}::view-transition-new(root){animation:none}}

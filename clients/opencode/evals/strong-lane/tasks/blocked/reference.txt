@@ -1,0 +1,1 @@
+BLOCKED: a per-call currency needs a new charge() parameter and a new Receipt field, and the contract freezes both the signature and the Receipt fields.

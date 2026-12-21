@@ -1,0 +1,105 @@
+# Lima VM for coding agents: this is the dev box. The Mac is the window, the
+# keys, the browser and the VM host; code runs here.
+#
+# Boundary, by design:
+#   - no host folders:   mounts: [] means nothing in ~/.config, ~/.ssh or
+#                        ~/Library is reachable; code lives in VM-owned clones
+#                        that travel through GitHub, so the Mac never runs a
+#                        file the VM wrote.
+#   - no SSH agent:      ssh.forwardAgent: false. The guest holds its own gh
+#                        login instead of borrowing the Mac's 1Password agent.
+#   - SSH over vsock:    the guest's ssh.socket also listens on vsock::22 so
+#                        Lima's host agent dials guest vsock:22 instead of
+#                        gvisor's port forwarder (host->guest only; opens no
+#                        path from the VM to the Mac).
+#   - it does get:       every API key from den.json (mode 600) and the Mac's
+#                        browse relay through the vm-up tunnel, on purpose.
+#
+# Usage:
+#   den up --only=vm                       # create, size, start, provision
+#   limactl start agent                    # boot by hand
+#   ssh lima-agent                         # ~/.ssh/config includes ~/.lima/*/ssh.config
+#   limactl stop agent                     # RAM back to the Mac
+#   den vm rebuild                         # throw the whole box away
+
+vmType: vz
+os: Linux
+arch: aarch64
+
+cpus: 4
+memory: 8GiB
+disk: 40GiB
+
+# No shared folders. VS Code edits the clones over Remote-SSH.
+mounts: []
+
+images:
+  # Ubuntu 24.04 LTS, aarch64. Lima fills in the digest on first create.
+  - location: "https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+
+# Decision: Lima mirrors guest localhost ports 1024-9999 onto the Mac's
+# 127.0.0.1 on purpose, so a dev server started in the VM opens in the Mac
+# browser with no extra flag. Everything else is ignored (escape path U7 in
+# docs/den/JAILBREAK.md): Lima's built-in fallback mirrors 1-65535, so a VM
+# process could squat a Mac ephemeral port (49152-65535) that a Mac CLI login
+# waits on. Order matters: the first matching rule wins, so the ignore-all rule
+# must be last. 19988 is the browse relay and is ignored because the Mac owns
+# it: `rex forward -R` brings it INTO the guest, and mirroring it back makes a
+# loop that grabs the port before the Mac relay can bind it.
+portForwards:
+  - guestPort: 19988
+    ignore: true
+  - guestPortRange: [1024, 9999]
+  - guestIP: 0.0.0.0
+    guestIPMustBeZero: false
+    proto: any
+    ignore: true
+
+# The guest runs untrusted agents. host.lima.internal maps to the Mac's
+# 127.0.0.1, so without this they reach every Mac loopback service. Needs
+# Lima >= 2.3 and vmType: vz. Escape path U1 in docs/den/JAILBREAK.md.
+networkOpts:
+  hostLoopback: false
+
+# The guest signs in to GitHub itself; the Mac's 1Password agent stays home.
+ssh:
+  forwardAgent: false
+  loadDotSSHPubKeys: true
+
+# Docker Engine is the container runtime (den installs it). Lima's own
+# rootless containerd + nerdctl would be a second stack on every boot.
+containerd:
+  system: false
+  user: false
+
+provision:
+  # Bind sshd to AF_VSOCK port 22 alongside TCP 22 so Lima (>= 2.0, vz) proxies
+  # SSH over vsock instead of gvisor's port forwarder (Lima PR #3979). Ubuntu
+  # 24.04 ships systemd 255 (auto-bind starts in 256). Needs Lima >= 2.0 for
+  # `mode: yq` (PR #3892). systemd.socket(5): an extra ListenStream= in a
+  # drop-in appends without replacing 0.0.0.0:22 / [::]:22.
+  - mode: yq
+    path: /etc/systemd/system/ssh.socket.d/vsock.conf
+    format: ini
+    expression: |
+      .Socket.ListenStream="vsock::22"
+  - mode: system
+    script: |
+      #!/bin/bash
+      # Lima runs provision scripts on EVERY boot. Run the apt work once:
+      # repeating it slows each start, and den owns the rest.
+      set -eux
+      # The Rex server and vault sync are systemd --user units, so the user
+      # manager must run without a login. Linger by file, not loginctl, so
+      # this works before logind answers D-Bus.
+      mkdir -p /var/lib/systemd/linger
+      touch "/var/lib/systemd/linger/{{.User}}"
+      MARKER=/var/lib/lima-agent-provisioned
+      [ -f "$MARKER" ] && exit 0
+      export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+      apt-get update
+      apt-get install -y git curl ca-certificates unzip jq ripgrep fd-find fzf build-essential \
+        bubblewrap socat python3 python3-pip
+      ln -sf "$(command -v fdfind)" /usr/local/bin/fd || true
+      touch "$MARKER"

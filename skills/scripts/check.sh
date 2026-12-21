@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Is this repo green? One command, one exit code.
+#
+#   scripts/check.sh            # the rules, then every offline test suite
+#
+# Each suite keeps its own interpreter and dependencies: three run under pytest, two under
+# unittest, and scribe needs pyusb. That is why
+# this is a script and not one pytest invocation: the interpreter is the thing that varies,
+# so the script owns it in one place.
+#
+# Nothing here touches the network and nothing here writes to the repo.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 2
+
+UV="${UV:-uv}"
+
+if ! command -v "$UV" >/dev/null 2>&1; then
+  echo "check: uv is required (https://docs.astral.sh/uv/). Set UV=/path/to/uv to point at it." >&2
+  exit 2
+fi
+
+steps=0
+failures=0
+
+step() { printf '\n== %s\n' "$*"; steps=$((steps + 1)); }
+run() { step "$*"; "$@" || failures=$((failures + 1)); }
+run_in() { local dir="$1"; shift; step "$* (in $dir)"; ( cd "$dir" && "$@" ) || failures=$((failures + 1)); }
+
+# --- rules ---------------------------------------------------------------------
+run "$UV" run --with pyyaml==6.0.4 python -m skillcheck
+
+# --- tests ---------------------------------------------------------------------
+run "$UV" run --with pytest==9.2.0 --with pyyaml==6.0.4 --with requests==2.34.2 python -m pytest scripts/tests -q
+run "$UV" run --with pytest==9.2.0 --with requests==2.34.2 python -m pytest browser-cookie-auth/tests -q
+run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/lessons -q
+run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/weekly -q
+run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/test_desk.py -q
+run "$UV" run --with pytest==9.2.0 --with pyusb==1.3.1 python -m pytest scribe/tests -q
+run python3 -m unittest discover -s coding/tests -p 'test_*.py'
+run python3 -m unittest discover -s desk/tests/curator -p 'test_*.py'
+# Apple Events exist only on macOS and the suite raises by design elsewhere, so skip it
+# rather than fail the gate on a Linux runner.
+if [ "$(uname -s)" = "Darwin" ]; then
+  run python3 -m unittest discover -s browser-apple-events/tests -p 'test_*.py'
+else
+  echo "== browser-apple-events: skipping (Apple Events need macOS)"
+fi
+run python3 -m unittest discover -s alex-voice/tests -p 'test_*.py'
+run_in m365/scripts python3 -m unittest tests
+run bash autoresearch/tests/test_screen_cmd.sh
+if command -v bun >/dev/null 2>&1; then
+  run_in harness bun check
+  run_in harness bun lint
+  run_in harness bun fmt --check
+  run_in harness bun test
+else
+  echo "== harness: skipping (bun not installed)"
+fi
+
+# --- verdict -------------------------------------------------------------------
+printf '\n'
+if [ "$failures" -ne 0 ]; then
+  printf 'FAIL: %s of %s step(s) failed\n' "$failures" "$steps"
+  exit 1
+fi
+printf 'PASS: %s step(s)\n' "$steps"

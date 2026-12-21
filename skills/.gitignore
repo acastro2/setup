@@ -1,0 +1,39 @@
+# Personal-only skills. Local machine only; never push.
+local/
+# Canon Tools skills: copies of an internal work repo. This repo is public; never push.
+canon-*/
+
+# Skill run artifacts
+.skill-workspace/
+cohort-out/
+snapshots/
+projects-curator/curated.json
+desk/curated.json
+
+# Skill evals (fixtures, eval sets, run output) — local only, any skill
+evals/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Claude Code local state
+.claude/
+# Account-skill sync lands here through the ~/.claude/skills symlink
+synced/
+.trash/
+
+# macOS
+.DS_Store
+
+# Logs and local secrets
+*.log
+.env
+.env.*
+!.env.example
+!.env.*.example
+.scratch/*
+.archify/*
+!harness/evals/
+harness/dist/

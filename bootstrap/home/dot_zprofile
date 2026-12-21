@@ -1,0 +1,28 @@
+# Zsh login-shell config, managed by chezmoi.
+# Loaded once per new shell by login shells (Rex starts one per tab).
+
+# Kiro CLI pre block. Keep at the top of this file.
+[[ -f "${HOME}/Library/Application Support/kiro-cli/shell/zprofile.pre.zsh" ]] && builtin source "${HOME}/Library/Application Support/kiro-cli/shell/zprofile.pre.zsh"
+
+# Homebrew is set up once in .zshenv, which every zsh reads before this file.
+# Do not eval brew shellenv again here: a second eval duplicates PATH entries.
+
+# Local tool bins ahead of Homebrew, for *every* shell kind. .zshrc does the
+# same, but only runs when interactive; without this a non-interactive login
+# shell resolves ~/.local/bin tools (claude, cortex) to a Homebrew or npm copy
+# instead, so the same command gives a different version per shell.
+#
+# Move to front, do not skip when already present: the kiro-cli pre block above
+# appends ~/.local/bin near the tail, and a "prepend only if missing" guard
+# would see it there and leave the wrong order in place.
+for _local_bin in "$HOME/.opencode/bin" "$HOME/.local/bin"; do
+  [[ -d $_local_bin ]] || continue
+  PATH="${PATH//":$_local_bin:"/":"}"   # strip middle occurrence
+  PATH="${PATH#"$_local_bin:"}"          # strip leading
+  PATH="${PATH%":$_local_bin"}"          # strip trailing
+  export PATH="$_local_bin:$PATH"
+done
+unset _local_bin
+
+# Kiro CLI post block. Keep at the bottom of this file.
+[[ -f "${HOME}/Library/Application Support/kiro-cli/shell/zprofile.post.zsh" ]] && builtin source "${HOME}/Library/Application Support/kiro-cli/shell/zprofile.post.zsh"

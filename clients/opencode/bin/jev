@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# jev — playground client for Jev (TypeSafe System One) on OpenCode Zen.
+# Jev returns typed answers, not prose. See --examples.
+set -euo pipefail
+
+ENDPOINT="https://opencode.ai/zen/v1/systemone"
+AUTH="$HOME/.local/share/opencode/auth.json"
+MODEL="jev-1.14"  # paid; Alex pays for OpenCode Zen (2026-10-12). Default moved from jev-1.13 on 2026-12-11 (same price). The free model rate-limits (HTTP 429) mid-batch.
+FORCE_MODEL=0
+RAW=0
+SRC=""
+
+usage() {
+  cat <<'EOF'
+jev — ask Jev typed questions, print the typed answers.
+
+Usage:
+  jev <request.json>           request JSON from a file
+  jev -                        request JSON on stdin
+  jev --raw <request.json>     print the raw API response only
+  jev --model jev-1.13-free <f>  use the free model (rate-limited); default is jev-1.14 ($0.042/1M input, output free; falls back to jev-1.13-free on HTTP 402, as no jev-1.14-free exists)
+  jev --examples               print three ready-to-run request bodies
+
+Request body:
+  {"state": "<text or JSON>", "questions": {"<id>": <question>, ...}}
+
+Question types:
+  {"type": "noul",   "instructions": "yes/no question"}
+  {"type": "choice", "instructions": "pick one", "criteria": {"key": "meaning"}}
+  {"type": "score",  "instructions": "rate it",  "criteria": ["low", "mid", "high"]}
+
+Images (experimental; accepted by jev-1.13 and jev-1.14):
+  "assets": {"<ref>": {"path": "/abs/pic.png"}}
+  Write <ref> in the state, in instructions, or in criteria, inside backticks.
+  The format comes from the file extension unless you set "format". The
+  TypeSafe-Danger-Zone-Images header is sent for you. PNG or JPEG, 280 to 1568
+  pixels per side, 16 MiB per file, and every asset must be referenced.
+
+Key: the opencode-go credential in the OpenCode auth store. If the store key is
+rejected with 401, jev retries once with $OPENCODE_API_KEY, so a rotated key
+does not break the call. $JEV_API_KEY is ignored on purpose.
+EOF
+}
+
+examples() {
+  cat <<'EOF'
+# triage a build failure
+{"state": "CI failed on a flaky network test. The feature code is unrelated.",
+ "questions": {"blocks_ship": {"type": "noul",
+               "instructions": "Is this failure a real blocker for shipping the feature?"}}}
+
+# route a PR to a review lane
+{"state": "PR 482 adds a DB migration and an index to a 40M-row table, touches auth middleware, and has no tests.",
+ "questions": {"route": {"type": "choice",
+                         "instructions": "Which review lane should this take?",
+                         "criteria": {"lite": "Small, local, low risk",
+                                      "standard": "Normal feature review",
+                                      "critical": "Schema, auth, or data-loss risk"}},
+               "needs_dba": {"type": "noul",
+                             "instructions": "Does a DBA need to look at this before merge?"}}}
+
+# score a customer request
+{"state": "My order arrived late and the item is damaged. I want a refund. This is the third time.",
+ "questions": {"frustration": {"type": "score",
+                               "instructions": "How frustrated is the customer?",
+                               "criteria": ["Calm", "Frustrated", "Very angry"]}}}
+EOF
+}
+
+api_key() {
+  # OpenCode owns this credential and refreshes it in place. Try it first.
+  # The env fallback happens at request time, only after a real 401: a key that
+  # is merely present must never win on precedence alone.
+  # V2 stores auth in SQLite, not auth.json, so fall back to the env key when
+  # the store file is missing.
+  local k
+  if [[ -r "$AUTH" ]]; then
+    k=$(jq -r '.["opencode-go"] // .opencode // empty | if type == "object" then (.key // .access // empty) else empty end' "$AUTH" 2>/dev/null || true)
+  fi
+  if [[ -z "${k:-}" || "$k" == "null" ]]; then
+    if [[ -n "${OPENCODE_API_KEY:-}" ]]; then
+      printf '%s' "$OPENCODE_API_KEY"
+      return 0
+    fi
+    # V2 stores OAuth credentials in SQLite, not auth.json, and MCP servers
+    # do not inherit the shell env. Read the active token from the store.
+    OPENCODE_BIN=""
+    for cand in "$(command -v opencode 2>/dev/null || true)" "$HOME/.opencode/bin/opencode"; do
+      if [[ -n "$cand" && -x "$cand" ]]; then OPENCODE_BIN="$cand"; break; fi
+    done
+    if [[ -n "$OPENCODE_BIN" ]]; then
+      k=$("$OPENCODE_BIN" auth export 2>/dev/null | python3 -c 'import json,sys
+d = json.load(sys.stdin)
+for c in d:
+    if c.get("integrationID") == "opencode" and c.get("active"):
+        print(c["value"].get("access", ""))
+        break' 2>/dev/null || true)
+      if [[ -n "${k:-}" ]]; then
+        printf '%s' "$k"
+        return 0
+      fi
+    fi
+    echo "jev: no OpenCode Zen credential. Run: opencode auth login opencode-go" >&2
+    return 1
+  fi
+  printf '%s' "$k"
+}
+
+while (( $# )); do
+  case "$1" in
+    --model)    MODEL="${2:?jev: --model needs a value}"; FORCE_MODEL=1; shift 2 ;;
+    --model=*)  MODEL="${1#*=}"; FORCE_MODEL=1; shift ;;
+    --raw)      RAW=1; shift ;;
+    -h|--help)  usage; exit 0 ;;
+    --examples) examples; exit 0 ;;
+    -)          SRC="-"; shift ;;
+    -*)         echo "jev: unknown option $1" >&2; usage >&2; exit 2 ;;
+    *)          SRC="$1"; shift ;;
+  esac
+done
+
+if [[ -z "$SRC" ]]; then
+  usage >&2
+  exit 2
+fi
+if [[ "$SRC" != "-" && ! -r "$SRC" ]]; then
+  echo "jev: cannot read $SRC" >&2
+  exit 2
+fi
+
+KEY=$(api_key)
+
+body=$(cat "$SRC")
+if ! printf '%s' "$body" | jq -e . >/dev/null 2>&1; then
+  echo "jev: request body is not valid JSON" >&2
+  exit 2
+fi
+
+# Reads images named by path, base64s them into the API's asset shape, and prints
+# "yes" so the caller knows to send the experimental-images header. Kept in python
+# because an image can be 16 MiB: jq args and shell argv both cap around 1 MiB here.
+expand_assets() {
+  python3 - "$1" <<'PY'
+import base64, json, os, sys
+
+path = sys.argv[1]
+with open(path) as fh:
+    req = json.load(fh)
+assets = req.get("assets") or {}
+if not assets:
+    print("no")
+    raise SystemExit(0)
+
+out = {}
+for ref, spec in assets.items():
+    if not isinstance(spec, dict):
+        raise SystemExit(f"jev: asset {ref!r} must be an object")
+    if "data_base64" in spec:
+        out[ref] = {"type": "image", "format": spec.get("format", "png"), "data_base64": spec["data_base64"]}
+        continue
+    src = spec.get("path")
+    if not src:
+        raise SystemExit(f"jev: asset {ref!r} needs a path or data_base64")
+    if not os.path.isfile(src):
+        raise SystemExit(f"jev: asset {ref!r}: no such file: {src}")
+    fmt = (spec.get("format") or os.path.splitext(src)[1].lstrip(".")).lower()
+    if fmt not in ("png", "jpg", "jpeg"):
+        raise SystemExit(f"jev: asset {ref!r}: format must be png, jpg, or jpeg, not {fmt!r}")
+    size = os.path.getsize(src)
+    if size > 16 * 1024 * 1024:
+        raise SystemExit(f"jev: asset {ref!r}: {size} bytes, over the 16 MiB image limit")
+    with open(src, "rb") as fh:
+        data = base64.b64encode(fh.read()).decode("ascii")
+    out[ref] = {"type": "image", "format": fmt, "data_base64": data}
+    print(f"jev: {ref} <- {src} ({fmt}, {size} bytes)", file=sys.stderr)
+
+req["assets"] = out
+with open(path, "w") as fh:
+    json.dump(req, fh)
+print("yes")
+PY
+}
+
+resp_file=$(mktemp -t jev.XXXXXX)
+payload_file=$(mktemp -t jevpayload.XXXXXX)
+trap 'rm -f "$resp_file" "$payload_file" "${payload_file}.tmp"' EXIT
+
+printf '%s' "$body" | jq -c --arg m "$MODEL" --argjson force "$FORCE_MODEL" \
+  '. + {model: (if $force == 1 then $m else (.model // $m) end)}' > "$payload_file"
+
+images=no
+if [[ "$(jq -r '(.assets // {}) | length' "$payload_file")" != "0" ]]; then
+  command -v python3 >/dev/null || { echo "jev: assets need python3" >&2; exit 2; }
+  images=$(expand_assets "$payload_file") || exit 2
+fi
+
+send() {
+  local key="$1"
+  local args=(-H "Authorization: Bearer $key" -H "Content-Type: application/json")
+  if [[ "$images" == "yes" ]]; then
+    args+=(-H "TypeSafe-Danger-Zone-Images: true")
+  fi
+  curl -sS -o "$resp_file" -w '%{http_code}' "$ENDPOINT" "${args[@]}" \
+    --data-binary @"$payload_file"
+}
+
+active_key="$KEY"
+status=$(send "$active_key")
+
+# A store key that OpenCode has not refreshed yet comes back 401. One retry with
+# the live environment key keeps the call working; the warning says what to fix.
+if [[ "$status" == "401" && -n "${OPENCODE_API_KEY:-}" && "$OPENCODE_API_KEY" != "$KEY" ]]; then
+  echo "jev: auth store key rejected (HTTP 401); retrying with \$OPENCODE_API_KEY" >&2
+  echo "jev: fix the store: opencode auth login opencode-go" >&2
+  active_key="$OPENCODE_API_KEY"
+  status=$(send "$active_key")
+fi
+
+# Fall back once to the free model when the paid model returns HTTP 402 unless --model forced it.
+if [[ "$status" == "402" && "$FORCE_MODEL" -eq 0 ]] && [[ "$(jq -r '.model // ""' "$payload_file")" != "jev-1.13-free" ]]; then
+  echo "jev: paid model returned HTTP 402; retrying once with jev-1.13-free" >&2
+  jq -c '.model = "jev-1.13-free"' "$payload_file" > "${payload_file}.tmp" && mv "${payload_file}.tmp" "$payload_file"
+  status=$(send "$active_key")
+fi
+
+if [[ "$status" != "200" ]]; then
+  echo "jev: HTTP $status" >&2
+  cat "$resp_file" >&2
+  echo >&2
+  exit 1
+fi
+
+if (( RAW )) || ! jq -e . "$resp_file" >/dev/null 2>&1; then
+  cat "$resp_file"
+  echo
+  exit 0
+fi
+
+printf '== %s  (in %s / out %s tokens)\n' \
+  "$(jq -r '.model' "$resp_file")" \
+  "$(jq -r '.usage.input_tokens // "?"' "$resp_file")" \
+  "$(jq -r '.usage.output_tokens // "?"' "$resp_file")"
+
+jq -r '
+  .answers | to_entries[] |
+  .key as $k | .value as $v | $v.type as $t |
+  if $t == "noul" then
+    "\($k)\t\($v.noul)  yes-probability"
+  elif $t == "choice" then
+    "\($k)\t\($v.choice)  confidence \($v.confidence)"
+  elif $t == "score" then
+    "\($k)\t\($v.score)  confidence \($v.confidence)  legend \($v.legend | to_entries | map("\(.key)=\(.value)") | join(" "))"
+  else
+    "\($k)\t\($v | tojson)"
+  end
+' "$resp_file"

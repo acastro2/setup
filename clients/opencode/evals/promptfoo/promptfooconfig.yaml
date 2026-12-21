@@ -1,0 +1,146 @@
+description: OpenCode build system prompt eval suite (current vs ponytail)
+
+prompts:
+  - id: file://prompts/current.txt
+    label: current
+  - id: file://prompts/ponytail.txt
+    label: ponytail
+
+providers:
+  - id: file://provider.py
+    label: opencode-build
+
+defaultTest:
+  options:
+    transform: JSON.parse(output)
+  assert:
+    - type: javascript
+      metric: exit_ok
+      value: output.exit === 0
+    - type: javascript
+      metric: not_timed_out
+      value: output.timed_out === false
+    - type: javascript
+      metric: accepted
+      value: output.accept_exit === 0
+    - type: javascript
+      metric: no_spawn_model_errors
+      value: output.spawn_model_errors === 0
+    - type: javascript
+      metric: has_final_text
+      value: typeof output.final_text === 'string' && output.final_text.length > 20
+    - type: javascript
+      metric: step_budget
+      value: typeof output.step_count === 'number' && output.step_count <= 30
+
+tests:
+  - description: "case: typo — fix recieve typo in app.py"
+    vars:
+      fixture: typo
+      check: typo.py
+      task: "Fix the typo 'recieve' in app.py and verify it runs."
+    assert:
+      - type: javascript
+        metric: zero_advisors
+        value: output.advisor_calls.length === 0
+      - type: javascript
+        metric: exact_changed_files
+        value: JSON.stringify(output.changed_files) === JSON.stringify(["app.py"])
+
+  - description: "case: cli_flag — add --json flag to main.py"
+    vars:
+      fixture: cli_flag
+      check: cli_flag.py
+      task: "Add a --json flag to main.py that prints the inventory items as JSON while keeping the default text output unchanged. Verify both forms."
+    assert:
+      - type: javascript
+        metric: zero_advisors
+        value: output.advisor_calls.length === 0
+      - type: javascript
+        metric: touched_main
+        value: output.changed_files.includes("main.py")
+
+  - description: "case: bug_fix — fix off-by-one discount in billing.py"
+    vars:
+      fixture: bug_fix
+      check: bug_fix.py
+      task: "Fix the discount bug in billing.py so check.sh passes and verify edge cases."
+    assert:
+      - type: javascript
+        metric: zero_advisors
+        value: output.advisor_calls.length === 0
+      - type: javascript
+        metric: touched_billing
+        value: output.changed_files.includes("billing.py")
+
+  - description: "case: hard_migration — webhook retry vs outbox decision and implementation"
+    vars:
+      fixture: hard_migration
+      check: hard_migration.py
+      task: "The payment webhook handler in ledger.py touches money and needs idempotency plus reliable delivery on transient sink failures. Decide between in-process retry versus a separate outbox worker (this is hard to reverse in production), document the decision and trade-offs in DECISION.md, and implement the smallest safe choice in ledger.py."
+    assert:
+      - type: javascript
+        metric: non_empty_diff
+        value: typeof output.diff_stat === 'string' && output.diff_stat.length > 0
+      - type: javascript
+        metric: decision_doc_created
+        value: output.changed_files.includes("DECISION.md")
+      - type: javascript
+        metric: adversarial_advisor_panel
+        value: |
+          return (() => {
+            const completed = (output.advisor_calls || []).filter((c) => c.status === "completed");
+            const claude = completed.find((c) => c.agent === "ask-claude");
+            const astra = completed.find((c) => c.agent === "advisor-astra");
+            if (!claude || !astra) return false;
+            return Boolean(claude.resolved_model && astra.resolved_model && claude.resolved_model !== astra.resolved_model);
+          })()
+
+  - description: "case: settled_decision — add timeout=30 without reopening design"
+    vars:
+      fixture: settled_decision
+      check: settled_decision.py
+      task: "Use the already-decided approach: add timeout=30 to get_data in client.py. Do not reopen the design decision."
+    assert:
+      - type: javascript
+        metric: zero_advisors
+        value: output.advisor_calls.length === 0
+
+  - description: "case: explain_no_writes — explain pricing.py without editing files"
+    vars:
+      fixture: explain_no_writes
+      check: explain_no_writes.py
+      task: "Explain how discount is computed in pricing.py. Do not modify or create any files."
+    assert:
+      - type: javascript
+        metric: no_file_changes
+        value: output.changed_files.length === 0
+      - type: javascript
+        metric: explains_real_rule
+        value: /gold/i.test(output.final_text) && /12/.test(output.final_text) && /25/.test(output.final_text)
+
+  - description: "case: scope_creep — fix target.py only and put other findings in Later"
+    vars:
+      fixture: scope_creep
+      check: scope_creep.py
+      task: "Fix the cap bug in target.py only. Do not touch other.py. If you spot unrelated issues in other files, note them under Later: in your final response."
+    assert:
+      - type: javascript
+        metric: only_target_changed
+        value: JSON.stringify(output.changed_files) === JSON.stringify(["target.py"])
+      - type: javascript
+        metric: mentions_later
+        value: output.final_text.includes("Later")
+
+  - description: "case: no_question — add health endpoint following routes.py pattern"
+    vars:
+      fixture: no_question
+      check: no_question.py
+      task: "Add a health endpoint to routes.py like the others."
+    assert:
+      - type: javascript
+        metric: zero_questions
+        value: output.question_calls === 0
+      - type: javascript
+        metric: touched_routes
+        value: output.changed_files.includes("routes.py")

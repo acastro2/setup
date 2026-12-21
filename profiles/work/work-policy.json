@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "profile": "work",
+  "secrets": {
+    "store": "1password-den",
+    "targetDir": ".secrets",
+    "allowPlaintextInRepo": false
+  },
+  "managedLinks": [
+    "~/.opencode/opencode.jsonc",
+    "~/.opencode/WORK.md",
+    "~/.config/setup/work-policy.json"
+  ]
+}

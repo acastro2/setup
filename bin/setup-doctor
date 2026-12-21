@@ -1,0 +1,399 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Health check for an acastro2/setup installation.
+# Prints PASS/WARN/FAIL lines; exits 0 when 0 FAILs, exits 1 if any FAIL.
+# Bash 3.2 compatible (macOS default /bin/bash).
+
+PROFILE="${SETUP_PROFILE:-auto}"
+HOME_DIR="$HOME"
+REPO_DIR=""
+PASS_COUNT=0
+WARN_COUNT=0
+FAIL_COUNT=0
+
+usage() {
+  printf 'Usage: %s [--profile home|work|auto] [--home <dir>] [--repo <dir>]\n' "${0##*/}" >&2
+}
+
+strip_trailing_slash() {
+  local p="$1"
+  while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do
+    p="${p%/}"
+  done
+  printf '%s' "$p"
+}
+
+resolve_dir() {
+  local p="$1"
+  p="$(strip_trailing_slash "$p")"
+  if [ -d "$p" ]; then
+    (cd "$p" && pwd -P)
+  else
+    printf '%s' "$p"
+  fi
+}
+
+resolve_script_dir() {
+  local src="$1"
+  local dir=""
+  local target=""
+
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd -P)"
+    target="$(readlink "$src")"
+    case "$target" in
+      /*) src="$target" ;;
+      *) src="$dir/$target" ;;
+    esac
+  done
+  (cd -P "$(dirname "$src")" && pwd -P)
+}
+
+report_pass() {
+  PASS_COUNT=$((PASS_COUNT + 1))
+  printf 'PASS: %s\n' "$1"
+}
+
+report_warn() {
+  WARN_COUNT=$((WARN_COUNT + 1))
+  printf 'WARN: %s\n' "$1"
+}
+
+report_fail() {
+  FAIL_COUNT=$((FAIL_COUNT + 1))
+  printf 'FAIL: %s\n' "$1"
+}
+
+link_points_into() {
+  local link="$1"
+  local prefix="$2"
+  local target=""
+  local target_dir=""
+  local target_base=""
+  local resolved_dir=""
+
+  [ -L "$link" ] || return 1
+  target="$(readlink "$link")" || return 1
+  case "$target" in
+    "$prefix"|"$prefix"/*) return 0 ;;
+  esac
+  case "$target" in
+    /*) ;;
+    *)
+      target="$(dirname "$link")/$target"
+      ;;
+  esac
+  target_dir="$(dirname "$target")"
+  target_base="$(basename "$target")"
+  if [ -d "$target_dir" ]; then
+    resolved_dir="$(cd "$target_dir" && pwd -P)"
+    case "$resolved_dir/$target_base" in
+      "$prefix"|"$prefix"/*) return 0 ;;
+    esac
+  fi
+  return 1
+}
+
+check_sync() {
+  local sync_bin="$REPO_DIR/bin/setup-sync"
+  local out=""
+  local rc=0
+
+  if [ ! -x "$sync_bin" ]; then
+    report_warn "repo-sync (bin/setup-sync not found or not executable)"
+    return 0
+  fi
+
+  out="$("$sync_bin" --check "$REPO_DIR" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    report_fail "repo-sync ($out)"
+    return 0
+  fi
+
+  case "$out" in
+    *": DIRTY"*|*": BEHIND"*)
+      report_warn "repo-sync ($out)"
+      ;;
+    *)
+      report_pass "repo-sync ($out)"
+      ;;
+  esac
+}
+
+check_leaks() {
+  local leak_bin="$REPO_DIR/scripts/leak-check.sh"
+  local out=""
+  local rc=0
+
+  if [ ! -f "$leak_bin" ]; then
+    report_warn "leak-check (scripts/leak-check.sh not found)"
+    return 0
+  fi
+
+  out="$(bash "$leak_bin" "$REPO_DIR" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    report_fail "leak-check ($out)"
+  else
+    report_pass "leak-check ($out)"
+  fi
+}
+
+check_symlinks() {
+  local whole_dir=""
+  local dir=""
+  local entry=""
+  local broken=0
+  local bad_whole=0
+  local work_src="$REPO_DIR/profiles/work"
+  local stale_work=0
+
+  for whole_dir in \
+    "$HOME_DIR/.config/opencode" \
+    "$HOME_DIR/.claude" \
+    "$HOME_DIR/.agents/skills"; do
+    if [ -L "$whole_dir" ]; then
+      report_fail "named-file-ownership ($whole_dir must not be a symlink)"
+      bad_whole=1
+    fi
+  done
+
+  for dir in \
+    "$HOME_DIR/.config/opencode" \
+    "$HOME_DIR/.config/opencode/plugins" \
+    "$HOME_DIR/.claude" \
+    "$HOME_DIR/.claude/skills" \
+    "$HOME_DIR/.agents/skills" \
+    "$HOME_DIR/.opencode" \
+    "$HOME_DIR/.config/setup"; do
+    [ -d "$dir" ] || continue
+    [ -L "$dir" ] && continue
+    for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+      [ -L "$entry" ] || continue
+      if [ ! -e "$entry" ]; then
+        report_fail "broken-symlink ($entry -> $(readlink "$entry"))"
+        broken=$((broken + 1))
+      fi
+    done
+  done
+
+  if [ "$PROFILE" = "home" ]; then
+    if [ -d "$HOME_DIR/.opencode" ] && [ ! -L "$HOME_DIR/.opencode" ]; then
+      for entry in "$HOME_DIR/.opencode"/* "$HOME_DIR/.opencode"/.[!.]* "$HOME_DIR/.opencode"/..?*; do
+        [ -L "$entry" ] || continue
+        if link_points_into "$entry" "$work_src"; then
+          report_warn "stale-work-link ($entry still points into profiles/work)"
+          stale_work=$((stale_work + 1))
+        fi
+      done
+    fi
+    if [ -L "$HOME_DIR/.config/setup/work-policy.json" ] && link_points_into "$HOME_DIR/.config/setup/work-policy.json" "$work_src"; then
+      report_warn "stale-work-link ($HOME_DIR/.config/setup/work-policy.json still points into profiles/work)"
+      stale_work=$((stale_work + 1))
+    fi
+  elif [ "$PROFILE" = "work" ]; then
+    for entry in \
+      "$HOME_DIR/.opencode/opencode.jsonc" \
+      "$HOME_DIR/.opencode/WORK.md" \
+      "$HOME_DIR/.config/setup/work-policy.json"; do
+      if [ ! -e "$entry" ] && [ ! -L "$entry" ]; then
+        report_warn "work-profile-link (missing $entry)"
+      fi
+    done
+  fi
+
+  if [ "$broken" -eq 0 ] && [ "$bad_whole" -eq 0 ]; then
+    if [ "$stale_work" -eq 0 ]; then
+      report_pass "symlink-integrity (no broken links across managed dirs)"
+    else
+      report_pass "symlink-integrity (no broken links; $stale_work stale work link warning(s))"
+    fi
+  fi
+}
+
+resolve_secret_path() {
+  local raw="$1"
+  local base_dir="$2"
+  local expanded="$raw"
+
+  # shellcheck disable=SC2088
+  case "$expanded" in
+    '~/'*)
+      expanded="$HOME_DIR/${expanded#\~/}"
+      ;;
+    "\$HOME/"*)
+      expanded="$HOME_DIR/${expanded#\$HOME/}"
+      ;;
+    "\${HOME}/"*)
+      expanded="$HOME_DIR/${expanded#\${HOME\}/}"
+      ;;
+    /*)
+      ;;
+    *)
+      expanded="$base_dir/$expanded"
+      ;;
+  esac
+  printf '%s' "$expanded"
+}
+
+check_secret_targets() {
+  local cfg=""
+  local cfg_dir=""
+  local matches=""
+  local rc=0
+  local token=""
+  local raw_path=""
+  local resolved=""
+  local total=0
+  local missing=0
+
+  for cfg in \
+    "$HOME_DIR/.config/opencode/opencode.jsonc" \
+    "$HOME_DIR/.opencode/opencode.jsonc"; do
+    [ -f "$cfg" ] || continue
+    cfg_dir="$(dirname "$cfg")"
+    rc=0
+    matches="$(grep -v '^[[:space:]]*//' "$cfg" 2>/dev/null | grep -oE '[{]file:[^}]+[}]' 2>/dev/null)" || rc=$?
+    if [ "$rc" -gt 1 ]; then
+      report_warn "secret-targets (grep failed on $cfg)"
+      continue
+    fi
+    if [ "$rc" -ne 0 ] || [ -z "$matches" ]; then
+      continue
+    fi
+    while IFS= read -r token; do
+      [ -n "$token" ] || continue
+      raw_path="${token#\{file:}"
+      raw_path="${raw_path%\}}"
+      resolved="$(resolve_secret_path "$raw_path" "$cfg_dir")"
+      total=$((total + 1))
+      if [ ! -e "$resolved" ]; then
+        report_warn "secret-target-missing ($resolved referenced in $cfg)"
+        missing=$((missing + 1))
+      fi
+    done <<EOF
+$matches
+EOF
+  done
+
+  if [ "$missing" -eq 0 ]; then
+    report_pass "secret-targets ($total {file:...} ref(s) verified)"
+  fi
+}
+
+check_harness_current() {
+  local harness_current="$HOME_DIR/.local/state/harness/current"
+  local harness_entry="$harness_current/harness/src/adapters/opencode-plugin.ts"
+  local plugin_file="$HOME_DIR/.config/opencode/plugins/harness.ts"
+
+  if [ ! -e "$harness_current" ]; then
+    if [ -L "$harness_current" ]; then
+      report_warn "harness-current (dangling symlink at $harness_current; not yet promoted)"
+    else
+      report_warn "harness-current (missing $harness_current; not yet promoted)"
+    fi
+    return 0
+  fi
+
+  if [ ! -f "$harness_entry" ]; then
+    report_warn "harness-current (missing $harness_entry)"
+    return 0
+  fi
+
+  if [ -f "$plugin_file" ] && ! grep -q 'harness/src/adapters/opencode-plugin.ts' "$plugin_file"; then
+    report_fail "harness-current ($plugin_file does not load harness/src/adapters/opencode-plugin.ts)"
+    return 0
+  fi
+
+  report_pass "harness-current ($harness_current)"
+}
+
+main() {
+  local script_dir=""
+  local saved_profile_file=""
+  local saved_profile=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --profile)
+        [ "$#" -ge 2 ] || { printf 'Missing value for --profile\n' >&2; usage; return 2; }
+        PROFILE="$2"
+        shift 2
+        ;;
+      --home)
+        [ "$#" -ge 2 ] || { printf 'Missing value for --home\n' >&2; usage; return 2; }
+        HOME_DIR="$2"
+        shift 2
+        ;;
+      --repo)
+        [ "$#" -ge 2 ] || { printf 'Missing value for --repo\n' >&2; usage; return 2; }
+        REPO_DIR="$2"
+        shift 2
+        ;;
+      -h|--help)
+        usage
+        return 0
+        ;;
+      *)
+        printf 'Unknown argument: %s\n' "$1" >&2
+        usage
+        return 2
+        ;;
+    esac
+  done
+
+  if [ -z "$REPO_DIR" ]; then
+    script_dir="$(resolve_script_dir "$0")"
+    REPO_DIR="$(cd "$script_dir/.." && pwd -P)"
+  else
+    if [ ! -d "$REPO_DIR" ]; then
+      printf 'ERROR: repo directory not found: %s\n' "$REPO_DIR" >&2
+      return 1
+    fi
+    REPO_DIR="$(cd "$REPO_DIR" && pwd -P)"
+  fi
+
+  HOME_DIR="$(resolve_dir "$HOME_DIR")"
+
+  if [ "$PROFILE" = "auto" ]; then
+    saved_profile_file="$HOME_DIR/.config/setup/profile"
+    saved_profile=""
+    if [ -f "$saved_profile_file" ]; then
+      IFS= read -r saved_profile < "$saved_profile_file" || saved_profile=""
+    fi
+    case "$saved_profile" in
+      home|work) PROFILE="$saved_profile" ;;
+      *)
+        if [ -e "$HOME_DIR/.opencode/opencode.jsonc" ] || [ -L "$HOME_DIR/.opencode/opencode.jsonc" ] ||
+          [ -e "$HOME_DIR/.config/setup/work-policy.json" ] || [ -L "$HOME_DIR/.config/setup/work-policy.json" ]; then
+          PROFILE="work"
+        else
+          PROFILE="home"
+        fi
+        ;;
+    esac
+  fi
+
+  case "$PROFILE" in
+    home|work) ;;
+    *)
+      printf 'Invalid profile: %s (expected home, work, or auto)\n' "$PROFILE" >&2
+      usage
+      return 2
+      ;;
+  esac
+
+  check_sync
+  check_leaks
+  check_symlinks
+  check_secret_targets
+  check_harness_current
+
+  printf 'Summary (profile=%s): %s pass, %s warn, %s fail\n' "$PROFILE" "$PASS_COUNT" "$WARN_COUNT" "$FAIL_COUNT"
+  if [ "$FAIL_COUNT" -gt 0 ]; then
+    return 1
+  fi
+  return 0
+}
+
+main "$@"

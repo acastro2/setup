@@ -1,0 +1,9 @@
+.secrets/
+node_modules/
+*.bak
+*.harness-bak*
+.DS_Store
+service.json
+.cookies.json
+cookies.json
+*.log

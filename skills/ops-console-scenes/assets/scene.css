@@ -1,0 +1,108 @@
+/* ---- Ops Console scenes 1.2 ----
+   Every value here comes from an ops-console-design token: --bg --surface --sunken --fg --muted --line --soft --dot,
+   --signal --signal-ink --on-signal, --ok --warn --crit --info, --mono, and the motion tokens (--t-*, --e-*).
+   The page must define them. Nothing in this file introduces a color of its own, except pure black for the disc under a character. */
+/* the design system's motion tokens, repeated so a scene still moves on a page that left them out */
+:root{--t-instant:80ms;--t-fast:150ms;--t-base:220ms;--t-slow:360ms;--t-data:600ms;--e-out:cubic-bezier(.2,.8,.2,1);--e-in:cubic-bezier(.4,0,1,1);--e-move:cubic-bezier(.6,0,.2,1)}
+@keyframes sc-drop{from{opacity:0;transform:translateY(-8px)}} @keyframes sc-fade{from{opacity:0}} @keyframes sc-march{to{stroke-dashoffset:-18}} @keyframes sc-pulse{50%{opacity:.35}}
+@keyframes sc-bob{50%{transform:translateY(-2.5px)}} @keyframes sc-float{50%{transform:translateY(calc(var(--f,1)*-5px))}}
+@keyframes sc-hoist{0%{transform:translateY(-12px);opacity:0}15%{opacity:1}45%,88%{transform:none;opacity:1}100%{transform:none;opacity:0}} @keyframes sc-grow{from{transform:scaleY(0)}} @keyframes sc-blink{50%{opacity:0}}
+@keyframes sc-door{0%,80%,100%{transform:none}25%,55%{transform:translateY(var(--dy))}}
+.sc{display:block;max-width:100%;height:auto;overflow:visible;
+  /* outline: text by day, sunken by night. Lines over the ground: line by day, muted by night (the diagram rule). */
+  --sc-ln:light-dark(#141414,#090A0B);--sc-fg:light-dark(#141414,#8D939B);
+  /* paper block. Day: surface, greyer sides. Night: slate sides, the top the lightest grey. */
+  --pt:light-dark(var(--surface),color-mix(in srgb,var(--muted) 86%,var(--bg)));--pl:light-dark(color-mix(in srgb,var(--surface) 91%,var(--fg)),color-mix(in srgb,var(--line) 84%,var(--bg)));--pr:light-dark(color-mix(in srgb,var(--surface) 80%,var(--fg)),var(--soft));
+  /* neutral mixes run in srgb: oklch drifts toward brown between two near-greys */
+  /* a light that is on: the signal mixed into the text color */
+  --glow:color-mix(in oklch,var(--signal) 32%,var(--fg))}
+/* a block: three flat tones and one outline, from four variables.
+   Light is day. Dark is night, not the day drawing inverted: the light comes from the same side, floors and roofs go
+   near-black, walls go slate, tops stay the lightest face, and whatever gives off light glows. */
+.sc-tile{--t:var(--pt);--l:var(--pl);--r:var(--pr);--o:var(--sc-ln);--d:var(--sc-ln)}
+.sc-tile.floor{--t:light-dark(var(--surface),color-mix(in srgb,var(--surface) 92%,var(--fg)));--l:light-dark(color-mix(in srgb,var(--surface) 91%,var(--fg)),color-mix(in srgb,var(--surface) 82%,var(--fg)));--r:light-dark(color-mix(in srgb,var(--surface) 80%,var(--fg)),var(--soft));--o:light-dark(#141414,var(--line));--d:light-dark(#141414,var(--muted))}
+.sc-tile.tint,.sc-tile.on{--t:light-dark(color-mix(in oklch,var(--signal) 24%,var(--surface)),var(--glow));--l:light-dark(color-mix(in oklch,var(--signal) 33%,var(--pl)),color-mix(in oklch,var(--signal) 48%,var(--pl)));--r:light-dark(color-mix(in oklch,var(--signal) 45%,var(--pr)),color-mix(in oklch,var(--signal) 42%,var(--pr)))}
+.sc-tile.signal{--t:var(--signal);--l:color-mix(in oklch,var(--signal) 80%,#000);--r:color-mix(in oklch,var(--signal) 64%,#000);--d:var(--on-signal)}
+.sc-tile.ink{--t:light-dark(#2A2A2A,color-mix(in srgb,var(--surface) 94%,var(--fg)));--l:light-dark(#1B1B1B,var(--surface));--r:light-dark(#0E0E0E,var(--sunken));--o:light-dark(#141414,var(--line));--d:light-dark(#EAEAE7,var(--fg))}
+.sc-tile.sunk{--t:light-dark(var(--sunken),color-mix(in srgb,var(--line) 70%,var(--bg)));--l:light-dark(color-mix(in srgb,var(--sunken) 90%,var(--fg)),var(--soft));--r:light-dark(color-mix(in srgb,var(--sunken) 80%,var(--fg)),color-mix(in srgb,var(--soft) 80%,var(--bg)));--d:light-dark(#141414,var(--muted))}
+/* planned: an empty block in a muted outline. Solid, because dashed means a boundary. Filled with the card surface,
+   not transparent, so the ground dots and zone borders stay behind it. */
+.sc-tile.ghost{--t:var(--surface);--l:var(--surface);--r:var(--surface);--o:var(--muted);--d:var(--muted)}
+/* status: fixed colors, and the kit prints the symbol on the block */
+.sc-tile.ok{--s:var(--ok)} .sc-tile.warn{--s:var(--warn)} .sc-tile.crit{--s:var(--crit)} .sc-tile.info{--s:var(--info)}
+.sc-tile.ok,.sc-tile.warn,.sc-tile.crit,.sc-tile.info{--t:color-mix(in oklch,var(--s) 26%,var(--pt));--l:color-mix(in oklch,var(--s) 30%,var(--pl));--r:color-mix(in oklch,var(--s) 40%,var(--pr));--o:light-dark(var(--s),var(--sc-ln))}
+.sc .top{fill:var(--t);stroke:var(--o);stroke-width:1.5;stroke-linejoin:round}
+.sc .left{fill:var(--l);stroke:var(--l);stroke-width:.6} .sc .right{fill:var(--r);stroke:var(--r);stroke-width:.6}
+.sc .roofp{stroke:var(--o);stroke-width:1.5;stroke-linejoin:round}
+.sc .ol{fill:none;stroke:var(--o);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.sc-tile.ghost .top,.sc-tile.ghost .ol{stroke-width:1}
+/* detail on faces: quieter than the outline */
+.sc .m-l{fill:none;stroke:var(--d);stroke-width:1;opacity:.55;stroke-linecap:round} .sc .m-d{fill:var(--d);opacity:.65} .sc .m-d.m-sig,.sc .m-l.m-sig{fill:var(--signal);stroke:var(--signal);opacity:1}
+.sc .mk{stroke:var(--o);stroke-width:1;stroke-linejoin:round} .sc .m-ink{fill:light-dark(#141414,var(--sunken))} .sc .m-sig{fill:var(--signal)} .sc .m-sunk{fill:var(--sunken)} .sc .m-paper{fill:light-dark(var(--surface),var(--soft))}
+.sc .m-glass{fill:light-dark(color-mix(in oklch,var(--signal) 16%,var(--surface)),var(--glow))} .sc .m-lit{fill:light-dark(#141414,var(--glow))}
+.sc-glyph{fill:none;stroke:var(--d);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round} .sc-glyph *{vector-effect:non-scaling-stroke}
+.sc-mono{font:700 11px var(--mono);fill:var(--d)}
+.sc-led,.sc-antd{fill:var(--signal);stroke:var(--sc-ln);stroke-width:1.2}
+.sc-halo{fill:none;stroke:var(--signal);stroke-width:1.5;opacity:.6}
+.sc-dots circle{fill:light-dark(var(--muted),var(--line))} .sc-dots{opacity:.5}
+.sc-zbase polygon{fill:var(--surface);stroke:none}
+/* boundary: dashed, never a thing */
+.sc-zone polygon{fill:color-mix(in oklch,var(--fg) 3%,transparent);stroke:var(--muted);stroke-width:1;stroke-dasharray:6 4} .sc-zone.signal polygon{stroke:var(--signal);fill:color-mix(in oklch,var(--signal) 7%,transparent)} .sc-zone.plain polygon{fill:none}
+/* words: the label role for tags, mono for names, signal ink for the one live number */
+.sc text{paint-order:stroke;stroke:var(--sc-bg,var(--bg));stroke-width:3px;stroke-linejoin:round} .sc-card text,.sc-tile text,.sc text.sc-pint{stroke:none}
+.sc-cap{font:500 11px var(--mono);letter-spacing:.1em;fill:var(--muted);text-transform:uppercase} .sc-lab{font:500 13px var(--mono);fill:var(--fg)} .sc-sub{font:400 12px var(--mono);fill:var(--signal-ink)} .sc-note{font:400 11px var(--mono);fill:var(--muted)}
+.sc-h{font:500 14px var(--mono);fill:var(--fg)} .sc-q{font:400 13px var(--mono);fill:var(--fg)}
+.sc-lead{stroke:var(--muted);stroke-width:1;stroke-dasharray:1.5 4;stroke-linecap:round;fill:none} .sc-pin{fill:var(--sc-fg)}
+/* a pin is a tooltip-sized inverted mark; a card is an overlay: surface, solid line, 3px radius, 3px signal bar */
+.sc-pinb{fill:var(--fg)} .sc-pint{font:700 11px var(--mono);fill:var(--bg)}
+.sc-box{fill:var(--surface);stroke:var(--line);stroke-width:1} .sc-bar,.sc-caret{fill:var(--signal)}
+/* paths follow the diagram language: solid 1.3 is a call, dashed is an event, 2.2 in signal is the focus path */
+.sc-path .ln{fill:none;stroke:var(--sc-fg);stroke-width:1.3;stroke-linecap:round} .sc-path .sc-ah,.sc-term{fill:var(--sc-fg)} .sc-rail{fill:none;stroke:none}
+.sc-path.async .ln{stroke-dasharray:5 4}
+.sc-path.wire .ln{stroke:var(--muted);stroke-dasharray:1.5 4;stroke-width:1} .sc-path.wire .sc-term{fill:var(--muted)}
+.sc-path.hot .ln{stroke:var(--signal);stroke-width:2.2;stroke-dasharray:9 9} .sc-path.hot .sc-ah{fill:var(--signal)}
+.sc-path.blocked .ln{stroke:var(--muted);stroke-dasharray:1.5 4} .sc-path .sc-x{stroke:var(--crit);stroke-width:2;fill:none}
+.sc-pk{fill:var(--signal);stroke:var(--surface);stroke-width:1.5}
+/* characters and screens */
+.sc-shadow{fill:light-dark(rgb(0 0 0/.13),rgb(0 0 0/.5))} .sc .sc-visor{fill:light-dark(#141414,var(--sunken));stroke:var(--sc-ln);stroke-width:1.2} .sc .sc-eye{fill:var(--signal)} .sc-ant{stroke:light-dark(#141414,var(--line));stroke-width:1.5}
+.sc-scr{fill:var(--surface);stroke:var(--sc-ln);stroke-width:1.2;vector-effect:non-scaling-stroke} .sc-scrh{fill:light-dark(#141414,var(--line))} .sc-scrl{stroke:var(--muted);stroke-width:2;vector-effect:non-scaling-stroke} .sc-scrb{fill:var(--soft);transform-box:fill-box;transform-origin:bottom} .sc-scrb.hot{fill:var(--signal)}
+.sc-photo image{filter:saturate(.45) contrast(.92)} .sc .sc-wash{fill:light-dark(color-mix(in oklch,var(--surface) 46%,transparent),color-mix(in oklch,var(--surface) 62%,transparent));stroke:var(--sc-ln);stroke-width:1.5}
+/* behavior. Only transform and opacity move. */
+.sc-tile.lift{transition:transform var(--t-instant) var(--e-out)} .sc-tile.lift:hover{transform:translateY(-4px)}
+.sc [data-g]{transition:opacity var(--t-base) var(--e-out)} .sc .dim{opacity:.18}
+.sc-lv{transform:translateY(calc(var(--lv)*var(--ex,0px)*-1));transition:transform var(--t-slow) var(--e-move);transition-delay:calc(var(--lv)*60ms)}
+/* entrance: once, ten steps 30ms apart, done inside 500ms */
+.play .sc-i{animation:sc-drop var(--t-base) var(--e-out) both;animation-delay:calc(var(--i)*30ms)} .play .sc-path,.play .sc-zone,.play .sc-zbase,.play .sc-dots{animation:sc-fade var(--t-slow) var(--e-out) both}
+@media (prefers-reduced-motion: no-preference){
+  .sc-path.hot .ln{animation:sc-march .9s linear infinite}
+  .sc-led,.sc-antd,.sc-halo{animation:sc-pulse 2s ease-in-out infinite}
+  .sc-bob{animation:sc-bob 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*-310ms)}
+  .sc-float{animation:sc-float 5s ease-in-out infinite}
+  .sc-hoist{animation:sc-hoist 4.2s var(--e-move) infinite}
+  .sc-door{animation:sc-door var(--dur,6s) var(--e-move) infinite}
+  .sc-caret{animation:sc-blink 1s steps(1) infinite}
+  .sc-scrb{animation:sc-grow var(--t-data) var(--e-out) both;animation-delay:calc(var(--i)*20ms + 220ms)}
+  .sc-off .sc *{animation-play-state:paused!important}
+}
+@media (prefers-reduced-motion: reduce){.sc-lv,.sc [data-g],.sc-tile.lift{transition:none}}
+/* more contrast: no dot grid, muted strokes become text */
+@media (prefers-contrast: more){.sc-dots{display:none} .sc-lead,.sc-path.wire .ln,.sc-path.blocked .ln,.sc-zone polygon{stroke:var(--fg)} .sc-cap,.sc-note{fill:var(--fg)}}
+@media (forced-colors: active){.sc .top,.sc .ol,.sc .roofp,.sc .mk,.sc-path .ln,.sc-lead,.sc-zone polygon{stroke:CanvasText} .sc .top,.sc .left,.sc .right{fill:Canvas} .sc .left,.sc .right{stroke:Canvas} .sc text{fill:CanvasText;stroke:Canvas} .sc-glyph{stroke:CanvasText}}
+.panel .sc,.fig .sc{--sc-bg:var(--surface)}
+/* ---- figure card: a panel (dashed, 3px) with label-type corners: number and title on top, note and live readout below ---- */
+.fig{border:1px dashed var(--line);border-radius:3px;background:var(--surface);min-width:0}
+.fig-t,.fig-b{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem .8rem;font:500 .7rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fig-t b{font-weight:500;color:var(--fg)} .fig-b output{font-weight:400;color:var(--fg);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;text-align:right}
+.fig-s{padding:0 .5rem;min-width:0}
+/* ---- photos ---- */
+.ptiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:10px;overflow-x:auto;padding-bottom:4px}
+.ptile{position:relative;aspect-ratio:1/1.05;border-radius:3px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:.9rem;isolation:isolate;min-width:0;border:1px solid var(--line)}
+.ptile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;filter:saturate(.75) contrast(1.06) brightness(.78);transition:filter var(--t-base) var(--e-out),transform var(--t-data) var(--e-out)}
+.ptile::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.82));z-index:-1}
+.ptile.loud img{filter:saturate(.35) contrast(.95) brightness(.6)}
+.ptile:hover img{filter:saturate(.9) contrast(1.06) brightness(.95);transform:scale(1.03)}
+.ptile small{font:500 .7rem var(--mono);letter-spacing:.1em;opacity:.85} .ptile b{font:500 1.1rem/1.2 var(--mono);letter-spacing:-.02em}
+.ptile i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform:scaleX(0);transform-origin:left;transition:transform var(--t-base) var(--e-move)} .ptile:hover i{transform:scaleX(1)}
+.pback{position:relative;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--bg);isolation:isolate;padding:.5rem}
+.pback>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(.85);opacity:.24;mix-blend-mode:multiply;z-index:-1;-webkit-mask:linear-gradient(90deg,#000 20%,transparent 75%);mask:linear-gradient(90deg,#000 20%,transparent 75%)}
+.pback.dk>img{mix-blend-mode:screen;opacity:.22}

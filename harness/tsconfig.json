@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true
+  },
+  "include": ["guard-lite.ts", "src/**/*.ts", "ui/app/**/*.ts", "scripts/**/*.ts"],
+  "exclude": ["cloud", "tests", "ui/office/dist", "dist", "node_modules"]
+}

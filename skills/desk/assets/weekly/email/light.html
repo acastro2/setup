@@ -1,0 +1,898 @@
+<!--
+  WEEKLY STATUS EMAIL - OPS CONSOLE, PAPER. Look: the ops-console-design skill (paper rules, Chamberlain
+  signal #00539B, dark signal #5CA2F0, fixed status colours, mono for structure, sans for prose).
+  render_email.py reads this file as named blocks. A block starts at "@block <name>" in a comment
+  and ends at the next one. $slot names are filled by string.Template. Comments are stripped from
+  the output: Outlook's AppleScript drops the whole body when it finds them.
+  Every color lives here. Another template with the same blocks can replace this file.
+
+  Dark mode: every colored element carries a bt-* class. Inline styles are the light palette; the
+  dark_style block holds the dark palette (prefers-color-scheme, plus [data-ogsb] for Outlook.com
+  and new Outlook). White is #FFFFFE, never #FFFFFF (Apple Mail bug). Dark fills are #050505 or
+  transparent: Outlook for Mac lifts any other dark fill. The renderer puts dark_style in <head>,
+  because a <style> inside the body shows up as visible text. Fonts are named, never loaded: Outlook
+  falls back to Consolas and Aptos or Segoe UI.
+
+  Numbers (all from the facts JSON; words come from the report JSON):
+    Header counts: decisions, done items, blocked items of the report.
+    Day bar height = round(72 * merged_that_day / max_day); 0 merges -> 2 (Outlook minimum), or no
+    bar cell at all in the combined email (shipped present): the 2 px cell showed as an empty box.
+    Combined email (report has shipped): stats tiles = authored merged, distinct repos, team merged
+    that are not mine, authored open; repo bar width = round(100 * n / top repo), top 10.
+    Busiest day (first max) gets the signal bar and label. All zero -> no busy day.
+    PRs in review = team.prs.open where draft == false.
+    Ticket flow: resolved = team.jira.resolved where bulk == false; created, bugs = list lengths.
+      M = max(resolved, created); width = round(100 * x / M); the rest cell holds 100 - width.
+    Cleanup note = sum(team.jira.bulk_runs[].count), shown only when above 0.
+    Footer: a check and "Fresh data" when bard_fresh, else the warn mark with the last run time.
+-->
+
+<!-- @block frame -->
+<html><head><meta charset="utf-8">$style</head><body class="bt-page" style="margin:0;padding:0;background-color:#EAEAE7;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;">$preview</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EAEAE7" class="bt-page" style="background-color:#EAEAE7;">
+<tr><td align="center" class="bt-page" bgcolor="#EAEAE7" style="padding:24px 12px;background-color:#EAEAE7;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;">
+$card
+</td></tr>
+</table>
+</body></html>
+
+<!-- @block card -->
+<table role="presentation" width="880" cellpadding="0" cellspacing="0" border="0" align="center" bgcolor="#FFFFFE" class="bt-card" style="width:880px;max-width:100%;background-color:#FFFFFE;border:1px solid #141414;">
+$content
+</table>
+
+<!-- @block dark_style -->
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark;}
+@media only screen and (max-width:600px){
+[class~="bt-card"],.bt-card{width:100% !important;}
+[class~="bt-stack"],.bt-stack{display:block !important;width:100% !important;}
+}
+@media (prefers-color-scheme: dark){
+[class~="bt-page"]{background-color:transparent !important;background-image:none !important;}
+[class~="bt-card"]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+[class~="bt-head"]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+[class~="bt-strip"]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[class~="bt-hs"]{color:#E3E5E8 !important;}
+[class~="bt-hm"]{color:#8D939B !important;}
+[class~="bt-hsig"]{color:#5CA2F0 !important;}
+[class~="bt-tp"]{color:#E3E5E8 !important;}
+[class~="bt-ts"]{color:#C3C7CC !important;}
+[class~="bt-tm"]{color:#8D939B !important;}
+[class~="bt-sig"]{color:#69AFFE !important;}
+[class~="bt-ok"]{color:#3FB950 !important;}
+[class~="bt-warn"]{color:#D29922 !important;}
+[class~="bt-box"]{border-color:#454A52 !important;}
+[class~="bt-rule"]{border-color:#2A2D32 !important;}
+[class~="bt-num"]{background-color:#E3E5E8 !important;background-image:none !important;border:1px solid #E3E5E8 !important;color:#050505 !important;}
+[class~="bt-pick"]{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[class~="bt-call"]{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[class~="bt-pill"]{background-color:transparent !important;border-color:#69AFFE !important;color:#69AFFE !important;}
+[class~="bt-alert"]{background-color:transparent !important;background-image:none !important;border-color:#D29922 !important;}
+[class~="bt-panel"]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[class~="bt-bar-hi"]{background-color:#5CA2F0 !important;background-image:none !important;}
+[class~="bt-bar"]{background-color:#2D73BE !important;background-image:none !important;}
+[class~="bt-bar-bug"]{background-color:#8D939B !important;background-image:none !important;}
+[class~="bt-axis"]{border-color:#454A52 !important;}
+[class~="bt-hi"]{background-color:transparent !important;background-image:none !important;border-color:#5CA2F0 !important;}
+}
+.bt-page[data-ogsb]{background-color:transparent !important;background-image:none !important;}
+.bt-page[data-ogab]{background-color:transparent !important;background-image:none !important;}
+.bt-card[data-ogsb]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+.bt-card[data-ogab]{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+.bt-head[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+.bt-head[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+.bt-panel[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-panel[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-strip[data-ogsb]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+.bt-strip[data-ogab]{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-card{background-color:#050505 !important;background-image:none !important;border:1px solid #454A52 !important;}
+[data-ogsb] .bt-head{background-color:#050505 !important;background-image:none !important;border-color:#050505 !important;border-top:3px solid #5CA2F0 !important;}
+[data-ogsb] .bt-strip{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-hs{color:#E3E5E8 !important;}
+[data-ogsb] .bt-hm{color:#8D939B !important;}
+[data-ogsb] .bt-hsig{color:#5CA2F0 !important;}
+[data-ogsb] .bt-tp{color:#E3E5E8 !important;}
+[data-ogsb] .bt-ts{color:#C3C7CC !important;}
+[data-ogsb] .bt-tm{color:#8D939B !important;}
+[data-ogsb] .bt-sig{color:#69AFFE !important;}
+[data-ogsb] .bt-ok{color:#3FB950 !important;}
+[data-ogsb] .bt-warn{color:#D29922 !important;}
+[data-ogsb] .bt-box{border-color:#454A52 !important;}
+[data-ogsb] .bt-rule{border-color:#2A2D32 !important;}
+[data-ogsb] .bt-num{background-color:#E3E5E8 !important;background-image:none !important;border:1px solid #E3E5E8 !important;color:#050505 !important;}
+[data-ogsb] .bt-pick{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[data-ogsb] .bt-call{background-color:transparent !important;background-image:none !important;border-color:#2A2D32 !important;border-left-color:#5CA2F0 !important;}
+[data-ogsb] .bt-pill{background-color:transparent !important;border-color:#69AFFE !important;color:#69AFFE !important;}
+[data-ogsb] .bt-alert{background-color:transparent !important;background-image:none !important;border-color:#D29922 !important;}
+[data-ogsb] .bt-panel{background-color:#050505 !important;background-image:none !important;border-color:#454A52 !important;}
+[data-ogsb] .bt-bar-hi{background-color:#5CA2F0 !important;background-image:none !important;}
+[data-ogsb] .bt-bar{background-color:#2D73BE !important;background-image:none !important;}
+[data-ogsb] .bt-bar-bug{background-color:#8D939B !important;background-image:none !important;}
+[data-ogsb] .bt-axis{border-color:#454A52 !important;}
+[data-ogsb] .bt-hi{background-color:transparent !important;background-image:none !important;border-color:#5CA2F0 !important;}
+</style>
+
+<!-- @block header -->
+<tr><td bgcolor="#141414" class="bt-head" style="background-color:#141414;border-bottom:1px solid #141414;padding:22px 28px 20px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td colspan="2" class="bt-hm" style="padding:0 0 10px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#A3A3A3;"><span class="bt-hsig" style="color:#5CA2F0;">&#9679;</span>&nbsp; Weekly recap // $range, $year</td></tr>
+<tr>
+<td valign="bottom" class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:40px;line-height:44px;font-weight:700;letter-spacing:-1px;color:#FFFFFE;"><span class="bt-hsig" style="color:#5CA2F0;">&gt;</span> $week_short<span class="bt-hsig" style="color:#5CA2F0;">&#9608;</span></td>
+<td valign="bottom" align="right" class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:20px;color:#FFFFFE;">$from_name <span class="bt-hsig" style="color:#5CA2F0;">&rarr;</span> $manager</td>
+</tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 0 0;"><tr><td class="bt-hm" style="border-top:1px dashed #575757;padding:12px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#A3A3A3;"><strong class="bt-hsig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#5CA2F0;">$n_decisions</strong> decisions need you &nbsp;//&nbsp; <strong class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#FFFFFE;">$n_done</strong> done &nbsp;//&nbsp; <strong class="bt-hs" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:18px;color:#FFFFFE;">$n_blocked</strong> blocked</td></tr></table>
+</td></tr>
+
+<!-- @block decisions_head -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Decisions needed</h2></td></tr></table>
+$intro
+</td></tr>
+
+<!-- @block decisions_codes -->
+<p class="bt-tm" style="margin:8px 0 0 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#575757;">Reply with the codes, for example <strong class="bt-tp" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;color:#141414;">$codes</strong>. The marked option is my pick.</p>
+
+<!-- @block decisions_none -->
+<p class="bt-ts" style="margin:8px 0 0 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#333333;">None this week.</p>
+
+<!-- @block decision -->
+<tr><td style="padding:14px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;">
+<tr><td style="padding:14px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="28" height="28" align="center" valign="middle" bgcolor="#141414" class="bt-num" style="background-color:#141414;width:28px;height:28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:28px;font-weight:700;color:#FFFFFE;">$n</td>
+<td valign="middle" class="bt-tp" style="padding-left:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">$ask</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:0 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$options
+</table>
+</td></tr>
+<tr><td class="bt-ts" style="padding:10px 16px 14px 16px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;"><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">Why //</span> $why</td></tr>
+</table>
+</td></tr>
+
+<!-- @block option_picked -->
+<tr><td bgcolor="#E6EEF5" class="bt-pick" style="background-color:#E6EEF5;border-left:3px solid #00539B;padding:9px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#00539B;">$code</td>
+<td valign="top" class="bt-tp" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><strong>$label</strong>$detail<br><span class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#00539B;">&#9679; My pick</span></td>
+</tr></table>
+</td></tr>
+
+<!-- @block option_detail -->
+ $detail
+
+<!-- @block option_other -->
+<tr><td class="bt-rule" style="padding:9px 12px 9px 15px;border-bottom:1px dashed #C4C4BF;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" valign="top" class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:22px;font-weight:700;color:#575757;">$code</td>
+<td valign="top" class="bt-ts" style="font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#333333;">$label</td>
+</tr></table>
+</td></tr>
+
+<!-- @block done -->
+<tr><td style="padding:28px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Done <span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;font-weight:400;letter-spacing:0;color:#575757;">&nbsp;$count</span></h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;">
+$rows
+</table>
+</td></tr>
+
+<!-- @block done_theme_first -->
+<tr><td colspan="2" class="bt-tm" style="padding:6px 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">$theme</td></tr>
+
+<!-- @block done_theme -->
+<tr><td colspan="2" class="bt-tm" style="padding:12px 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">$theme</td></tr>
+
+<!-- @block done_item -->
+<tr><td width="22" valign="top" class="bt-ok" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">$text$link</td></tr>
+
+<!-- @block link -->
+ <a href="$url" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#00539B;text-decoration:underline;white-space:nowrap;">$ref</a>
+
+<!-- @block in_flight -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">In flight</h2></td></tr></table>
+$rows$diagrams
+</td></tr>
+
+<!-- @block in_flight_item -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E6EEF5" class="bt-call" style="background-color:#E6EEF5;border:1px solid #E6EEF5;border-left:3px solid #00539B;margin:10px 0 0 0;">
+<tr><td style="padding:12px 16px 12px 16px;">
+<h3 class="bt-tp" style="margin:0 0 6px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;color:#141414;">$title &nbsp;<span class="bt-pill" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:10px;line-height:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#00539B;border:1px solid #00539B;border-radius:999px;padding:1px 8px;white-space:nowrap;">&#9679; In progress</span></h3>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$lines
+</table>$diagram$link
+</td></tr>
+</table>
+
+<!-- @block in_flight_line -->
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#141414;">$text</td></tr>
+
+<!-- @block in_flight_link -->
+<p style="margin:8px 0 0 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;">$link</p>
+
+<!-- @block diagram -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0 0 0;">
+$rows
+</table>
+
+<!-- @block diagram_row -->
+<tr>
+$cells
+</tr>
+
+<!-- @block diagram_box_plain -->
+<td valign="middle" align="center" class="bt-stack" style="padding:3px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFE" class="bt-card" style="background-color:#FFFFFE;border:1px solid #141414;"><tr><td align="center" class="bt-tp" style="padding:8px 6px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:17px;font-weight:700;color:#141414;">$label</td></tr></table></td>
+
+<!-- @block diagram_box_hi -->
+<td valign="middle" align="center" class="bt-stack" style="padding:3px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFE" class="bt-hi" style="background-color:#FFFFFE;border:2px solid #00539B;"><tr><td align="center" class="bt-tp" style="padding:7px 6px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:17px;font-weight:700;color:#141414;">$label</td></tr></table></td>
+
+<!-- @block diagram_box_dashed -->
+<td valign="middle" align="center" class="bt-stack" style="padding:3px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F0F0ED" class="bt-box bt-panel" style="background-color:#F0F0ED;border:1px dashed #141414;"><tr><td align="center" class="bt-tp" style="padding:8px 6px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:17px;font-weight:700;color:#141414;">$label</td></tr></table></td>
+
+<!-- @block diagram_arrow -->
+<td width="18" valign="middle" align="center" class="bt-tm bt-stack" style="padding:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;color:#575757;">$arrow</td>
+
+<!-- @block in_flight_diagrams -->
+<p class="bt-ts" style="margin:10px 0 0 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;">Diagrams and the walkthrough:$link</p>
+
+<!-- @block next -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Next</h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;">
+$rows
+</table>
+</td></tr>
+
+<!-- @block next_item -->
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#00539B;">&rarr;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">$text</td></tr>
+
+<!-- @block blocked -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Blocked</h2></td></tr></table>
+$rows
+</td></tr>
+
+<!-- @block blocked_item -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F0E8" class="bt-alert" style="background-color:#F4F0E8;border:1px solid #8A5A00;margin:10px 0 0 0;">
+<tr><td class="bt-tp" style="padding:10px 14px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;"><span class="bt-warn" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#8A5A00;">&#9650; Blocked //</span> $text$waiting</td></tr>
+</table>
+
+<!-- @block blocked_waiting -->
+<br><span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">WAITING ON</span> <strong>$name</strong>
+
+<!-- @block ideas -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Ideas (backlog, not committed)</h2></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;">
+$rows
+</table>
+</td></tr>
+
+<!-- @block ideas_item -->
+<tr><td width="22" valign="top" class="bt-tm" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#575757;">&#9675;</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:23px;color:#141414;">$text</td></tr>
+
+<!-- @block shipped -->
+<tr><td style="padding:28px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Shipped this week</h2></td></tr></table>
+$cards
+</td></tr>
+
+<!-- @block shipped_card -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;margin:12px 0 0 0;">
+<tr><td bgcolor="#141414" class="bt-strip bt-hs" style="background-color:#141414;border-bottom:1px solid #141414;padding:6px 14px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#FFFFFE;">$theme</td></tr>
+<tr><td style="padding:12px 16px 4px 16px;">
+<p class="bt-tp" style="margin:0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">$headline</p>
+</td></tr>
+<tr><td style="padding:4px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$features
+</table>
+</td></tr>
+</table>
+
+<!-- @block shipped_feature -->
+<tr><td width="22" valign="top" class="bt-ok" style="padding:5px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:21px;font-weight:700;color:#1A7F37;">&#10003;</td><td valign="top" class="bt-tp" style="padding:5px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#141414;">$text<br><span style="font-size:12px;line-height:18px;">$refs</span></td></tr>
+
+<!-- @block stats -->
+<tr><td style="padding:24px 22px 0 22px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>$first</tr>
+<tr>$second</tr>
+</table>
+</td></tr>$repos
+
+<!-- @block stat -->
+<td width="50%" valign="top" class="bt-stack" style="padding:6px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;"><tr><td style="padding:12px 14px;"><p class="bt-tm" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">$label</p><p class="bt-tp" style="margin:4px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:#141414;">$value</p><p class="bt-tm" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#575757;">$warn$sub</p></td></tr></table></td>
+
+<!-- @block stat_warn -->
+<span class="bt-warn" style="color:#8A5A00;">&#9650;</span>
+
+<!-- @block repo_section -->
+
+<tr><td style="padding:18px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;">
+<tr><td bgcolor="#141414" class="bt-strip bt-hs" style="background-color:#141414;border-bottom:1px solid #141414;padding:6px 14px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#FFFFFE;">$from_name <span class="bt-hsig" style="color:#5CA2F0;">// merged PRs</span></td></tr>
+<tr><td style="padding:12px 16px 12px 16px;">
+<h3 class="bt-tp" style="margin:0 0 8px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#141414;">Where the merged PRs landed</h3>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$rows
+</table>
+</td></tr>
+</table>
+</td></tr>
+
+<!-- @block repo_bar_hi -->
+<tr><td width="176" valign="middle" class="bt-ts" style="width:176px;white-space:nowrap;padding:3px 8px 3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">$name</td><td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="$w%" height="12" bgcolor="#00539B" class="bt-bar-hi" style="height:12px;background-color:#00539B;font-size:1px;line-height:1px;">&nbsp;</td>$rest</tr></table></td><td width="34" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">$count</td></tr>
+
+<!-- @block repo_bar -->
+<tr><td width="176" valign="middle" class="bt-ts" style="width:176px;white-space:nowrap;padding:3px 8px 3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">$name</td><td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="$w%" height="12" bgcolor="#3A7FCB" class="bt-bar" style="height:12px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td>$rest</tr></table></td><td width="34" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">$count</td></tr>
+
+<!-- @block jira -->
+<tr><td style="padding:26px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">Jira</h2></td></tr></table>
+$cards
+</td></tr>
+
+<!-- @block jira_card -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;margin:12px 0 0 0;">
+<tr><td bgcolor="#141414" class="bt-strip bt-hs" style="background-color:#141414;border-bottom:1px solid #141414;padding:6px 14px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#FFFFFE;">$title</td></tr>
+<tr><td style="padding:10px 16px 10px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$rows
+</table>
+</td></tr></table>
+
+<!-- @block jira_item -->
+<tr><td width="22" valign="top" class="bt-sig" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:21px;color:#00539B;">$marker</td><td valign="top" class="bt-tp" style="padding:3px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#141414;"><strong style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;">$key</strong> $summary$status</td></tr>
+
+<!-- @block jira_status -->
+ <span class="bt-tm" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;color:#575757;">&rarr; $status</span>
+
+<!-- @block jira_unfetched -->
+<p class="bt-tm" style="margin:10px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:19px;color:#575757;">Moved this week: not fetched</p>
+
+<!-- @block jira_more -->
+<tr><td width="22" style="padding:3px 0;">&nbsp;</td><td class="bt-tm" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:19px;color:#575757;">and $count more</td></tr>
+
+<!-- @block team -->
+<tr><td style="padding:28px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-rule" style="border-bottom:1px dashed #C4C4BF;"><tr><td width="26" valign="baseline" class="bt-sig" style="font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;padding:0 0 6px 0;font-size:15px;line-height:22px;font-weight:700;color:#00539B;">##</td><td valign="baseline" style="padding:0 0 6px 0;"><h2 class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:15px;line-height:22px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#141414;">TEAM &middot; $team_name</h2></td></tr></table>
+<h3 class="bt-tp" style="margin:0;padding-top:12px;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:23px;font-weight:700;color:#141414;">$chart_takeaway</h3>
+</td></tr>
+
+<tr><td style="padding:12px 28px 0 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="58%" valign="bottom" class="bt-stack">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+$day_bars
+</tr>
+<tr>
+$day_labels
+</tr></table>
+<p class="bt-tm" style="margin:6px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">PRs merged per day</p>
+</td>
+<td width="42%" valign="bottom" class="bt-stack" style="padding-left:20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bt-box" style="border:1px dashed #141414;"><tr><td style="padding:12px 14px;">
+<p class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:#141414;">$prs_merged</p>
+<p class="bt-tm" style="margin:0 0 10px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">PRs merged</p>
+<p class="bt-tp" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:#141414;">$prs_in_review</p>
+<p class="bt-tm" style="margin:0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#575757;">in review, no drafts</p>
+</td></tr></table>
+</td>
+</tr></table>
+</td></tr>
+
+<tr><td style="padding:22px 28px 0 28px;">
+<h3 class="bt-tp" style="margin:0 0 8px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#141414;">$flow_takeaway</h3>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$flow_rows
+</table>$bulk_note
+</td></tr>
+
+<tr><td style="padding:16px 28px 24px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+$lines
+</table>
+</td></tr>
+
+<!-- @block day_bar -->
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">$count</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="$h" bgcolor="#3A7FCB" class="bt-bar" style="height:${h}px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+
+<!-- @block day_bar_none -->
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-tm" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;color:#575757;">$count</p></td>
+
+<!-- @block day_bar_busy -->
+<td width="20%" align="center" valign="bottom" style="padding:0 4px;"><p class="bt-sig" style="margin:0 0 2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:16px;font-weight:700;color:#00539B;">$count</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="$h" bgcolor="#00539B" class="bt-bar-hi" style="height:${h}px;background-color:#00539B;font-size:1px;line-height:1px;">&nbsp;</td></tr></table></td>
+
+<!-- @block day_label -->
+<td align="center" class="bt-axis bt-tm" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;text-transform:uppercase;color:#575757;">$name</td>
+
+<!-- @block day_label_busy -->
+<td align="center" class="bt-axis bt-tp" style="padding:4px 0 0 0;border-top:1px solid #141414;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:16px;font-weight:700;text-transform:uppercase;color:#141414;">$name</td>
+
+<!-- @block flow_resolved -->
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Resolved</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="$w%" height="14" bgcolor="#00539B" class="bt-bar-hi" style="height:14px;background-color:#00539B;font-size:1px;line-height:1px;">&nbsp;</td>$rest</tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">$value</td>
+</tr>
+
+<!-- @block flow_created -->
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Created</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="$w%" height="14" bgcolor="#3A7FCB" class="bt-bar" style="height:14px;background-color:#3A7FCB;font-size:1px;line-height:1px;">&nbsp;</td>$rest</tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">$value</td>
+</tr>
+
+<!-- @block flow_bugs -->
+<tr>
+<td width="86" valign="middle" class="bt-ts" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#333333;">Bugs</td>
+<td valign="middle" style="padding:3px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="$w%" height="14" bgcolor="#575757" class="bt-bar-bug" style="height:14px;background-color:#575757;font-size:1px;line-height:1px;">&nbsp;</td>$rest</tr></table></td>
+<td width="44" align="right" valign="middle" class="bt-tp" style="padding:3px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:13px;line-height:18px;font-weight:700;color:#141414;">$value</td>
+</tr>
+
+<!-- @block flow_rest -->
+<td width="$w%" style="font-size:1px;line-height:1px;">&nbsp;</td>
+
+<!-- @block bulk_note -->
+<p class="bt-tm" style="margin:8px 0 0 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:12px;line-height:18px;color:#575757;">Also $count stale tickets closed in a cleanup. Not in these numbers.</p>
+
+<!-- @block team_line -->
+<tr><td width="22" valign="top" class="bt-tm" style="padding:2px 0;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:14px;line-height:23px;font-weight:700;color:#575757;">&ndash;</td><td valign="top" class="bt-ts" style="padding:2px 0;font-family:Inter,Aptos,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:14px;line-height:21px;color:#333333;">$text$link</td></tr>
+
+<!-- @block footer -->
+<tr><td style="height:28px;font-size:1px;line-height:1px;">&nbsp;</td></tr>
+<tr><td bgcolor="#141414" class="bt-head bt-hm" style="background-color:#141414;border-top:1px solid #141414;padding:14px 28px;font-family:'JetBrains Mono',Consolas,Menlo,'Courier New',monospace;font-size:11px;line-height:18px;color:#A3A3A3;">
+$status // collected $collected for $range$notes
+</td></tr>
+
+<!-- @block footer_fresh -->
+<span class="bt-hsig" style="color:#3FB950;">&#10003;</span> Fresh data
+
+<!-- @block footer_stale -->
+<span style="color:#D29922;">&#9650;</span> Stale data, last run $last_run
+
+<!-- @block footer_gaps -->
+<br>
+Not fetched: $gaps // team numbers include my own work
+
+<!-- @block footer_no_gaps -->
+<br>
+Team numbers include my own work
+
+<!-- @block artifact_frame -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_blank">
+<meta name="theme-color" content="#EAEAE7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D0E0F" media="(prefers-color-scheme: dark)">
+<title>$subject</title>
+<style>$viewer_style</style>
+</head>
+<body>
+<a class="skip-link" href="#main" target="_self">Skip to main content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-brand">
+      <span class="led" aria-hidden="true"></span>
+      <span class="topbar-title">$subject</span>
+      <span class="topbar-meta">// $range, $year</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-outlook" type="button" data-open-outlook data-outlook-mode="clipboard">Copy as email</button>
+      <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="core" cx="12" cy="12" r="4"/><g class="rays"><line style="--i:0" x1="12" y1="2" x2="12" y2="4"/><line style="--i:1" x1="17.66" y1="6.34" x2="19.07" y2="4.93"/><line style="--i:2" x1="20" y1="12" x2="22" y2="12"/><line style="--i:3" x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line style="--i:4" x1="12" y1="20" x2="12" y2="22"/><line style="--i:5" x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line style="--i:6" x1="2" y1="12" x2="4" y2="12"/><line style="--i:7" x1="4.93" y1="4.93" x2="6.34" y2="6.34"/></g><path class="moon" pathLength="1" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="viewer-main">
+$card
+</main>
+<div id="ops-toast" class="ops-toast" aria-hidden="true"></div>
+<div id="outlook-live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script id="weekly-email-data" type="application/json">$payload_json</script>
+<script>$viewer_script</script>
+</body>
+</html>
+
+<!-- @block artifact_style -->
+:root{
+  color-scheme:light;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sig-l:#00539B; --ink-l:#00539B; --on-l:#FFFFFF;
+  --sig-d:#5CA2F0; --ink-d:#69AFFE; --on-d:#111111;
+  --bg:light-dark(#EAEAE7,#0D0E0F);
+  --surface:light-dark(#F5F5F2,#151719);
+  --sunken:light-dark(#E0E0DC,#090A0B);
+  --fg:light-dark(#141414,#E3E5E8);
+  --muted:light-dark(#575757,#8D939B);
+  --line:light-dark(#141414,#454A52);
+  --soft:light-dark(#C4C4BF,#2A2D32);
+  --signal:light-dark(var(--sig-l),var(--sig-d));
+  --signal-ink:light-dark(var(--ink-l),var(--ink-d));
+  --on-signal:light-dark(var(--on-l),var(--on-d));
+  --strip-signal:light-dark(var(--sig-d),var(--sig-l));
+  --info:light-dark(#4A5568,#9AA4B2);
+  --ok:light-dark(#1A7F37,#3FB950);
+  --warn:light-dark(#8A5A00,#D29922);
+  --crit:light-dark(#C62531,#F85149);
+  --t-instant:80ms; --t-fast:150ms; --t-base:220ms; --t-slow:360ms;
+  --e-out:cubic-bezier(.2,.8,.2,1); --e-in:cubic-bezier(.4,0,1,1); --e-move:cubic-bezier(.6,0,.2,1);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme:dark } }
+:root[data-theme="dark"]{ color-scheme:dark }
+:root[data-mode="light"]{ color-scheme:light }
+:root[data-mode="dark"]{ color-scheme:dark }
+
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+@media (pointer:fine){ html{ overscroll-behavior:none; } }
+body{
+  margin:0;
+  min-height:100vh;
+  background-color:var(--bg);
+  color:var(--fg);
+  font-family:var(--sans);
+  overflow-x:hidden;
+}
+
+:focus-visible{ outline:2px solid var(--signal); outline-offset:2px; }
+
+.sr-only{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
+.skip-link{
+  position:fixed; top:8px; left:8px; z-index:100;
+  padding:8px 14px; border-radius:3px;
+  background:var(--surface); color:var(--fg); border:1px solid var(--line);
+  font:500 .74rem/1 var(--mono); text-decoration:none;
+  transform:translateY(-140%);
+  transition:transform var(--t-fast) var(--e-out);
+}
+.skip-link:focus-visible{ transform:translateY(0); }
+
+.topbar{
+  position:sticky; top:0; z-index:40;
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+  padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));
+}
+.topbar-inner{
+  max-width:880px; margin:0 auto; min-height:52px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:8px 0;
+}
+.topbar-brand{
+  display:flex; align-items:center; gap:8px;
+  min-width:0; flex:1 1 auto;
+}
+.led{
+  width:8px; height:8px; border-radius:999px;
+  background:var(--signal); flex:none;
+}
+.topbar-title{
+  font:600 .78rem/1.3 var(--mono); color:var(--fg);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.topbar-meta{
+  font:400 .72rem/1.3 var(--mono); color:var(--muted);
+  white-space:nowrap; flex:none;
+}
+.topbar-actions{
+  display:flex; align-items:center; gap:8px; flex:none;
+}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:999px; cursor:pointer;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.btn-outlook{
+  background:var(--surface); color:var(--fg); border:1px solid var(--line);
+  white-space:nowrap; min-height:36px; padding:7px 14px;
+  font:500 .7rem/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  transition:border-color var(--t-instant) var(--e-out),color var(--t-instant) var(--e-out),background-color var(--t-instant) var(--e-out),transform var(--t-instant) var(--e-out);
+}
+.btn-outlook:hover{ border-color:var(--signal); color:var(--signal-ink); background:var(--bg); }
+.btn-outlook:active{ transform:translateY(1px) scale(.98); }
+
+.theme-btn{
+  display:grid; place-items:center; width:36px; height:36px; padding:0;
+  border-radius:999px; border:1px solid var(--line);
+  background:var(--surface); color:var(--fg); cursor:pointer; flex:none;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  transition:transform var(--t-instant) var(--e-out),border-color var(--t-instant) var(--e-out);
+}
+.theme-btn:hover{ border-color:var(--signal); color:var(--signal-ink); }
+.theme-btn:active{ transform:translateY(1px) scale(.96); }
+.theme-btn svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+.theme-btn .core,.theme-btn .rays line{ transform-box:view-box; transform-origin:12px 12px; transition:transform 220ms cubic-bezier(.6,0,.2,1),opacity 150ms; }
+.theme-btn .rays line{ transition-delay:calc(var(--i)*18ms + 120ms); }
+.theme-btn .core{ transition-delay:120ms; }
+.theme-btn .moon{ stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset 220ms cubic-bezier(.4,0,1,1); }
+.theme-btn[aria-pressed="true"] .core{ transform:scale(.4); opacity:0; transition-delay:0ms; }
+.theme-btn[aria-pressed="true"] .rays line{ transform:scale(.45); opacity:0; transition-delay:calc(var(--i)*18ms); }
+.theme-btn[aria-pressed="true"] .moon{ stroke-dashoffset:0; transition:stroke-dashoffset 360ms cubic-bezier(.6,0,.2,1) 140ms; }
+::view-transition-old(root),::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
+::view-transition-new(root){ animation:theme-reveal 360ms cubic-bezier(.6,0,.2,1); }
+@keyframes theme-reveal{ from{ clip-path:circle(0 at var(--vx,100%) var(--vy,0)) } to{ clip-path:circle(150vmax at var(--vx,100%) var(--vy,0)) } }
+
+@media (pointer:coarse){
+  .btn-outlook{ min-height:44px; padding:10px 16px; }
+  .theme-btn{ width:44px; height:44px; }
+}
+
+.viewer-main{
+  padding:24px 12px 48px;
+  max-width:100%;
+}
+.viewer-main > .bt-card{ margin:0 auto; }
+
+.ops-toast{
+  position:fixed;
+  right:max(20px,env(safe-area-inset-right,0px));
+  bottom:max(20px,env(safe-area-inset-bottom,0px));
+  z-index:60;
+  max-width:min(460px,calc(100vw - 32px));
+  padding:10px 14px; border-radius:3px;
+  background:var(--surface); color:var(--fg);
+  border:1px solid var(--ok);
+  box-shadow:0 0 0 3px var(--bg);
+  font:500 .74rem/1.45 var(--mono);
+  opacity:0; pointer-events:none; transform:translateY(12px);
+  transition:opacity var(--t-fast) var(--e-in),transform var(--t-fast) var(--e-in);
+}
+.ops-toast.is-visible{
+  opacity:1; pointer-events:auto; transform:translateY(0);
+  transition:opacity var(--t-base) var(--e-out),transform var(--t-base) var(--e-out);
+}
+.ops-toast.toast-warn{ border-color:var(--warn); }
+.toast-tag{ color:var(--ok); letter-spacing:.06em; text-transform:uppercase; margin-right:4px; }
+.ops-toast.toast-warn .toast-tag{ color:var(--warn); }
+.toast-link{
+  display:inline-block; margin-left:8px;
+  color:var(--signal-ink); text-decoration:underline; text-underline-offset:3px;
+  white-space:nowrap;
+}
+.toast-link:hover{ color:var(--fg); }
+
+@media screen and (prefers-color-scheme: dark){
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-card{ background-color:#050505 !important; background-image:none !important; border:1px solid #454A52 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-head{ background-color:#050505 !important; background-image:none !important; border-color:#050505 !important; border-top:3px solid #5CA2F0 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-strip{ background-color:#050505 !important; background-image:none !important; border-color:#454A52 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-hs{ color:#E3E5E8 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-hm{ color:#8D939B !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-hsig{ color:#5CA2F0 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-tp{ color:#E3E5E8 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-ts{ color:#C3C7CC !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-tm{ color:#8D939B !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-sig{ color:#69AFFE !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-ok{ color:#3FB950 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-warn{ color:#D29922 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-box{ border-color:#454A52 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-rule{ border-color:#2A2D32 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-num{ background-color:#E3E5E8 !important; background-image:none !important; border:1px solid #E3E5E8 !important; color:#050505 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-pick{ background-color:transparent !important; background-image:none !important; border-color:#2A2D32 !important; border-left-color:#5CA2F0 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-call{ background-color:transparent !important; background-image:none !important; border-color:#2A2D32 !important; border-left-color:#5CA2F0 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-pill{ background-color:transparent !important; border-color:#69AFFE !important; color:#69AFFE !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-alert{ background-color:transparent !important; background-image:none !important; border-color:#D29922 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-panel{ background-color:#050505 !important; background-image:none !important; border-color:#454A52 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-bar-hi{ background-color:#5CA2F0 !important; background-image:none !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-bar{ background-color:#2D73BE !important; background-image:none !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-bar-bug{ background-color:#8D939B !important; background-image:none !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-axis{ border-color:#454A52 !important; }
+  :root:not([data-mode="light"]):not([data-theme="light"]) .bt-hi{ background-color:transparent !important; background-image:none !important; border-color:#5CA2F0 !important; }
+}
+@media screen{
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-card{ background-color:#050505 !important; background-image:none !important; border:1px solid #454A52 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-head{ background-color:#050505 !important; background-image:none !important; border-color:#050505 !important; border-top:3px solid #5CA2F0 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-strip{ background-color:#050505 !important; background-image:none !important; border-color:#454A52 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-hs{ color:#E3E5E8 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-hm{ color:#8D939B !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-hsig{ color:#5CA2F0 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-tp{ color:#E3E5E8 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-ts{ color:#C3C7CC !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-tm{ color:#8D939B !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-sig{ color:#69AFFE !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-ok{ color:#3FB950 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-warn{ color:#D29922 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-box{ border-color:#454A52 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-rule{ border-color:#2A2D32 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-num{ background-color:#E3E5E8 !important; background-image:none !important; border:1px solid #E3E5E8 !important; color:#050505 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-pick{ background-color:transparent !important; background-image:none !important; border-color:#2A2D32 !important; border-left-color:#5CA2F0 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-call{ background-color:transparent !important; background-image:none !important; border-color:#2A2D32 !important; border-left-color:#5CA2F0 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-pill{ background-color:transparent !important; border-color:#69AFFE !important; color:#69AFFE !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-alert{ background-color:transparent !important; background-image:none !important; border-color:#D29922 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-panel{ background-color:#050505 !important; background-image:none !important; border-color:#454A52 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-bar-hi{ background-color:#5CA2F0 !important; background-image:none !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-bar{ background-color:#2D73BE !important; background-image:none !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-bar-bug{ background-color:#8D939B !important; background-image:none !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-axis{ border-color:#454A52 !important; }
+  :root:is([data-mode="dark"],[data-theme="dark"]:not([data-mode="light"])) .bt-hi{ background-color:transparent !important; background-image:none !important; border-color:#5CA2F0 !important; }
+}
+
+@media only screen and (max-width:600px){
+  [class~="bt-card"],.bt-card{ width:100% !important; }
+  [class~="bt-stack"],.bt-stack{ display:block !important; width:100% !important; padding-left:0 !important; }
+  .topbar-inner{ gap:8px; }
+  .topbar-meta{ display:none; }
+  .btn-outlook{ padding:7px 10px; font-size:.66rem; }
+  .viewer-main{ padding:12px 6px 36px; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .skip-link,.btn-outlook,.theme-btn,.theme-btn *,.ops-toast{ transition:none !important; }
+  ::view-transition-new(root){ animation:none; }
+}
+@media (prefers-contrast: more){
+  :root{ --muted:var(--fg); --soft:var(--line); }
+  .bt-box,.bt-rule{ border-style:solid !important; }
+}
+@media print{
+  .topbar,.ops-toast,.skip-link{ display:none !important; }
+  :root{ color-scheme:light !important; }
+  body{ background:#FFFFFF !important; color:#141414 !important; }
+  .viewer-main{ padding:0 !important; }
+}
+
+<!-- @block artifact_script -->
+(function(){
+  var root=document.documentElement, KEY="ops-theme", mq=window.matchMedia("(prefers-color-scheme: dark)");
+  var btns=[].slice.call(document.querySelectorAll("[data-theme-toggle]"));
+  function sys(){var t=root.getAttribute("data-theme"); return t?t==="dark":mq.matches;}
+  function isDark(){var m=root.getAttribute("data-mode"); return m?m==="dark":sys();}
+  function paint(){var d=isDark(); btns.forEach(function(b){b.setAttribute("aria-pressed",String(d)); b.setAttribute("aria-label",d?"Switch to light theme":"Switch to dark theme"); b.title=b.getAttribute("aria-label");});}
+  function set(dark){
+    if(dark===sys()){root.removeAttribute("data-mode"); try{localStorage.removeItem(KEY);}catch(e){}}
+    else{root.setAttribute("data-mode",dark?"dark":"light"); try{localStorage.setItem(KEY,dark?"dark":"light");}catch(e){}}
+    paint();
+  }
+  try{var saved=localStorage.getItem(KEY); if(saved==="dark"||saved==="light") root.setAttribute("data-mode",saved);}catch(e){}
+  paint();
+  btns.forEach(function(b){b.addEventListener("click",function(){
+    var next=!isDark(), r=b.getBoundingClientRect();
+    var still=root.getAttribute("data-motion")==="off"||window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(!document.startViewTransition||still){set(next); return;}
+    root.style.setProperty("--vx",(r.left+r.width/2)+"px"); root.style.setProperty("--vy",(r.top+r.height/2)+"px");
+    document.startViewTransition(function(){set(next);});
+  });});
+  if(mq.addEventListener) mq.addEventListener("change",paint);
+  new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:["data-theme","data-mode"]});
+
+  var liveStatus=document.getElementById("outlook-live-status");
+  function announce(msg){
+    if(!liveStatus) return;
+    liveStatus.textContent="";
+    setTimeout(function(){liveStatus.textContent=msg;},10);
+  }
+  var toastEl=document.getElementById("ops-toast");
+  var toastTimer=null;
+  function showToast(ok,tag,msg,actionUrl,actionLabel){
+    if(toastTimer) clearTimeout(toastTimer);
+    if(toastEl){
+      toastEl.textContent="";
+      var span=document.createElement("span");
+      span.className="toast-tag";
+      span.textContent=tag;
+      toastEl.appendChild(span);
+      toastEl.appendChild(document.createTextNode(" "+msg));
+      if(actionUrl&&actionLabel){
+        var link=document.createElement("a");
+        link.className="toast-link";
+        link.href=actionUrl;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.textContent=actionLabel;
+        toastEl.appendChild(link);
+      }
+      toastEl.classList.toggle("toast-warn",!ok);
+      toastEl.classList.add("is-visible");
+      toastEl.setAttribute("aria-hidden","false");
+      toastTimer=setTimeout(function(){
+        toastEl.classList.remove("is-visible");
+        toastEl.setAttribute("aria-hidden","true");
+        toastTimer=null;
+      },actionUrl?8000:4500);
+    }
+    announce(msg);
+  }
+  var isSandboxed=(window.origin==="null");
+  function legacyCopyHtml(htmlStr,plainStr,returnFocus){
+    var div=document.createElement("div");
+    div.style.position="fixed"; div.style.top="-9999px"; div.style.left="-9999px";
+    div.style.width="880px"; div.style.opacity="0"; div.style.pointerEvents="none";
+    div.textContent=plainStr||" ";
+    document.body.appendChild(div);
+    var handled=false;
+    function onCopy(ev){
+      if(ev.clipboardData){
+        ev.clipboardData.setData("text/html",htmlStr);
+        ev.clipboardData.setData("text/plain",plainStr||"");
+        ev.preventDefault();
+        handled=true;
+      }
+    }
+    var ok=false;
+    document.addEventListener("copy",onCopy,true);
+    try{
+      var range=document.createRange();
+      range.selectNodeContents(div);
+      var sel=window.getSelection();
+      if(sel){sel.removeAllRanges(); sel.addRange(range);}
+      ok=document.execCommand("copy");
+      if(sel) sel.removeAllRanges();
+    }catch(e){ok=false;}
+    finally{
+      document.removeEventListener("copy",onCopy,true);
+      document.body.removeChild(div);
+      if(returnFocus&&returnFocus.focus) returnFocus.focus();
+    }
+    return Boolean(ok&&handled);
+  }
+  function copyRichHtml(htmlStr,plainStr,returnFocus,onDone){
+    if(isSandboxed){
+      onDone(legacyCopyHtml(htmlStr,plainStr,returnFocus));
+      return;
+    }
+    if(navigator.clipboard&&navigator.clipboard.write&&typeof ClipboardItem!=="undefined"){
+      try{
+        var item=new ClipboardItem({
+          "text/html":new Blob([htmlStr],{type:"text/html"}),
+          "text/plain":new Blob([plainStr||""],{type:"text/plain"})
+        });
+        navigator.clipboard.write([item]).then(function(){onDone(true);}).catch(function(){onDone(legacyCopyHtml(htmlStr,plainStr,returnFocus));});
+        return;
+      }catch(e){}
+    }
+    onDone(legacyCopyHtml(htmlStr,plainStr,returnFocus));
+  }
+  var outlookPayload=null;
+  var dataNode=document.getElementById("weekly-email-data");
+  if(dataNode){
+    try{
+      var parsed=JSON.parse(dataNode.textContent||"{}");
+      if(parsed&&parsed.outlook_email) outlookPayload=parsed.outlook_email;
+    }catch(e){outlookPayload=null;}
+  }
+  var outlookSeq=0;
+  [].slice.call(document.querySelectorAll("[data-open-outlook]")).forEach(function(btn){
+    btn.addEventListener("click",function(){
+      if(!outlookPayload||!outlookPayload.html){
+        showToast(false,"\u25B2 WARN //","Email payload unavailable");
+        return;
+      }
+      var seq=++outlookSeq;
+      var subject=outlookPayload.subject||document.title||"";
+      var composeUrl="https://outlook.cloud.microsoft/mail/deeplink/compose?subject="+encodeURIComponent(subject);
+      function finish(ok){
+        if(seq!==outlookSeq) return;
+        if(isSandboxed){
+          if(ok){
+            showToast(true,"\u2713 OK //","Email HTML copied \u2014 switch to Outlook and press Cmd/Ctrl+V");
+          }else{
+            showToast(false,"\u25B2 WARN //","Could not copy email HTML \u2014 open .email.html to paste");
+          }
+          return;
+        }
+        window.open(composeUrl,"_blank","noopener,noreferrer");
+        if(ok){
+          showToast(true,"\u2713 OK //","Email HTML copied \u2014 press Cmd/Ctrl+V in Outlook",composeUrl,"Open Outlook \u2192");
+        }else{
+          showToast(false,"\u25B2 WARN //","Could not copy email HTML \u2014 open .email.html to paste",composeUrl,"Open Outlook \u2192");
+        }
+      }
+      copyRichHtml(outlookPayload.html,outlookPayload.plain||"",btn,finish);
+    });
+  });
+})();

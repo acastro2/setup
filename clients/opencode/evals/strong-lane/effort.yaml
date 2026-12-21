@@ -1,0 +1,70 @@
+description: Effort sweep - every Haiku 5.5 and Sonnet 5.5 variant through Cursor
+
+prompts:
+  - file://wrapper.txt
+
+providers:
+  - id: file://provider.py
+    label: haiku-low-nt
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Low No Thinking", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-med-nt
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Medium No Thinking", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-high-nt
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 High No Thinking", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-xhigh-nt
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Extra High No Thinking", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-max-nt
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Max No Thinking", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-low
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Low", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-med
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Medium", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-high
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 High", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-xhigh
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Extra High", timeout: 900000 }
+  - id: file://provider.py
+    label: haiku-max
+    config: { model: "cursor/claude-haiku-5-5#Claude Haiku 5.5 Max", timeout: 900000 }
+  - id: file://provider.py
+    label: sonnet-low
+    config: { model: "cursor/claude-sonnet-5-5#Claude Sonnet 5.5 Low", timeout: 900000 }
+  - id: file://provider.py
+    label: sonnet-med
+    config: { model: "cursor/claude-sonnet-5-5#Claude Sonnet 5.5 Medium", timeout: 900000 }
+  - id: file://provider.py
+    label: sonnet-high
+    config: { model: "cursor/claude-sonnet-5-5#Claude Sonnet 5.5 High", timeout: 900000 }
+
+defaultTest:
+  assert:
+    - type: python
+      value: file://grade.py
+
+tests:
+  - description: logic / parse_duration
+    vars: { task: parse_duration, kind: python, domain: logic, prompt: file://tasks/parse_duration/prompt.md }
+  - description: logic / dst_window
+    vars: { task: dst_window, kind: python, domain: logic, prompt: file://tasks/dst_window/prompt.md }
+  - description: logic / retry
+    vars: { task: retry, kind: python, domain: logic, prompt: file://tasks/retry/prompt.md }
+  - description: security / jwt_verify
+    vars: { task: jwt_verify, kind: python, domain: security, prompt: file://tasks/jwt_verify/prompt.md }
+  - description: security / safe_join
+    vars: { task: safe_join, kind: python, domain: security, prompt: file://tasks/safe_join/prompt.md }
+  - description: iac / s3_bucket
+    vars: { task: s3_bucket, kind: tofu, domain: iac, prompt: file://tasks/s3_bucket/prompt.md }
+  - description: iac / iam_lambda
+    vars: { task: iam_lambda, kind: tofu, domain: iac, prompt: file://tasks/iam_lambda/prompt.md }
+  - description: spec / minimal_edit
+    vars: { task: minimal_edit, kind: python, domain: spec, prompt: file://tasks/minimal_edit/prompt.md }
+  - description: spec / blocked
+    vars: { task: blocked, kind: blocked, domain: spec, mention: "signature|parameter|Receipt|interface", prompt: file://tasks/blocked/prompt.md }

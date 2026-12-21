@@ -1,0 +1,59 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "scroll": {
+    "speed": 3,
+    "acceleration": true
+  },
+  "diffs": {
+    "wrap": "word"
+  },
+  "plugins": [
+    "opencode-quick-quote",
+    "opencode-keep-going",
+    "./herdr-opencode",
+    "./herdr-opencode-tab-label",
+    "./rex-opencode-tab-label",
+    "./open-sessions"
+  ],
+  "session": {
+    "thinking": "hide",
+    "permissions": "autoaccept",
+    "sidebar": "auto",
+    "scrollbar": true,
+    "image_preview": true,
+    "verbosity": "low"
+  },
+  "tabs": {
+    "scope": "cwd",
+    "layout": "horizontal",
+    "indicators": "status",
+    "mode": "off"
+  },
+  "animations": true,
+  "prompt": {
+    "image_preview": true
+  },
+  "attention": {
+    "enabled": true
+  },
+  "terminal": {
+    "copy": "select",
+    "title": false
+  },
+  "debug": {
+    "devtools": false
+  },
+  "mini": {
+    "thinking": "show",
+    "tools": "show",
+    "shell_output": "show",
+    "turn_summary": "show",
+    "footer": "show",
+    "work_spinner": "block-soft-sweep",
+    "mono": false,
+    "splash": "show"
+  },
+  "theme": {
+    "name": "opencode"
+  }
+}

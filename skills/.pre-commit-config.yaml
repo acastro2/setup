@@ -1,0 +1,37 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
+    hooks:
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-yaml
+      - id: detect-private-key
+        # the screen-cmd tests feed fake key headers to prove the gate refuses them
+        exclude: ^autoresearch/tests/test_screen_cmd\.sh$
+      - id: end-of-file-fixer
+        # upstream copies stay byte-identical; see README "Upstream provenance"
+        exclude: ^(skill-creator/vendor|archify|anatomy|mcp-builder|xlsx|impeccable)/
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^impeccable/
+      - id: trailing-whitespace
+        # upstream copies stay byte-identical; see README "Upstream provenance"
+        exclude: ^(skill-creator/vendor|archify|anatomy|mcp-builder|xlsx|impeccable)/
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: local
+    hooks:
+      - id: skillcheck
+        name: skill prose
+        entry: python -m skillcheck
+        language: python
+        additional_dependencies: [PyYAML==6.0.3]
+        always_run: true
+        pass_filenames: false
+
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes

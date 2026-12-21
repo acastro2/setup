@@ -1,0 +1,17 @@
+[lint]
+ignorePatterns = ["ui/office/dist/**", "ui/office/live.mjs", "dist/**", "cloud/**", "node_modules/**"]
+
+[fmt]
+semi = false
+printWidth = 120
+ignorePatterns = [
+  "*.md",
+  "tests/**",
+  "cloud/**",
+  "ui/office/**",
+  "eval-fixtures/**",
+  "dist/**",
+  "node_modules/**",
+  "guard-lite.ts",
+  "scripts/**",
+]

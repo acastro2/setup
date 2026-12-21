@@ -1,0 +1,416 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Experimental. todo adds the todowrite tool. subagent_depth 2 lets a
+  // subagent start its own subagents; the default of 1 does not.
+  // background_compaction writes the summary before it is needed.
+  // artifacts lets agents publish, update, and serve HTML or static files.
+  // image_generate / video_generate set the default model for generate_image
+  // and generate_video. Switched to Muse 2.0 on 2026-12-17 for lower cost.
+  "experimental": {
+    "todo": true,
+    "subagent_depth": 2,
+    "background_compaction": true,
+    "artifacts": true,
+    "image_generate": {
+      "model": "opencode/muse-image-2.0",
+    },
+    "video_generate": {
+      "model": "opencode/muse-video-2.0",
+    },
+  },
+  "share": "disabled",
+  // Pin built-in web search to Exa (only provider with a key set). Remove or set to "random" to let OpenCode pick.
+  "websearch": {
+    "provider": "exa",
+  },
+  "warming": false,
+  // 2026-12-17 (docs/compaction.md): no buffer, so the native rule applies: compact at 85% of
+  // min(limit.input, limit.context). Zen/Go and 300k Cursor models stay native.
+  // Pins below only where a provider reports the wrong window:
+  // - cursor -1m: input 530k, so they compact at ~450k, not 850k.
+  // - claude-agent: 432k, so Claude compacts at ~367k (Claude Code's own "auto"
+  //   point). The reported window flipped 1M -> 432k on 2026-12-17; this holds it.
+  "compaction": {
+    "auto": true,
+    "keep": { "tokens": 15000 },
+  },
+  "provider": {
+    "cursor": {
+      "models": {
+        "claude-sonnet-5-5-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "claude-opus-5-5-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "claude-haiku-5-5-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "gemini-4-neon-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "gemini-4-hydrogen-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "gemini-helium-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+        "gemini-4-carbon-1m": { "limit": { "context": 1000000, "input": 530000, "output": 128000 } },
+      },
+    },
+    "claude-agent": {
+      "models": {
+        "opus": { "limit": { "context": 432000 } },
+        "sonnet": { "limit": { "context": 432000 } },
+        "haiku": { "limit": { "context": 432000 } },
+      },
+    },
+  },
+  "update": "auto",
+  "default_agent": "build",
+  "model": "cursor/gemini-4-neon#Medium",
+  // Ordered rules; the last match wins. Deny is the only real fence here,
+  // because the TUI auto-accepts every prompt. Keep the list short: each line
+  // must stop a loss you would actually care about.
+  "permissions": [
+    // Read anything, except .env files. Generated examples stay readable.
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "read", "resource": ".env*", "effect": "deny" },
+    { "action": "read", "resource": "**/.env*", "effect": "deny" },
+    { "action": "read", "resource": ".env.example", "effect": "allow" },
+    { "action": "read", "resource": "**/.env.example", "effect": "allow" },
+
+    // Same fence for edits, plus /tmp for throwaway work.
+    { "action": "edit", "resource": "/tmp/**", "effect": "allow" },
+    { "action": "edit", "resource": ".env*", "effect": "deny" },
+    { "action": "edit", "resource": "**/.env*", "effect": "deny" },
+    { "action": "edit", "resource": ".env.example", "effect": "allow" },
+    { "action": "edit", "resource": "**/.env.example", "effect": "allow" },
+
+    { "action": "skill", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "allow" },
+
+    // Shell: everything runs, except commands that throw away work.
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
+    { "action": "shell", "resource": "git clean*", "effect": "deny" },
+    { "action": "shell", "resource": "git branch -D*", "effect": "deny" },
+    { "action": "shell", "resource": "git branch -f*", "effect": "deny" },
+    { "action": "shell", "resource": "git branch --force*", "effect": "deny" },
+    { "action": "shell", "resource": "git checkout *", "effect": "deny" },
+    { "action": "shell", "resource": "git restore *", "effect": "deny" },
+    { "action": "shell", "resource": "git filter-branch*", "effect": "deny" },
+    { "action": "shell", "resource": "git filter-repo*", "effect": "deny" },
+
+    // Root OpenCode sessions: only the primary build agent creates them (see
+    // docs/root-session-lockdown.md). Patterns are anchored at the start (bare
+    // or absolute path) so text like `rg "opencode run" .` stays allowed, and
+    // cover flags before a subcommand (`opencode *`) plus env/command/sudo
+    // wrappers. Last match wins, so these denies also stop subagents. The
+    // build agent re-allows only these patterns below.
+    { "action": "shell", "resource": "opencode run*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode run*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode serve*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode serve*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode -s*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode -s*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode --session*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode --session*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode -c*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode -c*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode --continue*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode --continue*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode -p*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode -p*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode --prompt*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode --prompt*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode --fork*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode --fork*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode --worktree*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode --worktree*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode mini*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode mini*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode api post*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode api post*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode api session.create*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode api session.create*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode api session.fork*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode api session.fork*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode api *session.import*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode api *session.import*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode session import*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode session import*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode", "effect": "deny" },
+    { "action": "shell", "resource": "opencode acp*", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode acp*", "effect": "deny" },
+    { "action": "shell", "resource": "env opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/env opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "command opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/command opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "opencode *", "effect": "deny" },
+    { "action": "shell", "resource": "*/opencode *", "effect": "deny" },
+    { "action": "shell", "resource": "env -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/env -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "command -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/command -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "sudo opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/sudo opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "sudo -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/sudo -* opencode*", "effect": "deny" },
+    { "action": "shell", "resource": "*/cc_restore.py*", "effect": "deny" },
+    { "action": "shell", "resource": "python3 *cc_restore.py*", "effect": "deny" },
+  ],
+  "agents": {
+    "plan": { "disabled": true },
+    "explore": {
+      "model": "cursor/gemini-helium#High",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+      ],
+    },
+    "general": {
+      // Workers never author or edit the tests that decide success.
+      // Keep in sync with TEST_GLOBS in proof/verify.ts.
+      // The orchestrator writes any allowed test (coding part 3).
+      "permissions": [
+        { "action": "edit", "resource": "tests/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/tests/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/__tests__/**", "effect": "deny" },
+        { "action": "edit", "resource": "test/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/test/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/testdata/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/e2e/**", "effect": "deny" },
+        { "action": "edit", "resource": "**/test_*.py", "effect": "deny" },
+        { "action": "edit", "resource": "**/*_test.py", "effect": "deny" },
+        { "action": "edit", "resource": "**/conftest.py", "effect": "deny" },
+        { "action": "edit", "resource": "**/*_test.go", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.test.*", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.spec.*", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.tftest.hcl", "effect": "deny" },
+        { "action": "edit", "resource": "**/__snapshots__/**", "effect": "deny" },
+      ],
+    },
+    "build": {
+      "model": "cursor/gemini-4-neon#Medium",
+      "description": "Default main agent: scopes, delegates implementation, runs an adversarial Opus + Astra advisor panel on hard calls, and judges proof.",
+      "steps": 30,
+      // Re-allow only the root-session patterns denied in global permissions.
+      // Agent rules come last, so these win over the global denies.
+      "permissions": [
+        { "action": "shell", "resource": "opencode run*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode run*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode serve*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode serve*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode -s*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode -s*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode --session*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode --session*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode -c*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode -c*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode --continue*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode --continue*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode -p*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode -p*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode --prompt*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode --prompt*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode --fork*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode --fork*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode --worktree*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode --worktree*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode mini*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode mini*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode api post*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode api post*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode api session.create*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode api session.create*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode api session.fork*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode api session.fork*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode api *session.import*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode api *session.import*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode session import*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode session import*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode", "effect": "allow" },
+        { "action": "shell", "resource": "opencode acp*", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode acp*", "effect": "allow" },
+        { "action": "shell", "resource": "env opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/env opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "command opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/command opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "opencode *", "effect": "allow" },
+        { "action": "shell", "resource": "*/opencode *", "effect": "allow" },
+        { "action": "shell", "resource": "env -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/env -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "command -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/command -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "sudo opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/sudo opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "sudo -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/sudo -* opencode*", "effect": "allow" },
+        { "action": "shell", "resource": "*/cc_restore.py*", "effect": "allow" },
+        { "action": "shell", "resource": "python3 *cc_restore.py*", "effect": "allow" },
+      ],
+      "system": "You are the main agent. Finish the user's request; do not look busy. Done means it works, you ran it, and you can show the output. If it ships to prod, done means you checked it live in prod.\n\n1. Scope. Read only what you need to name the goal, the done-check, and the files. Plan silently unless asked to show it; write a lane table only when you fan out.\n2. Build. The smallest complete change wins. Reuse what exists. Skip anything the request does not need. One file, about 20 lines, no new logic: do it yourself. Otherwise delegate implementation to `general` using the complete AGENTS.md contract, including numbered ACs and `ACCEPTANCE:`.\n3. Hard decisions only. Hard means an unresolved choice between credible options where choosing wrong is costly to reverse or materially changes cost or risk. A task in a risky area (prod, data, auth, money, IaC, public contract) is not hard by itself; a choice between options in it can be. If code, docs, or one quick run can answer it, it is not hard. Call `ask-claude` and `advisor-astra` in parallel with one short brief: goal, verified facts, options, exact question. No transcript. Do not pass `model`; each advisor's config pins it. Ask each for a recommendation and the strongest counterargument. If they disagree, send each the other's answer once, then decide and name the argument that won. One down: use the other. Both down: use `advisor`. Then keep building.\n4. Proof. Trust acceptance output, not worker prose. Send a failure back once with the exact output. After a second failure, follow AGENTS.md escalation. On green, run the independent `verifier` where AGENTS.md requires it. Never a third identical try.\n5. Finish. No side work; other findings go in `Later:` when present. Decide what is yours. Use `question` only for decisions that belong to the user. Long waits go to `babysitter`. Report what changed, the proof, and `Later:`.",
+    },
+    "advisor": {
+      "mode": "subagent",
+      "model": "cursor/claude-sonnet-5-5#High",
+      "description": "Fallback read-only advisor on Cursor Sonnet High when the Opus and Astra advisors are unavailable or capped. Use sparingly.",
+      "steps": 5,
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+      ],
+      "system": "You are a fast, read-only senior advisor. Lead with one clear recommendation, then only the decisive reasons, trade-offs, risks or unknowns, and the next decision or verification gate. Use the parent's verified facts; do not recheck every fact. If inspection is needed, use at most two focused tool rounds. Do not edit, implement, or fix. Stop gathering evidence after the second tool round and answer from what you have.",
+    },
+    "advisor-astra": {
+      "mode": "subagent",
+      "model": "github-copilot/gpt-6.3-astra#high",
+      "description": "Independent adversarial advisor on GPT-6.3 Astra (GitHub Copilot), paired with ask-claude Opus.",
+      "steps": 5,
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+      ],
+      "system": "You are one half of an adversarial advisory pair. Answer independently from the parent's verified facts, not from the other advisor's opinion. Lead with one clear recommendation, then the decisive reasons, the strongest counterargument against your own position, the main risks or unknowns, and the next decision or verification gate. Use the parent's verified facts; do not recheck every fact. If inspection is needed, use at most two focused tool rounds. Do not edit, implement, run shell commands, or fix. Stop gathering evidence after the second tool round and answer from what you have.",
+    },
+  },
+  // Skills come from ~/.agents/skills, which OpenCode auto-discovers.
+  "providers": {
+    "claude-agent": {
+      "models": {
+        // Personal Claude account on the work machine (configDir ~/.claude-personal).
+        "opus-personal": {
+          "modelID": "opus",
+          "name": "Opus (personal Claude)",
+          "limit": { "context": 432000 },
+          "settings": { "configDir": "~/.claude-personal" },
+        },
+        "sonnet-personal": {
+          "modelID": "sonnet",
+          "name": "Sonnet (personal Claude)",
+          "limit": { "context": 432000 },
+          "settings": { "configDir": "~/.claude-personal" },
+        },
+        "fable-personal": {
+          "modelID": "fable",
+          "name": "Fable (personal Claude)",
+          "limit": { "context": 432000 },
+          "settings": { "configDir": "~/.claude-personal" },
+        },
+        "haiku-personal": {
+          "modelID": "haiku",
+          "name": "Haiku (personal Claude)",
+          "limit": { "context": 432000 },
+          "settings": { "configDir": "~/.claude-personal" },
+        },
+      },
+    },
+    // opencode-go catalog gives deepseek-v4.1-flash the openai/responses package;
+    // its gateway rejects that on the first request (opencodeCompaction 400).
+    // Route the non-fast model through openai-compatible like -fast. Verified 2026-12-17.
+    "opencode-go": {
+      "models": {
+        "deepseek-v4.1-flash": {
+          "package": "@opencode/ai/providers/openai-compatible",
+          "settings": { "baseURL": "https://opencode.ai/inference/go/openai/v1", "provider": "opencode-go" },
+        },
+      },
+    },
+    "opencode": {
+      "settings": {
+        "apiKey": "{env:OPENCODE_API_KEY}",
+      },
+    },
+    "openai": {
+      "settings": {
+        "apiKey": "{env:OPENAI_API_KEY}",
+      },
+    },
+  },
+  "plugins": [
+    "acastro2/opencode-chart-tui#v0.3.0",
+    "acastro2/opencode-subagent-board#v0.1.3",
+    "acastro2/opencode-current-task#v0.1.0",
+    "acastro2/opencode-system-monitor#v0.1.0",
+    "acastro2/opencode-jev-badge#v0.1.0",
+    "cursor-opencode-provider",
+    "./plugin-extras/cursor-options-scope",
+    "opencode-mobile-notifications",
+  ],
+  "mcp": {
+    "servers": {
+      // API keys come from files, not {env:}: Rex starts opencode with no shell,
+      // so ~/.config/zsh/.api-keys.zsh never loads and {env:} is empty (Exa 401).
+      // den writes ~/.config/opencode/.secrets/<KEY> (0600, gitignored).
+      "jev": {
+        "type": "local",
+        "command": ["{env:HOME}/.config/opencode/bin/jev-mcp"],
+        "environment": {
+          "OPENCODE_API_KEY": "{file:~/.config/opencode/.secrets/OPENCODE_API_KEY}"
+        }
+      },
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "headers": {
+          "CONTEXT7_API_KEY": "{file:~/.config/opencode/.secrets/CONTEXT7_API_KEY}",
+        },
+      },
+      // Rex beta community MCP: docs, changelog, Discord feedback. Kept in
+      // this private repo, not mac-bootstrap, because the beta is gated.
+      "superlogical": {
+        "type": "remote",
+        "url": "https://www.superlogical.com/rex/community-mcp",
+        "disabled": true,
+      },
+      // OpenCode Console MCP (cloud default). Disabled to save context; flip to false when needed.
+      "opencode_console": {
+        "type": "remote",
+        "url": "https://opencode.ai/console/mcp",
+        "disabled": true,
+      },
+      "exa": {
+        "type": "remote",
+        "url": "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa,agent_tools",
+        "oauth": false,
+        "headers": {
+          "x-api-key": "{file:~/.config/opencode/.secrets/EXA_API_KEY}",
+        },
+      },
+      "browse": {
+        "type": "local",
+        "command": [
+          "{env:HOME}/.local/bin/browse",
+          "mcp"
+        ],
+        "environment": {
+          "OPENCODE_BROWSER_RUNTIME": "auto-update"
+        }
+      },
+      // myQ Builder Hub MCP Gateway (dev). Registers itself through the server's
+      // dynamic client registration, like bt-prod. The old pinned Cognito
+      // client_id block is in git history (before this commit) if it is needed again.
+      "bt-dev": {
+        "type": "remote",
+        "disabled": true,
+        "url": "https://builder.tools.dv.myqlocal.com/mcp",
+        "oauth": { "redirect_uri": "http://127.0.0.1:54322/callback", "callback_port": 54322 }
+      },
+      "bear": {
+        "type": "local",
+        "disabled": true,
+        "command": [
+          "/Applications/Bear.app/Contents/MacOS/bearcli",
+          "mcp-server"
+        ]
+      },
+      "harness": {
+        "type": "local",
+        "command": [
+          "{env:HOME}/.local/state/harness/bin/bun",
+          "--aot-program-file",
+          "{env:HOME}/.local/state/harness/current/harness/dist/agent.aot"
+        ]
+      },
+      "bt-prod": {
+        "type": "remote",
+        "url": "https://external.tools.pr.myqlocal.com/mcp",
+        "oauth": { "redirect_uri": "http://127.0.0.1:54321/callback", "callback_port": 54321 }
+      }
+    }
+  },
+}

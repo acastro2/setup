@@ -1,0 +1,128 @@
+# Unified Setup Contract
+
+Date: 2026-12-21
+Status: Phase 0 scaffold. Code migration has not started.
+
+This document defines the contract for the single public `acastro2/setup` monorepo.
+It sets the invariants, the `profiles/work/` and 1Password secrets model, and the migration phases so people and agents act without guessing.
+
+```mermaid
+flowchart TB
+  Setup[acastro2/setup single repo] --> Gate[leak-check.sh and shellcheck]
+  Setup --> Sync[bin/setup-sync]
+  Sync --> OC[~/.config/opencode named files]
+  Sync --> CL[~/.claude named files]
+  Sync --> SK[~/.agents/skills per-skill links]
+  Setup --> Work[profiles/work on work hosts]
+  OP[1Password den.json] --> Den[den apply]
+  Den --> Sec[.secrets/KEY local files]
+  Setup --> Harness[harness_apply SHA-gated]
+```
+
+## The 5 invariants
+
+Every change to this repo must keep all 5 invariants true.
+
+| # | Invariant | Rule | Enforced by | Verify |
+| --- | --- | --- | --- | --- |
+| 1 | Fresh public history | Start `acastro2/setup` with a new git history. Do not import commits from `mac-bootstrap`, `alex-skills`, `opencode_config`, or `.claude`. | Initial repo setup and PR review | `git log --oneline` shows only `setup` commits |
+| 2 | Single `--ff-only` no-stash sync | Use `bin/setup-sync` as the only automated git sync command. It takes a per-repo atomic lock, fetches `origin --prune`, skips dirty or diverged repos, and only runs `git merge --ff-only @{u}`. | `bin/setup-sync` | `./bin/setup-sync --check <repo-dir>` |
+| 3 | Named-file ownership | Link only named config files into `~/.config/opencode` and `~/.claude`. Link each skill individually into `~/.agents/skills`. Never replace those whole directories because they contain runtime state, caches, and auth files. | Bootstrap manifest (Phase 1+) | Inspect symlinks in target directories |
+| 4 | Split apply gates | Keep `harness_apply` SHA-gated and path-scoped to harness artifacts. Keep `den apply` separate for rendering 1Password secrets into `.secrets/<KEY>`. | Separate entry points and CI checks | Confirm neither command calls the other |
+| 5 | Fail-closed secret gate | Block commits and PRs when any tracked file or git history commit contains a secret, credential, internal work data (real AWS account IDs/ARNs, private IPv4 addresses, colleague emails), or forbidden secret file path. Employer and org names are allowed because `profiles/work/` holds non-secret work config. `harness/eval-fixtures/*` and `harness/tests/*` are scanned. | `scripts/leak-check.sh`, `.gitleaks.toml`, and `.github/workflows/checks.yml` | `./scripts/leak-check.sh` exits 0 |
+
+## Single-repo work profile and secrets model
+
+Date: 2026-12-21 (decided by Alex). There is no second repo.
+
+| Layer | Location | Committed to git? | Applied where |
+| --- | --- | --- | --- |
+| Base config, harness, skills | `bootstrap/`, `harness/`, `skills/`, `clients/`, `kb/` | Yes | All hosts |
+| Non-secret work config (work MCPs, work rules addendum, work policy) | `profiles/work/` | Yes | Work hosts only (skipped on home Mac) |
+| Real secrets (API keys, passwords, tokens, cookies) | 1Password `den.json` -> `.secrets/<KEY>` | Never | Rendered locally by `den apply` |
+
+Rules for `profiles/work/`:
+- Keep only non-secret config in `profiles/work/`.
+- Reference secret values by key name (for example `.secrets/<KEY>`) instead of embedding values.
+- Apply `profiles/work/` only when the host profile is `work`. Skip it on home Mac.
+
+Example `den.json` secret entry structure (placeholder values only):
+
+```json
+{
+  "version": 1,
+  "secrets": {
+    "EXAMPLE_API_KEY": {
+      "target": ".secrets/EXAMPLE_API_KEY",
+      "mode": "0600",
+      "source": "op://Vault/Item/field"
+    }
+  }
+}
+```
+
+## Secret gate scope (`scripts/leak-check.sh` and `.gitleaks.toml`)
+
+`scripts/leak-check.sh [<repo-dir>]` blocks secrets, credentials, forbidden secret files, and internal work data across all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`. It does not block employer or org names. Repo resolution order: positional `<repo-dir>`, current git repo, then the repo containing the script (symlink-resolved).
+
+CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0`), runs `./scripts/leak-check.sh`, and runs a pinned `gitleaks` full-history scan (`gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1`).
+
+| Check type | Blocked entries |
+| --- | --- |
+| Token and key patterns | GitHub tokens (`gh[posur]_`, `github_pat_`), AWS access key IDs (`AKIA`), Anthropic (`sk-ant-`) and OpenAI (`sk-proj-`, `sk-`) keys, Slack (`xox[baprs]-`), Google (`AIza`), JWTs (`eyJ...`), Atlassian (`ATATT`), 1Password service tokens (`ops_eyJ`), and PEM private key headers |
+| Tracked file paths | `.env`, `.env.*` (except `.env.example`, `.env.sample`, `.env.template`), `.secrets/`, `service.json`, `cookies.json`, `.cookies.json`, `.credentials.json`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*` |
+| Internal work data | Real 12-digit AWS account IDs in `arn:aws:` ARNs or `amazonaws.com/` URLs (synthetic placeholders `123456789012`, `000000000000`, `111122223333` are allowed), RFC1918 private IPv4 addresses (`10.x`, `172.16-31.x`, `192.168.x`), and internal colleague emails (`@myqops.com`, `@chamberlain.com`) |
+| Fixtures and tests | `harness/eval-fixtures/*` and `harness/tests/*` are scanned (no blanket skips); only named secret scrubbers and exact synthetic token fixtures are narrow-allowlisted |
+| History lock (CI) | Full-history `gitleaks detect` with `.gitleaks.toml` runs on every push to `main` and every pull request |
+| Self-exclusion | `scripts/leak-check.sh` and `.gitleaks.toml` are skipped so pattern definitions do not self-match |
+
+## Sync status contract (`bin/setup-sync`)
+
+`bin/setup-sync [--check] [<repo-dir>...]` writes machine-readable status lines to stdout and runs with macOS Bash 3.2. When no `<repo-dir>` is given, it defaults to the repo containing the script (symlink-resolved).
+
+| Status | Meaning | `--check` exit | Sync exit |
+| --- | --- | --- | --- |
+| `UP_TO_DATE` | Local `HEAD` matches upstream | `0` | `0` |
+| `BEHIND` | Behind upstream with clean tree | `0` | Fast-forwards and prints `UPDATED <old>..<new> (reload required)` (`0`) |
+| `DIRTY` | Uncommitted tracked changes present | `0` (report only) | Non-zero (skips merge) |
+| `DIVERGED` | Local commits ahead of upstream or diverged | Non-zero | Non-zero (skips merge) |
+| `NO_UPSTREAM` | No upstream tracking branch configured | Non-zero | Non-zero |
+| `LOCKED` | Another process holds the per-repo lock | Non-zero | Non-zero |
+| `ERROR` | Missing repo, fetch failure, or merge failure | Non-zero | Non-zero |
+
+Locks live under `${XDG_STATE_HOME:-$HOME/.local/state}/setup-sync/locks/`.
+Each lock is an atomic `mkdir` directory containing a `pid` file.
+Stale locks whose PID is no longer running are cleaned before retry.
+
+## Migration phases
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Scaffold `acastro2/setup`, `profiles/work/`, `bin/setup-sync`, `scripts/leak-check.sh`, CI, and `docs/CONTRACT.md` | Current |
+| 1 | Move `mac-bootstrap` content into `bootstrap/` | Pending |
+| 2 | Move `opencode_config` and `.claude` named files into `clients/` and non-secret work config into `profiles/work/` | Pending |
+| 3 | Move `alex-skills` into `skills/` with per-skill link manifest | Pending |
+| 4 | Move harness source into `harness/` and wire SHA-gated `harness_apply` | Pending |
+| 5 | Cut over hosts, verify `den apply` secrets rendering to `.secrets/<KEY>`, archive old repos | Pending |
+
+## Verification
+
+Run these commands from the repo root:
+
+```bash
+git add -N .
+./scripts/leak-check.sh
+shellcheck bin/* scripts/*.sh
+```
+
+Expected results:
+- `./scripts/leak-check.sh` prints `OK: no leaks found` and exits `0`.
+- `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
+
+## What not to do
+
+- Do not copy git history from old repositories into `acastro2/setup`.
+- Do not create a second repo for work config; put non-secret work config in `profiles/work/`.
+- Do not add `git reset --hard`, `git stash`, or `git pull --rebase --autostash` to any sync tool.
+- Do not commit secrets, `.secrets/`, `service.json`, `cookies.json`, or `.cookies.json`.
+- Do not bypass `scripts/leak-check.sh` or remove CI checks in `.github/workflows/checks.yml`.
