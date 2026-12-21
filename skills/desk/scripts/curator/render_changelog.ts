@@ -3063,7 +3063,8 @@ function _cliArgv(): string[] {
 }
 
 export function main(argv?: string[]): number {
-  const prog = path.basename(process.argv[1] || "render_changelog.ts");
+  const base = path.basename(process.argv[1] || "render_changelog.py");
+  const prog = base.endsWith(".ts") ? base.slice(0, -3) + ".py" : base;
   const cliArgv = argv ?? _cliArgv();
   const parsed = _parseArgs(cliArgv, prog);
   if (!parsed.ok) return parsed.code;
