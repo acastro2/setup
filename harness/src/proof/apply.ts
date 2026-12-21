@@ -77,7 +77,9 @@ function extract(repo: string, sha: string, dir: string): void {
 }
 
 function gitCommonDir(path: string): string {
-  const common = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir").out.trim()
+  if (!path || !existsSync(path)) return ""
+  const r = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+  const common = r.code === 0 ? r.out.trim() : ""
   if (!common) return ""
   try {
     return realpathSync(common)
@@ -89,9 +91,12 @@ function gitCommonDir(path: string): string {
 function pinnedHarnessRepo(db: Database, installedRequestId: string | null): string | null {
   const envRepo = process.env.HARNESS_REPO?.trim()
   if (envRepo) return mainRepo(envRepo)
-  const stored =
-    getMeta(db, "harness_repo") ?? (installedRequestId ? getMeta(db, `request_repo:${installedRequestId}`) : null)
-  if (stored) return mainRepo(stored)
+  for (const candidate of [
+    getMeta(db, "harness_repo"),
+    installedRequestId ? getMeta(db, `request_repo:${installedRequestId}`) : null,
+  ]) {
+    if (candidate && gitCommonDir(candidate)) return mainRepo(candidate)
+  }
   if (installedRequestId) {
     const selfTop = git(resolve(import.meta.dir, "../.."), "rev-parse", "--show-toplevel").out.trim()
     if (selfTop) return mainRepo(selfTop)
@@ -185,6 +190,7 @@ export interface RequestResult {
 
 // The folder of the repo's main checkout for any of its worktrees (the parent of the shared git dir).
 function mainRepo(path: string): string {
+  if (!path || !existsSync(path)) return path
   const common = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir").out.trim()
   if (!common) return path
   return basename(common) === ".git" ? dirname(common) : common
@@ -465,7 +471,7 @@ export function apply(db: Database, o: { requestId: string; now?: number; cwd?: 
       "insert into applies(id, request_id, token_id, sha, tree_hash, schema_version, applied_at) values(?, ?, ?, ?, ?, ?, ?)",
     ).run(applyId, req.id, tokenId, req.sha, tree, Number(getMeta(db, "schema_version") ?? 0), now)
     setMeta(db, "current_apply", applyId)
-    if (!getMeta(db, "harness_repo")) setMeta(db, "harness_repo", mainRepo(repo))
+    setMeta(db, "harness_repo", mainRepo(repo))
     db.query("update requests set state = 'applied' where id = ?").run(req.id)
     append(db, {
       session_id: req.session_id,
