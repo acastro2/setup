@@ -1,6 +1,15 @@
 # HANDOFF: harness
 
-Updated: 2026-12-21, commit authorship journal rows, `refs/notes/harness` notes, and `authorship` query report
+Updated: 2026-12-21, self-healing `harness_repo` pin on stale paths
+
+## 2026-12-21: Self-heal stale `harness_repo` pin (`fix-harness-repo-pin`)
+
+- **Why:** After the single-repo migration, hosts whose ledger meta `harness_repo` still held a deleted or non-git path (such as `~/.agents/skills`) failed every `harness_request` and `harness_apply` with `unpinned repository`.
+- **What changed:**
+  - `harness/src/proof/apply.ts`: `gitCommonDir()` returns `""` for missing paths or failed `git rev-parse`; `pinnedHarnessRepo()` treats stored `harness_repo` / `request_repo:<id>` entries with an empty `gitCommonDir` as stale/unset and falls through while keeping strict pinning for valid git repos; `apply()` unconditionally updates `harness_repo` to `mainRepo(repo)` on success.
+  - `harness/README.md`: noted stale-pin self-healing under Pinned apply.
+- **Check:** `cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test`; `bun cli/setup.ts leak-check`.
+- **Do not:** weaken pinning when `harness_repo` points to a valid git repo.
 
 ## 2026-12-21: Commit authorship notes and `authorship` report (`authorship-notes`)
 
