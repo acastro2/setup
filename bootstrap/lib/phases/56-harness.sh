@@ -43,10 +43,12 @@ phase_harness() {
     fi
   fi
 
-  if out=$("$bun" "$root/src/install.ts" --bun "$bun" 2>&1); then
+  local install_root="$HOME/.local/state/harness/current/harness"
+  [ -f "$install_root/src/install.ts" ] || install_root="$root"
+  if out=$("$bun" "$install_root/src/install.ts" --bun "$bun" 2>&1); then
     printf '%s\n' "$out" | while IFS= read -r line; do ui_info "harness: $line"; done
   else
-    den_fail "the harness installer failed: ${out##*$'\n'}" "$bun $root/src/install.ts --dry-run"
+    den_fail "the harness installer failed: ${out##*$'\n'}" "$bun $install_root/src/install.ts --dry-run"
   fi
 
   # The cert comes from the CA this host already has (den never runs
