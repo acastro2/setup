@@ -112,3 +112,5 @@ CRITICAL	m365	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/m365.ts
 CRITICAL	oreilly-answers	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/ask.ts
 CRITICAL	scribe	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/voicememo_transcript.ts
 CRITICAL	ticket-writer	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/git_change_analyzer.ts
+# 2026-12-21: TS port (#15) of render_newsletter.py fixed-argv osascript spawn.
+CRITICAL	desk	COMMAND_INJECTION_JS_CHILD_PROCESS	scripts/curator/render_newsletter.ts
