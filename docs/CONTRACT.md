@@ -83,9 +83,34 @@ Bun + TypeScript is the default language for all owned scripts in `acastro2/setu
 Exceptions:
 - **Bootstrap** (`bootstrap/`): stays in bash until ported; a thin bash shim stays forever because Bun is not installed yet on a fresh host.
 - **Vendored skills**: kept in their upstream language (`skills/{anatomy,archify,cad,fea,mcp-builder,peekaboo,personal-finance-advisor,prune-tests,security-audit,skill-creator,unslop,xlsx}/`).
+- **Claude hook runner** (`clients/claude/hooks/run`): a bash shim that finds Bun and runs `clients/claude/hooks/<name>.ts`. It never exits 2, because Claude Code reads 2 on a Stop hook as "block".
+- **Herdr files**: `clients/claude/hooks/herdr-agent-state.sh` is installed and overwritten by Herdr.
 - **Eval task data**: Python on purpose (`clients/opencode/evals/strong-lane/tasks/`, `clients/opencode/evals/promptfoo/fixtures/`).
 
 `bun cli/setup.ts lang-check` enforces this lock in CI and fails on any new `.py`, `.sh`, `.bash`, `.zsh`, or shell/Python-shebang file outside the allowed paths. Existing legacy scripts are listed in `scripts/lang-baseline.txt`, which only shrinks (`lang-check` fails if a listed path no longer exists).
+
+## How a merge reaches every host
+
+One merge to `main` reaches every host already on this repo. Nobody runs a command.
+
+```mermaid
+flowchart LR
+  M[Merge to main] --> O[OpenCode in use, at most every 10 min]
+  M --> C[Claude Code session start]
+  M --> N[Nightly job, 04:00]
+  O --> S[setup-sync]
+  C --> S
+  N --> S
+  S -->|UPDATED| A[setup-apply from the new code]
+```
+
+- `setup-sync` runs `setup-apply` itself after it fast-forwards the installed checkout (`~/.local/share/setup`). A clone anywhere else never triggers an apply.
+- `setup-apply` switches the old Python hook commands in `~/.claude/settings.json` to `clients/claude/hooks/run`. It changes only the exact commands listed in `cli/claude-settings.ts`, saves `settings.json.setup-bak-<time>` first, and writes nothing if anything looks wrong.
+- The old `clients/claude/hooks/*.py` files stay until every host has switched. Do not delete them earlier: `python3` exits 2 on a missing file, and that blocks Claude's Stop hook.
+- Still manual on purpose: `harness_apply` (one-tap approval per host) and secrets (`den apply`).
+- A host whose checkout is `DIRTY` or `DIVERGED` stops updating until a person fixes it. `setup-doctor` reports it.
+
+Check a host: `~/.local/share/setup/bin/setup-doctor` shows `UP_TO_DATE`, and `grep -c 'hooks/run' ~/.claude/settings.json` is above 0 if the host uses these hooks.
 
 ## Sync status contract (`bin/setup-sync`)
 
