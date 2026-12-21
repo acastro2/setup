@@ -48,7 +48,7 @@ Local CLI plugins (loaded from `cli.json` `plugins`):
 New session titles start with one emoji, so Rex tabs are easy to spot by picture: `🔧 fix-flaky-bt`.
 
 - `agents/title.md` overrides the built-in hidden `title` agent. The model picks the emoji. Edit the body to change the rules.
-- `rex-opencode-tab-label/tui.js` (CLI plugin, loaded from `cli.json`) keeps the leading emoji and shortens the rest to 3 lowercase hyphen words.
+- `rex-opencode-tab-label/tui.ts` (CLI plugin, loaded from `cli.json`) keeps the leading emoji and shortens the rest to 3 lowercase hyphen words.
 - Old sessions keep their old titles. Tabs opened by `harness_open_chats` keep the full `? Title` label; that comes from the harness, not this plugin.
 - Verify: `sqlite3 -readonly ~/.local/share/opencode/opencode.db "select title from session_v2 order by time_created desc limit 3"`.
 

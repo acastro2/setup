@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { migrateClaudeSettings } from "./claude-settings";
 import {
   defaultRepoRoot,
   existsOrSymlink,
@@ -282,6 +283,14 @@ export function runApply(args: string[]): number {
     } else if (isRegularFile(plainSrc)) {
       copyIfMissing(plainSrc, path.join(dstRoot, "settings.json"));
     }
+
+    migrateClaudeSettings({
+      homeDir,
+      repoDir,
+      dryRun,
+      logChange,
+      logWarn,
+    });
   };
 
   const applyWorkProfile = (): void => {

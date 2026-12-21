@@ -44,7 +44,56 @@ const STATE_FILE = BLOCK_ID
     )
   : undefined;
 
-function rex(args, { json = true } = {}) {
+interface RexInspectResult {
+  block?: {
+    window_id?: string;
+  };
+  label?: string;
+}
+
+interface RexRoute {
+  type?: string;
+  sessionID?: string;
+}
+
+interface RexSessionResponse {
+  data?: {
+    title?: string;
+  };
+  title?: string;
+}
+
+interface RexPluginApi {
+  ui?: {
+    router?: {
+      current?: () => RexRoute | undefined;
+    };
+  };
+  data: {
+    session: {
+      root?: (sessionID: string) => string | undefined;
+      get?: (sessionID: string) => { title?: string } | undefined;
+    };
+  };
+  client: {
+    session: {
+      get: (
+        input: { sessionID: string },
+        options?: { throwOnError?: boolean },
+      ) => Promise<RexSessionResponse | undefined>;
+    };
+  };
+  lifecycle?: {
+    onDispose?: (dispose: () => void) => void;
+  };
+}
+
+function rex(args: string[], options: { json: false }): Promise<boolean | undefined>;
+function rex(args: string[], options?: { json?: true }): Promise<RexInspectResult | undefined>;
+function rex(
+  args: string[],
+  { json = true }: { json?: boolean } = {},
+): Promise<RexInspectResult | boolean | undefined> {
   return new Promise((resolve) => {
     let bin = REX_BIN;
     if (bin !== "rex" && !fs.existsSync(bin)) bin = "rex";
@@ -68,7 +117,7 @@ function rex(args, { json = true } = {}) {
 // Tab bars are narrow, so a label is the first three words of the title, lower
 // case and hyphen separated: "Environment visibility check" becomes
 // "environment-visibility-check".
-function normaliseTitle(value) {
+function normaliseTitle(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
@@ -76,15 +125,15 @@ function normaliseTitle(value) {
 // becomes "🔧 fix-flaky-ci", so tabs are easy to spot by picture.
 const LEADING_EMOJI = /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u;
 
-function shortLabel(value) {
+function shortLabel(value: unknown): string | undefined {
   const title = normaliseTitle(value);
   const emoji = title.match(LEADING_EMOJI)?.[1];
-  const words = shortWords(emoji ? title.slice(title.match(LEADING_EMOJI)[0].length) : title);
+  const words = shortWords(emoji ? title.slice(title.match(LEADING_EMOJI)![0].length) : title);
   if (!words) return emoji;
   return emoji ? `${emoji} ${words}` : words;
 }
 
-function shortWords(value) {
+function shortWords(value: string): string | undefined {
   const words = value
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -101,9 +150,9 @@ function shortWords(value) {
   return label.length > MAX_LABEL_CHARS ? label.slice(0, MAX_LABEL_CHARS) : label;
 }
 
-function recordedLabel(windowID) {
+function recordedLabel(windowID: string): string | undefined {
   try {
-    const state = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    const state = JSON.parse(fs.readFileSync(STATE_FILE!, "utf8"));
     return state?.windowID === windowID && typeof state.label === "string"
       ? state.label
       : undefined;
@@ -112,14 +161,14 @@ function recordedLabel(windowID) {
   }
 }
 
-function recordLabel(windowID, label) {
+function recordLabel(windowID: string, label: string): void {
   try {
-    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify({ windowID, label }));
+    fs.mkdirSync(path.dirname(STATE_FILE!), { recursive: true });
+    fs.writeFileSync(STATE_FILE!, JSON.stringify({ windowID, label }));
   } catch {}
 }
 
-function ownedByUser(currentLabel, windowID) {
+function ownedByUser(currentLabel: string, windowID: string): boolean {
   if (currentLabel === "") return false;
   if (DEFAULT_LABEL.test(currentLabel)) return false;
   return currentLabel !== recordedLabel(windowID);
@@ -127,24 +176,24 @@ function ownedByUser(currentLabel, windowID) {
 
 export default {
   id: "rex.opencode.tab-label",
-  setup(api) {
+  setup(api: RexPluginApi): (() => void) | undefined {
     if (!BLOCK_ID || process.env.HERDR_ENV === "1") return;
 
     let disposed = false;
     let running = false;
-    let lastRouteID;
-    let appliedLabel;
+    let lastRouteID: string | undefined;
+    let appliedLabel: string | undefined;
     let retryAt = 0;
-    let fallbackCache;
-    let timer;
-    const yieldedWindows = new Set();
+    let fallbackCache: { sessionID: string; title: string | undefined; at: number } | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const yieldedWindows = new Set<string>();
 
-    function dispose() {
+    function dispose(): void {
       disposed = true;
       clearInterval(timer);
     }
 
-    function selection() {
+    function selection(): { routeID: string; sessionID: string } | undefined {
       const route = api.ui?.router?.current?.();
       if (!route || route.type !== "session" || typeof route.sessionID !== "string") {
         return undefined;
@@ -155,7 +204,7 @@ export default {
       };
     }
 
-    async function title(sessionID) {
+    async function title(sessionID: string): Promise<string | undefined> {
       const cached = api.data.session.get?.(sessionID);
       if (cached?.title) return cached.title;
 
@@ -164,7 +213,7 @@ export default {
         fallbackCache.sessionID !== sessionID ||
         Date.now() - fallbackCache.at > FALLBACK_TITLE_TTL_MS
       ) {
-        let response;
+        let response: RexSessionResponse | undefined;
         try {
           response = await api.client.session.get({ sessionID }, { throwOnError: true });
         } catch {
@@ -179,7 +228,7 @@ export default {
       return fallbackCache.title;
     }
 
-    async function apply() {
+    async function apply(): Promise<void> {
       if (disposed || running) return;
       running = true;
       try {
@@ -199,7 +248,7 @@ export default {
         if (Date.now() < retryAt) return;
 
         // Resolve the window each time the label changes: a block can move to another tab.
-        const block = await rex(["block", "inspect", BLOCK_ID, "--json"]);
+        const block = await rex(["block", "inspect", BLOCK_ID!, "--json"]);
         const windowID = block?.block?.window_id;
         if (disposed) return;
         if (typeof windowID !== "string" || !windowID) {

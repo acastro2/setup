@@ -42,9 +42,60 @@ const STATE_FILE = PANE_ID
     )
   : undefined;
 
-function socketRequest(method, params) {
+interface HerdrResponse {
+  result?: {
+    pane?: {
+      tab_id?: string;
+    };
+    tab?: {
+      label?: string;
+    };
+  };
+}
+
+interface HerdrRoute {
+  type?: string;
+  sessionID?: string;
+}
+
+interface HerdrSessionResponse {
+  data?: {
+    title?: string;
+  };
+  title?: string;
+}
+
+interface HerdrPluginApi {
+  ui?: {
+    router?: {
+      current?: () => HerdrRoute | undefined;
+    };
+  };
+  data: {
+    session: {
+      root?: (sessionID: string) => string | undefined;
+      get?: (sessionID: string) => { title?: string } | undefined;
+    };
+  };
+  client: {
+    session: {
+      get: (
+        input: { sessionID: string },
+        options?: { throwOnError?: boolean },
+      ) => Promise<HerdrSessionResponse | undefined>;
+    };
+  };
+  lifecycle?: {
+    onDispose?: (dispose: () => void) => void;
+  };
+}
+
+function socketRequest(
+  method: string,
+  params: Record<string, unknown>,
+): Promise<HerdrResponse | undefined> {
   const endpoint =
-    process.platform === "win32" ? `\\\\.\\pipe\\${SOCKET_PATH}` : SOCKET_PATH;
+    process.platform === "win32" ? `\\\\.\\pipe\\${SOCKET_PATH}` : SOCKET_PATH!;
   const request = {
     id: `herdr:tab-label:${Date.now()}:${Math.floor(Math.random() * 1e6)}`,
     method,
@@ -53,8 +104,8 @@ function socketRequest(method, params) {
 
   return new Promise((resolve) => {
     let settled = false;
-    let timer;
-    const settle = (value) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (value: HerdrResponse | undefined): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -84,11 +135,11 @@ function socketRequest(method, params) {
 // case and hyphen separated: "Environment visibility check" becomes
 // "environment-visibility-check". Any punctuation separates words, so
 // "Helm_release in Terraform" becomes "helm-release-in".
-function normaliseTitle(value) {
+function normaliseTitle(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
-function shortLabel(value) {
+function shortLabel(value: unknown): string | undefined {
   const words = normaliseTitle(value)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -108,9 +159,9 @@ function shortLabel(value) {
 
 // The label this plugin wrote for this tab last time it ran. Reading it back is
 // the only way to tell a stale plugin label from a label the user typed.
-function recordedLabel(tabID) {
+function recordedLabel(tabID: string): string | undefined {
   try {
-    const state = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    const state = JSON.parse(fs.readFileSync(STATE_FILE!, "utf8"));
     return state?.tabID === tabID && typeof state.label === "string"
       ? state.label
       : undefined;
@@ -119,10 +170,10 @@ function recordedLabel(tabID) {
   }
 }
 
-function recordLabel(tabID, label) {
+function recordLabel(tabID: string, label: string): void {
   try {
-    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify({ tabID, label }));
+    fs.mkdirSync(path.dirname(STATE_FILE!), { recursive: true });
+    fs.writeFileSync(STATE_FILE!, JSON.stringify({ tabID, label }));
   } catch {}
 }
 
@@ -130,7 +181,7 @@ function recordLabel(tabID, label) {
 // write. Anything else is fair game: herdr's numeric default, an empty label,
 // this plugin's own label from an earlier run, or the whole title an earlier
 // build of this plugin wrote before labels were shortened.
-function ownedByUser(currentLabel, tabID, titleText) {
+function ownedByUser(currentLabel: string, tabID: string, titleText: unknown): boolean {
   if (currentLabel === "") return false;
   if (DEFAULT_LABEL.test(currentLabel)) return false;
   if (currentLabel === recordedLabel(tabID)) return false;
@@ -139,18 +190,18 @@ function ownedByUser(currentLabel, tabID, titleText) {
 
 export default {
   id: "herdr.opencode.tab-label",
-  setup(api) {
+  setup(api: HerdrPluginApi): (() => void) | undefined {
     if (process.env.HERDR_ENV !== "1" || !SOCKET_PATH || !PANE_ID) return;
 
     let disposed = false;
     let running = false;
-    let lastRouteID;
-    let appliedLabel;
-    let fallbackCache;
-    let timer;
-    const yieldedTabs = new Set();
+    let lastRouteID: string | undefined;
+    let appliedLabel: string | undefined;
+    let fallbackCache: { sessionID: string; title: string | undefined; at: number } | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const yieldedTabs = new Set<string>();
 
-    function dispose() {
+    function dispose(): void {
       disposed = true;
       clearInterval(timer);
     }
@@ -158,7 +209,7 @@ export default {
     // Route first: the label belongs to the session this pane shows, not to
     // every session the client knows about. Child sessions report their root,
     // because the pane's tab describes the whole tree.
-    function selection() {
+    function selection(): { routeID: string; sessionID: string } | undefined {
       const route = api.ui?.router?.current?.();
       if (!route || route.type !== "session" || typeof route.sessionID !== "string") {
         return undefined;
@@ -169,7 +220,7 @@ export default {
       };
     }
 
-    async function title(sessionID) {
+    async function title(sessionID: string): Promise<string | undefined> {
       const cached = api.data.session.get?.(sessionID);
       if (cached?.title) return cached.title;
 
@@ -178,7 +229,7 @@ export default {
         fallbackCache.sessionID !== sessionID ||
         Date.now() - fallbackCache.at > FALLBACK_TITLE_TTL_MS
       ) {
-        let response;
+        let response: HerdrSessionResponse | undefined;
         try {
           response = await api.client.session.get(
             { sessionID },
@@ -196,7 +247,7 @@ export default {
       return fallbackCache.title;
     }
 
-    async function apply() {
+    async function apply(): Promise<void> {
       if (disposed || running) return;
       running = true;
       try {

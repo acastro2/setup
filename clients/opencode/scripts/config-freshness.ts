@@ -1,16 +1,147 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Portable config/skills freshness checker. Pure Node/Bun ESM, no dependencies.
 // Never runs `opencode upgrade` or any binary update. Never resets, rebases,
 // cleans, checks out, or force-updates a repo. Stash is used only for a dirty
 // branch that is strictly behind upstream, and a failed pop keeps the stash.
 
-import { spawn } from "node:child_process"
+import { spawn, type ChildProcess } from "node:child_process"
 import { createHash } from "node:crypto"
 import { constants as fsConstants, realpathSync } from "node:fs"
 import { access, open, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+
+export type FreshnessOptionsInput = {
+  env?: NodeJS.ProcessEnv
+  intervalSeconds?: number | string
+  maxSeconds?: number | string
+  lockStaleSeconds?: number | string
+  configRepo?: string
+  skillsRepo?: string | null
+  stateDir?: string
+  force?: boolean
+  now?: number | (() => number)
+}
+
+export type ResolvedOptions = {
+  configRepo: string
+  skillsRepo: string | null
+  stateDir: string
+  intervalSeconds: number
+  maxSeconds: number
+  lockStaleSeconds: number
+  force: boolean
+  now: number | (() => number) | undefined
+}
+
+export type RepoStatus = {
+  name: string
+  path: string
+  branch: string | null
+  state: string
+  dirty: boolean
+  ahead: number
+  behind: number
+  localSha: string | null
+  remoteSha: string | null
+  checkedAt: string
+  error?: string | null
+  oldSha?: string | null
+  newSha?: string | null
+  changedFiles?: string[]
+  changedFileCount?: number
+  dirtyBefore?: boolean
+  stashed?: boolean
+  stashMessage?: string
+  stashRef?: string
+}
+
+export type FreshnessStatus = {
+  schemaVersion: number
+  timestamp: string
+  lastAttemptAt: string | null
+  nextAllowedAt: string | null
+  failureCount: number
+  intervalSeconds?: number
+  repos: RepoStatus[]
+  summary: string
+  signature: string
+  notable: boolean
+  skipped: boolean
+  reason?: string
+  error?: string
+  writeError?: string
+}
+
+type StatusPaths = {
+  dir: string
+  json: string
+  txt: string
+  lock: string
+}
+
+type CommandOptions = {
+  cwd: string
+  timeoutMs: number
+  env: NodeJS.ProcessEnv
+  label?: string
+}
+
+type CommandResult = {
+  ok: boolean
+  code: number | null
+  signal?: NodeJS.Signals | null
+  timedOut: boolean
+  stdout: string
+  stderr: string
+  error: string | null
+}
+
+type LocalGit = (args: string[]) => Promise<CommandResult>
+
+type LockInfo = {
+  startedAt: number
+  raw: string
+}
+
+type LockResult = {
+  acquired: boolean
+  holder?: string | null
+  lockPath: string
+}
+
+type TopStashCheck = { ok: true } | { ok: false; reason: string }
+
+type StashRestoreOutcome =
+  | { ok: true }
+  | { ok: false; skipped: boolean; kept: boolean; ref: string | null | undefined; error: string }
+
+type ParsedSetupSync =
+  | { kind: "UPDATED"; oldSha: string | null; newSha: string | null; detail: string }
+  | { kind: "DIVERGED"; ahead: number; behind: number; detail: string }
+  | { kind: "UP_TO_DATE" | "DIRTY" | "NO_UPSTREAM" | "LOCKED" | "ERROR"; detail: string }
+
+type RepoMeta = {
+  isGit: boolean
+  branch: string | null
+  dirty: boolean
+  ahead: number
+  behind: number
+  localSha: string | null
+  remoteSha: string | null
+}
+
+type ParsedArgs = {
+  force: boolean
+  json: boolean
+  help: boolean
+  configRepo?: string
+  skillsRepo?: string
+  stateDir?: string
+  intervalSeconds?: number
+  maxSeconds?: number
+}
 
 const SCRIPT_FILE = realpathSync(fileURLToPath(import.meta.url))
 const SCRIPT_DIR = path.dirname(SCRIPT_FILE)
@@ -28,7 +159,7 @@ const NOTABLE_STATES = new Set([
 ])
 const FAILURE_STATES = new Set(["error", "merge-failed"])
 
-const USAGE = `Usage: node clients/opencode/scripts/config-freshness.mjs [options]
+const USAGE = `Usage: bun clients/opencode/scripts/config-freshness.ts [options]
 
 Checks the setup monorepo using bin/setup-sync (single-writer, ff-only, no stash;
 dirty and diverged repos are skipped). Falls back to direct git checks for legacy
@@ -50,7 +181,7 @@ OPENCODE_FRESHNESS_INTERVAL_SECONDS, OPENCODE_FRESHNESS_CONFIG_REPO,
 OPENCODE_FRESHNESS_SKILLS_REPO, OPENCODE_FRESHNESS_MAX_SECONDS.
 Plugin-only: OPENCODE_FRESHNESS_NOTIFY=0 disables synthetic notices.`
 
-function firstPositive(candidates, fallback) {
+function firstPositive(candidates: unknown[], fallback: number): number {
   for (const value of candidates) {
     if (value === undefined || value === null || value === "") continue
     const n = typeof value === "number" ? value : Number(value)
@@ -59,14 +190,14 @@ function firstPositive(candidates, fallback) {
   return fallback
 }
 
-function firstString(candidates, fallback) {
+function firstString(candidates: unknown[], fallback: string): string {
   for (const value of candidates) {
     if (typeof value === "string" && value.trim() !== "") return value
   }
   return fallback
 }
 
-export function resolveOptions(overrides = {}) {
+export function resolveOptions(overrides: FreshnessOptionsInput = {}): ResolvedOptions {
   const env = overrides.env ?? process.env
   const stateBase = env.XDG_STATE_HOME
     ? path.resolve(env.XDG_STATE_HOME)
@@ -109,20 +240,20 @@ export function resolveOptions(overrides = {}) {
   }
 }
 
-function nowMsOf(opts) {
+function nowMsOf(opts: ResolvedOptions): number {
   return typeof opts.now === "function" ? opts.now() : typeof opts.now === "number" ? opts.now : Date.now()
 }
 
-function iso(ms) {
+function iso(ms: number): string {
   return new Date(ms).toISOString()
 }
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) return String(error.message)
   return String(error)
 }
 
-function statusPaths(stateDir) {
+function statusPaths(stateDir: string): StatusPaths {
   return {
     dir: stateDir,
     json: path.join(stateDir, "status.json"),
@@ -131,27 +262,27 @@ function statusPaths(stateDir) {
   }
 }
 
-export async function readStatus(overrides = {}) {
+export async function readStatus(overrides: FreshnessOptionsInput = {}): Promise<FreshnessStatus | null> {
   try {
     const opts = resolveOptions(overrides)
     const paths = statusPaths(opts.stateDir)
     const raw = await readFile(paths.json, "utf8")
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== "object") return null
-    return parsed
+    return parsed as FreshnessStatus
   } catch {
     return null
   }
 }
 
-function isThrottled(status, nowMs) {
+function isThrottled(status: FreshnessStatus | null, nowMs: number): boolean {
   if (!status || typeof status !== "object") return false
-  const next = Date.parse(status.nextAllowedAt)
+  const next = Date.parse(status.nextAllowedAt!)
   if (!Number.isFinite(next)) return false
   return nowMs < next
 }
 
-function gitBaseEnv(env) {
+function gitBaseEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const base = { ...env }
   base.GIT_TERMINAL_PROMPT = "0"
   base.GCM_INTERACTIVE = "never"
@@ -163,7 +294,7 @@ function gitBaseEnv(env) {
   return base
 }
 
-function killTree(child) {
+function killTree(child: ChildProcess | undefined): void {
   if (!child || !child.pid) return
   if (process.platform !== "win32") {
     try {
@@ -180,7 +311,7 @@ function killTree(child) {
   }
 }
 
-function runCommand(command, args, { cwd, timeoutMs, env, label }) {
+function runCommand(command: string, args: string[], { cwd, timeoutMs, env, label }: CommandOptions): Promise<CommandResult> {
   const tag = label || command
   const seconds = Math.max(0, timeoutMs / 1000)
   const formattedSeconds = Number(seconds.toFixed(2))
@@ -199,11 +330,11 @@ function runCommand(command, args, { cwd, timeoutMs, env, label }) {
     let timedOut = false
     let stdout = ""
     let stderr = ""
-    let child
-    let timer = null
-    let fallback = null
+    let child: ChildProcess | undefined
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let fallback: ReturnType<typeof setTimeout> | null = null
 
-    const finish = (result) => {
+    const finish = (result: CommandResult): void => {
       if (settled) return
       settled = true
       if (timer) clearTimeout(timer)
@@ -211,7 +342,7 @@ function runCommand(command, args, { cwd, timeoutMs, env, label }) {
       resolve(result)
     }
 
-    const buildError = (code) => {
+    const buildError = (code: number | null): string => {
       if (timedOut) return `${tag} timed out after ${formattedSeconds}s`
       const detail = (stderr || stdout).trim().split("\n").filter(Boolean).slice(-2).join(" ")
       return detail || `${tag} failed (exit ${code})`
@@ -229,13 +360,13 @@ function runCommand(command, args, { cwd, timeoutMs, env, label }) {
       return
     }
 
-    child.stdout?.on("data", (chunk) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
       if (stdout.length < 64_000) stdout += chunk.toString()
     })
-    child.stderr?.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk: Buffer) => {
       if (stderr.length < 64_000) stderr += chunk.toString()
     })
-    child.on("error", (error) => {
+    child.on("error", (error: Error) => {
       finish({
         ok: false,
         code: null,
@@ -245,7 +376,7 @@ function runCommand(command, args, { cwd, timeoutMs, env, label }) {
         error: `${tag} spawn failed: ${errorMessage(error)}`,
       })
     })
-    child.on("close", (code, signal) => {
+    child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
       finish({
         ok: !timedOut && code === 0,
         code,
@@ -276,7 +407,7 @@ function runCommand(command, args, { cwd, timeoutMs, env, label }) {
   })
 }
 
-function runGit(args, { cwd, timeoutMs, env }) {
+function runGit(args: string[], { cwd, timeoutMs, env }: { cwd: string; timeoutMs: number; env: NodeJS.ProcessEnv }): Promise<CommandResult> {
   return runCommand("git", args, {
     cwd,
     timeoutMs,
@@ -285,7 +416,7 @@ function runGit(args, { cwd, timeoutMs, env }) {
   })
 }
 
-function summaryPart(repo) {
+function summaryPart(repo: RepoStatus): string {
   switch (repo.state) {
     case "up-to-date":
       return "up to date"
@@ -316,11 +447,11 @@ function summaryPart(repo) {
   }
 }
 
-function summarize(repos) {
+function summarize(repos: RepoStatus[]): string {
   return repos.map((repo) => `${repo.name}: ${summaryPart(repo)}`).join("; ")
 }
 
-function computeSignature(repos) {
+function computeSignature(repos: RepoStatus[]): string {
   const material = repos.map((repo) => ({
     name: repo.name,
     state: repo.state,
@@ -331,7 +462,7 @@ function computeSignature(repos) {
   return createHash("sha1").update(JSON.stringify(material)).digest("hex").slice(0, 16)
 }
 
-function buildGoneStatus(nowMs, reason, extra = {}) {
+function buildGoneStatus(nowMs: number, reason: string, extra: Partial<FreshnessStatus> = {}): FreshnessStatus {
   return {
     schemaVersion: 1,
     timestamp: iso(nowMs),
@@ -348,7 +479,7 @@ function buildGoneStatus(nowMs, reason, extra = {}) {
   }
 }
 
-function baseRepo(name, repoPath, checkedAt) {
+function baseRepo(name: string, repoPath: string, checkedAt: string): RepoStatus {
   return {
     name,
     path: repoPath,
@@ -363,11 +494,11 @@ function baseRepo(name, repoPath, checkedAt) {
   }
 }
 
-async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
+async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }: { name: string; repoPath: string; deadline: number; gitEnv: NodeJS.ProcessEnv; baseEnv: NodeJS.ProcessEnv }): Promise<RepoStatus> {
   const checkedAt = iso(Date.now())
   const repo = baseRepo(name, repoPath, checkedAt)
-  const remaining = () => Math.max(0, deadline - Date.now())
-  const localGit = (args) => runGit(args, { cwd: repoPath, timeoutMs: Math.max(1, remaining()), env: baseEnv })
+  const remaining = (): number => Math.max(0, deadline - Date.now())
+  const localGit: LocalGit = (args) => runGit(args, { cwd: repoPath, timeoutMs: Math.max(1, remaining()), env: baseEnv })
 
   try {
     const info = await stat(repoPath).catch(() => null)
@@ -427,7 +558,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       return { ...repo, branch: null, dirty, localSha, state: "detached" }
     }
 
-    let upstream = null
+    let upstream: string | null = null
     const upstreamRes = await localGit(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
     if (upstreamRes.ok && upstreamRes.stdout && upstreamRes.stdout !== "@{u}") {
       const verify = await localGit(["rev-parse", "--verify", "--quiet", `${upstreamRes.stdout}^{commit}`])
@@ -477,10 +608,10 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
 
     // ahead === 0 && behind > 0: strictly behind upstream.
     const oldSha = localSha
-    let stashMessage = null
+    let stashMessage: string | null = null
     let stashed = false
-    let ourStashOid = null
-    let beforeStashOid = null
+    let ourStashOid: string | null = null
+    let beforeStashOid: string | null = null
     if (dirty) {
       const beforeRes = await localGit(["rev-parse", "--verify", "--quiet", "refs/stash"])
       beforeStashOid = beforeRes.ok ? beforeRes.stdout : null
@@ -519,7 +650,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       stashed = true
     }
 
-    const findOurStashRef = async () => {
+    const findOurStashRef = async (): Promise<string | null | undefined> => {
       if (!ourStashOid) return null
       const listRes = await localGit(["stash", "list", "--format=%gd%x09%H"])
       if (!listRes.ok) return null
@@ -530,7 +661,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       return null
     }
 
-    const ourStashEntryPresent = async () => {
+    const ourStashEntryPresent = async (): Promise<boolean> => {
       if (!ourStashOid) return false
       const topRes = await localGit(["rev-parse", "--verify", "--quiet", "refs/stash"])
       if (topRes.ok && topRes.stdout === ourStashOid) return true
@@ -539,7 +670,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       return listRes.stdout.split(/\s+/).includes(ourStashOid)
     }
 
-    const topIsOurStash = async () => {
+    const topIsOurStash = async (): Promise<TopStashCheck> => {
       if (!ourStashOid) return { ok: false, reason: "no stash was created" }
       const currentRes = await localGit(["rev-parse", "--verify", "--quiet", "refs/stash"])
       const currentOid = currentRes.ok ? currentRes.stdout : null
@@ -548,13 +679,13 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       }
       const msgRes = await localGit(["log", "-1", "--format=%s", "refs/stash"])
       const topMessage = msgRes.ok ? msgRes.stdout : ""
-      if (!topMessage.includes(stashMessage)) {
+      if (!topMessage.includes(stashMessage!)) {
         return { ok: false, reason: "top stash message does not match our stash" }
       }
       return { ok: true }
     }
 
-    const restoreOurStash = async () => {
+    const restoreOurStash = async (): Promise<StashRestoreOutcome> => {
       const ownership = await topIsOurStash()
       if (!ownership.ok) {
         const ref = await findOurStashRef()
@@ -596,7 +727,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       return { ok: true }
     }
 
-    const keptStashNote = (outcome, prefix = "") => {
+    const keptStashNote = (outcome: Extract<StashRestoreOutcome, { ok: false }>, prefix = ""): string => {
       const ref = outcome.ref ?? "stash@{0}"
       return `${prefix}${outcome.error}; stash kept at ${ref} (${stashMessage}); resolve manually, do not drop the stash until resolved`
     }
@@ -610,7 +741,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       const detail = mergeRes.error || "fast-forward failed"
       const conflict = /conflict/i.test(`${detail} ${mergeRes.stdout} ${mergeRes.stderr}`)
       let restoreNote = ""
-      let stashRef = null
+      let stashRef: string | null | undefined = null
       if (stashed) {
         const outcome = await restoreOurStash()
         if (outcome.ok) {
@@ -625,7 +756,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
         state: "merge-failed",
         dirty: true,
         ...(stashed
-          ? { stashed: true, stashMessage, ...(stashRef ? { stashRef } : {}) }
+          ? { stashed: true, stashMessage: stashMessage!, ...(stashRef ? { stashRef } : {}) }
           : {}),
         error: `${conflict ? "merge conflict" : "fast-forward failed"}: ${detail}${restoreNote}`,
       }
@@ -657,7 +788,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
         dirty: true,
         dirtyBefore: true,
         stashed: true,
-        stashMessage,
+        stashMessage: stashMessage!,
         localSha: newSha,
         remoteSha,
         oldSha,
@@ -674,7 +805,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
       dirty: true,
       dirtyBefore: true,
       stashed: true,
-      stashMessage,
+      stashMessage: stashMessage!,
       ...(stashRef ? { stashRef } : {}),
       localSha: newSha,
       remoteSha,
@@ -689,7 +820,7 @@ async function checkRepo({ name, repoPath, deadline, gitEnv, baseEnv }) {
   }
 }
 
-async function findSetupSync(configRepo) {
+async function findSetupSync(configRepo: string): Promise<string | null> {
   const candidate = path.join(configRepo, "bin", "setup-sync")
   try {
     const info = await stat(candidate)
@@ -701,27 +832,27 @@ async function findSetupSync(configRepo) {
   }
 }
 
-function parseSetupSyncOutput(stdout) {
+function parseSetupSyncOutput(stdout: string): ParsedSetupSync | null {
   const lines = String(stdout || "")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
   for (let i = lines.length - 1; i >= 0; i -= 1) {
-    const match = lines[i].match(/(?:^|:\s+)(UPDATED|UP_TO_DATE|DIRTY|DIVERGED|NO_UPSTREAM|LOCKED|ERROR)\b(.*)$/)
+    const match = lines[i]!.match(/(?:^|:\s+)(UPDATED|UP_TO_DATE|DIRTY|DIVERGED|NO_UPSTREAM|LOCKED|ERROR)\b(.*)$/)
     if (!match) continue
-    const kind = match[1]
+    const kind = match[1] as ParsedSetupSync["kind"]
     const rest = match[2] ?? ""
     if (kind === "UPDATED") {
       const shaMatch = rest.match(/^\s+(\S+)\.\.(\S+)/)
-      const oldSha = shaMatch ? shaMatch[1] : null
-      const newSha = shaMatch ? shaMatch[2] : null
+      const oldSha = shaMatch ? shaMatch[1]! : null
+      const newSha = shaMatch ? shaMatch[2]! : null
       return { kind, oldSha, newSha, detail: rest.trim() }
     }
     const detail = rest.trim().replace(/^\((.*)\)$/, "$1").trim()
     if (kind === "DIVERGED") {
       const countMatch = detail.match(/(\d+)\s+ahead,\s+(\d+)\s+behind/)
-      const ahead = countMatch ? Number.parseInt(countMatch[1], 10) || 0 : 0
-      const behind = countMatch ? Number.parseInt(countMatch[2], 10) || 0 : 0
+      const ahead = countMatch ? Number.parseInt(countMatch[1]!, 10) || 0 : 0
+      const behind = countMatch ? Number.parseInt(countMatch[2]!, 10) || 0 : 0
       return { kind, ahead, behind, detail }
     }
     return { kind, detail }
@@ -729,8 +860,8 @@ function parseSetupSyncOutput(stdout) {
   return null
 }
 
-async function readOnlyRepoMeta(localGit) {
-  const empty = {
+async function readOnlyRepoMeta(localGit: LocalGit): Promise<RepoMeta> {
+  const empty: RepoMeta = {
     isGit: false,
     branch: null,
     dirty: false,
@@ -751,7 +882,7 @@ async function readOnlyRepoMeta(localGit) {
   const headRes = await localGit(["rev-parse", "--verify", "HEAD"])
   const localSha = headRes.ok ? headRes.stdout : null
 
-  let upstream = null
+  let upstream: string | null = null
   if (branch) {
     const upstreamRes = await localGit(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
     if (upstreamRes.ok && upstreamRes.stdout && upstreamRes.stdout !== "@{u}") {
@@ -765,7 +896,7 @@ async function readOnlyRepoMeta(localGit) {
     }
   }
 
-  let remoteSha = null
+  let remoteSha: string | null = null
   let ahead = 0
   let behind = 0
   if (upstream) {
@@ -782,11 +913,11 @@ async function readOnlyRepoMeta(localGit) {
   return { isGit: true, branch, dirty, ahead, behind, localSha, remoteSha }
 }
 
-async function checkRepoWithSetupSync({ name, repoPath, setupSyncPath, deadline, gitEnv, baseEnv }) {
+async function checkRepoWithSetupSync({ name, repoPath, setupSyncPath, deadline, gitEnv, baseEnv }: { name: string; repoPath: string; setupSyncPath: string; deadline: number; gitEnv: NodeJS.ProcessEnv; baseEnv: NodeJS.ProcessEnv }): Promise<{ locked: true; repo: null } | { locked: false; repo: RepoStatus }> {
   const checkedAt = iso(Date.now())
   const repo = baseRepo(name, repoPath, checkedAt)
-  const remaining = () => Math.max(0, deadline - Date.now())
-  const localGit = (args) => runGit(args, { cwd: repoPath, timeoutMs: Math.max(1, remaining()), env: baseEnv })
+  const remaining = (): number => Math.max(0, deadline - Date.now())
+  const localGit: LocalGit = (args) => runGit(args, { cwd: repoPath, timeoutMs: Math.max(1, remaining()), env: baseEnv })
 
   try {
     const syncRes = await runCommand(setupSyncPath, [repoPath], {
@@ -841,7 +972,7 @@ async function checkRepoWithSetupSync({ name, repoPath, setupSyncPath, deadline,
             if (fullNew.ok && fullNew.stdout) newSha = fullNew.stdout
           }
         }
-        let changedFiles = []
+        let changedFiles: string[] = []
         if (meta.isGit && oldSha && newSha) {
           const diffRes = await localGit(["diff", "--name-only", oldSha, newSha])
           if (diffRes.ok) {
@@ -901,7 +1032,7 @@ async function checkRepoWithSetupSync({ name, repoPath, setupSyncPath, deadline,
   }
 }
 
-async function atomicWrite(filePath, content) {
+async function atomicWrite(filePath: string, content: string): Promise<void> {
   const tmp = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
   try {
     await writeFile(tmp, content, "utf8")
@@ -912,7 +1043,7 @@ async function atomicWrite(filePath, content) {
   }
 }
 
-async function writeStatusFiles(stateDir, status) {
+async function writeStatusFiles(stateDir: string, status: FreshnessStatus): Promise<void> {
   await mkdir(stateDir, { recursive: true })
   const paths = statusPaths(stateDir)
   const json = `${JSON.stringify(status, null, 2)}\n`
@@ -921,7 +1052,7 @@ async function writeStatusFiles(stateDir, status) {
   await atomicWrite(paths.txt, txt)
 }
 
-async function inspectLock(lockPath) {
+async function inspectLock(lockPath: string): Promise<LockInfo | null> {
   try {
     const st = await stat(lockPath)
     const raw = await readFile(lockPath, "utf8")
@@ -941,7 +1072,7 @@ async function inspectLock(lockPath) {
   }
 }
 
-async function acquireLock(stateDir, staleSeconds, nowMs) {
+async function acquireLock(stateDir: string, staleSeconds: number, nowMs: number): Promise<LockResult> {
   const lockPath = statusPaths(stateDir).lock
   await mkdir(stateDir, { recursive: true })
   const payload = `${JSON.stringify({ pid: process.pid, startedAt: nowMs })}\n`
@@ -955,7 +1086,7 @@ async function acquireLock(stateDir, staleSeconds, nowMs) {
       }
       return { acquired: true, lockPath }
     } catch (error) {
-      if (error?.code !== "EEXIST") throw error
+      if ((error as { code?: unknown })?.code !== "EEXIST") throw error
       const info = await inspectLock(lockPath)
       if (info && nowMs - info.startedAt > staleSeconds * 1000) {
         await unlink(lockPath).catch(() => {})
@@ -967,13 +1098,13 @@ async function acquireLock(stateDir, staleSeconds, nowMs) {
   return { acquired: false, holder: null, lockPath }
 }
 
-async function releaseLock(lock) {
+async function releaseLock(lock: LockResult | undefined): Promise<void> {
   if (!lock?.acquired) return
   await unlink(lock.lockPath).catch(() => {})
 }
 
-export async function checkFreshness(overrides = {}) {
-  let opts
+export async function checkFreshness(overrides: FreshnessOptionsInput = {}): Promise<FreshnessStatus> {
+  let opts: ResolvedOptions
   try {
     opts = resolveOptions(overrides)
   } catch (error) {
@@ -993,7 +1124,7 @@ export async function checkFreshness(overrides = {}) {
       return { ...cached, skipped: true, reason: "throttled" }
     }
 
-    let lock
+    let lock: LockResult
     try {
       lock = await acquireLock(opts.stateDir, opts.lockStaleSeconds, nowMs)
     } catch (error) {
@@ -1011,11 +1142,11 @@ export async function checkFreshness(overrides = {}) {
         return { ...cached, skipped: true, reason: "throttled" }
       }
 
-      const baseEnv = { ...(overrides.env ?? process.env) }
+      const baseEnv: NodeJS.ProcessEnv = { ...(overrides.env ?? process.env) }
       const gitEnv = gitBaseEnv(baseEnv)
       const deadline = Date.now() + opts.maxSeconds * 1000
       const setupSyncPath = await findSetupSync(opts.configRepo)
-      const repos = []
+      const repos: RepoStatus[] = []
       if (setupSyncPath) {
         const outcome = await checkRepoWithSetupSync({
           name: "config",
@@ -1047,13 +1178,13 @@ export async function checkFreshness(overrides = {}) {
       }
 
       const failed = repos.some((repo) => FAILURE_STATES.has(repo.state))
-      const prevFailures = Number.isFinite(cached?.failureCount) ? cached.failureCount : 0
+      const prevFailures = Number.isFinite(cached?.failureCount) ? cached!.failureCount : 0
       const failureCount = failed ? prevFailures + 1 : 0
       const delaySeconds = failed
         ? Math.min(opts.intervalSeconds * 2 ** Math.min(failureCount, 4), opts.intervalSeconds * 16)
         : opts.intervalSeconds
       const timestamp = iso(nowMs)
-      const status = {
+      const status: FreshnessStatus = {
         schemaVersion: 1,
         timestamp,
         lastAttemptAt: timestamp,
@@ -1085,11 +1216,11 @@ export async function checkFreshness(overrides = {}) {
   }
 }
 
-function shortSha(sha) {
+function shortSha(sha: string | null | undefined): string {
   return sha ? String(sha).slice(0, 8) : "unknown"
 }
 
-function retryText(status) {
+function retryText(status: FreshnessStatus): string {
   const next = status.nextAllowedAt
   if (!next) return ""
   const nextMs = Date.parse(next)
@@ -1101,7 +1232,7 @@ function retryText(status) {
   return `; next retry at ${next}`
 }
 
-function dirtySuffix(repo) {
+function dirtySuffix(repo: RepoStatus): string {
   return repo.dirty ? " Worktree is dirty; local changes preserved." : ""
 }
 
@@ -1109,7 +1240,7 @@ const RELOAD_CAVEAT =
   "Loaded config is NOT confirmed fresh — run /reload or start a new session " +
   "(or `opencode service restart` if needed) for updated config/skills/plugins."
 
-function updateCaveatLine(name, repo) {
+function updateCaveatLine(name: string, repo: RepoStatus): string {
   const count = repo.changedFileCount ?? repo.changedFiles?.length ?? 0
   const files = Array.isArray(repo.changedFiles) && repo.changedFiles.length > 0
     ? ` [${repo.changedFiles.slice(0, 8).join(", ")}${repo.changedFiles.length > 8 ? ", ..." : ""}]`
@@ -1120,7 +1251,7 @@ function updateCaveatLine(name, repo) {
   )
 }
 
-function formatRepoLine(repo, status) {
+function formatRepoLine(repo: RepoStatus, status: FreshnessStatus): string {
   const name = repo.name
   const branch = repo.branch ?? "HEAD"
   switch (repo.state) {
@@ -1172,13 +1303,13 @@ function formatRepoLine(repo, status) {
   }
 }
 
-export function formatReport(status) {
+export function formatReport(status: FreshnessStatus | null | undefined): string {
   if (!status || typeof status !== "object") return "Config freshness: no status available."
   const hasRepos = Array.isArray(status.repos) && status.repos.length > 0
   if (status.skipped && status.reason === "locked" && !hasRepos) {
     return "Config freshness: another check is already running; no changes made."
   }
-  const lines = []
+  const lines: string[] = []
   if (hasRepos) {
     for (const repo of status.repos) lines.push(formatRepoLine(repo, status))
   } else if (status.summary) {
@@ -1200,7 +1331,7 @@ export function formatReport(status) {
   return lines.join("\n")
 }
 
-export function formatNotice(status) {
+export function formatNotice(status: FreshnessStatus | null | undefined): string {
   if (!status || !status.notable) return ""
   const changed = (status.repos ?? []).filter((repo) => NOTABLE_STATES.has(repo.state))
   if (changed.length === 0) return ""
@@ -1234,10 +1365,10 @@ export function formatNotice(status) {
   return text
 }
 
-function parseArgs(argv) {
-  const options = { force: false, json: false, help: false }
-  const numeric = new Set(["intervalSeconds", "maxSeconds"])
-  const keyMap = {
+function parseArgs(argv: string[]): ParsedArgs {
+  const options: ParsedArgs = { force: false, json: false, help: false }
+  const numeric = new Set<string>(["intervalSeconds", "maxSeconds"])
+  const keyMap: Record<string, "configRepo" | "skillsRepo" | "stateDir" | "intervalSeconds" | "maxSeconds"> = {
     "--config-repo": "configRepo",
     "--skills-repo": "skillsRepo",
     "--state-dir": "stateDir",
@@ -1245,8 +1376,8 @@ function parseArgs(argv) {
     "--max-seconds": "maxSeconds",
   }
   for (let i = 0; i < argv.length; i += 1) {
-    let arg = argv[i]
-    let inlineValue
+    let arg = argv[i]!
+    let inlineValue: string | undefined
     if (arg.startsWith("--") && arg.includes("=")) {
       const idx = arg.indexOf("=")
       inlineValue = arg.slice(idx + 1)
@@ -1273,14 +1404,14 @@ function parseArgs(argv) {
         }
         i += 1
       }
-      const key = keyMap[arg]
+      const key = keyMap[arg]!
       if (numeric.has(key)) {
         const n = Number(value)
         if (!Number.isFinite(n) || n <= 0) throw new Error(`${arg} must be a positive number`)
-        options[key] = n
+        ;(options as Record<string, string | number | boolean>)[key] = n
       } else {
         if (!value) throw new Error(`missing value for ${arg}`)
-        options[key] = value
+        ;(options as Record<string, string | number | boolean>)[key] = value
       }
       continue
     }
@@ -1289,8 +1420,8 @@ function parseArgs(argv) {
   return options
 }
 
-async function main(argv) {
-  let parsed
+async function main(argv: string[]): Promise<void> {
+  let parsed: ParsedArgs
   try {
     parsed = parseArgs(argv)
   } catch (error) {
