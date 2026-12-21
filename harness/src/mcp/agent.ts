@@ -230,7 +230,7 @@ export const TOOLS: Tool[] = [
   {
     name: "harness_query",
     description:
-      "Read the ledger through fixed reports; never raw SQL, never grant tokens, text scrubbed. verdicts: worker verify verdicts per model and effort. rule_hits: guard hits per rule and outcome. session: the newest journal rows of one session. shipped: every wrap_up (summary, shipped items with links, proof, open, later), newest first. self_eval: completion rate, turns to completion, and cost for root non-tmp sessions with prompt + tool use. status: newest status_report rows (for target_session, or newest per session in the window).",
+      "Read the ledger through fixed reports; never raw SQL, never grant tokens, text scrubbed. verdicts: worker verify verdicts per model and effort. rule_hits: guard hits per rule and outcome. session: the newest journal rows of one session. shipped: every wrap_up (summary, shipped items with links, proof, open, later), newest first. self_eval: completion rate, turns to completion, and cost for root non-tmp sessions with prompt + tool use. status: newest status_report rows (for target_session, or newest per session in the window). authorship: commits, sessions, and commits_touched_by_later_fix per model and agent from commit.created journal rows.",
     inputSchema: schema(
       {
         report: { type: "string", enum: [...REPORTS] },
@@ -238,7 +238,8 @@ export const TOOLS: Tool[] = [
           type: "integer",
           minimum: 1,
           maximum: 90,
-          description: "Look-back window for verdicts, rule_hits, shipped and self_eval. Default 14.",
+          description:
+            "Look-back window for verdicts, rule_hits, shipped, self_eval, status, and authorship. Default 14.",
         },
         rule: { type: "string", description: "rule_hits: only this rule id" },
         target_session: { type: "string", description: "session: the session id to read" },

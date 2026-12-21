@@ -385,7 +385,7 @@ sequenceDiagram
 
 **Where the proof goes:**
 - The full bundle stays in the ledger as a projection of the hash-chained journal (D46, D68).
-- The verdict goes in git notes (`refs/notes/harness`) on the head commit, and the 6-line summary in the PR body (D48).
+- The verdict goes in git notes (`refs/notes/harness`) on the head commit, and the 6-line summary in the PR body (D48). Commit authorship notes (`{sha, repo, branch, session_id, model, agent, parent_session_id}`) now write compact JSON to `refs/notes/harness` on each successful agent `git commit` alongside `commit.created` journal rows; this stays separate from `git-ai` / Agent Trace, which owns `refs/notes/ai` with a line-level format.
 - The `push-gate` rule denies a push with no bundle, and keeps red or partial off `main` (D44).
 - The workstream entry links the bundle ID, so `HANDOFF.live.md` shows it.
 

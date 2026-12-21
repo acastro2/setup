@@ -10,6 +10,7 @@ import { compactState } from "./policies/compact.ts"
 import { repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
+import { recordCommitAuthorship, snapshotCommitHeads } from "./policies/authorship.ts"
 import {
   endSessionProcesses,
   keptProcessLine,
@@ -241,12 +242,18 @@ function landOnPush(env: Env): void {
 }
 
 function ensureSession(db: Database, ev: HarnessEvent): void {
-  const row = q1<{ tool: string; ended_at: number | null }>(
+  const row = q1<{ tool: string; ended_at: number | null; model: string | null }>(
     db,
-    "select tool, ended_at from sessions where id = ?",
+    "select tool, ended_at, model from sessions where id = ?",
     ev.session,
   )
-  if (row && row.tool !== "unknown" && (row.ended_at == null || ev.event === "session.end")) return
+  if (
+    row &&
+    row.tool !== "unknown" &&
+    (row.ended_at == null || ev.event === "session.end") &&
+    (!ev.model || row.model === ev.model)
+  )
+    return
   if (ev.parentSession && !q1(db, "select 1 as x from sessions where id = ?", ev.parentSession)) {
     upsertSession(db, { id: ev.parentSession, tool: ev.tool })
   }
@@ -256,6 +263,7 @@ function ensureSession(db: Database, ev: HarnessEvent): void {
     parent_session_id: ev.parentSession ?? null,
     cwd: ev.cwd,
     repo: repoOf(ev.cwd),
+    model: ev.model ?? null,
   })
 }
 
@@ -410,7 +418,11 @@ async function route(env: Env, off: boolean): Promise<Out> {
       }
       let o: Out | null = null
       if (!off) o = chain(...guardsFor(kind).map((g) => () => g.run(env)))
-      return { ...(o ?? allow()), data: { ...base, ...(o?.data ?? {}) } }
+      const commitHeads = !off && o?.decision.outcome !== "deny" ? snapshotCommitHeads(ev) : null
+      return {
+        ...(o ?? allow()),
+        data: { ...base, ...(o?.data ?? {}), ...(commitHeads ? { commit_heads_before: commitHeads } : {}) },
+      }
     }
     case "tool.after": {
       if (off) return allow({ data: toolData(ev) })
@@ -421,6 +433,7 @@ async function route(env: Env, off: boolean): Promise<Out> {
         registerShellProcesses(env)
       } catch {} // a failed lookup must never block the tool call
       landOnPush(env)
+      recordCommitAuthorship(env)
       if (!worker) return o
       const context = joinContext([o.decision.context, worker.context])
       return {
