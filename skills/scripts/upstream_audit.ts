@@ -205,7 +205,7 @@ export function main(argv: string[] = process.argv.slice(2)): number {
   }
   const rows = UPSTREAMS.filter(([f]) => skills.length === 0 || skills.includes(f)).map(([f, r, p]) => audit(f, r, p, detail));
   if (asJson) {
-    console.log(JSON.stringify(rows, null, 1));
+    console.log(JSON.stringify(rows, null, 1).replace(/[\x7f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
     return 0;
   }
   for (const r of rows) {

@@ -117,6 +117,63 @@ function analyse(filePath: string): [string[], string[], string[]] {
   return [skills, reads, other];
 }
 
+const FLOAT_KEYS = new Set(["wall_s", "trigger_rate", "precision", "recall"]);
+const pyFloat = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
+
+function pyRepr(s: string): string {
+  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
+  let out = quote;
+  for (const ch of s) {
+    if (ch === "\\" || ch === quote) out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch.codePointAt(0)! < 0x20 || ch === "\x7f")
+      out += "\\x" + ch.codePointAt(0)!.toString(16).padStart(2, "0");
+    else out += ch;
+  }
+  return out + quote;
+}
+
+const pyList = (items: string[]) => `[${items.map(pyRepr).join(", ")}]`;
+
+/** Match Python json.dumps(..., ensure_ascii=True) byte-for-byte without post-hoc string replacement. */
+function pyJsonString(s: string): string {
+  let out = '"';
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code === 0x22) out += '\\"';
+    else if (code === 0x5c) out += "\\\\";
+    else if (code === 0x08) out += "\\b";
+    else if (code === 0x0c) out += "\\f";
+    else if (code === 0x0a) out += "\\n";
+    else if (code === 0x0d) out += "\\r";
+    else if (code === 0x09) out += "\\t";
+    else if (code < 0x20 || code >= 0x7f) out += "\\u" + code.toString(16).padStart(4, "0");
+    else out += s[i];
+  }
+  return out + '"';
+}
+
+function pyJson(value: unknown, indent?: number, depth = 0, isFloat = false): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return isFloat ? pyFloat(value) : String(value);
+  if (typeof value === "string") return pyJsonString(value);
+  const pad = indent !== undefined ? " ".repeat(indent * (depth + 1)) : "";
+  const closePad = indent !== undefined ? " ".repeat(indent * depth) : "";
+  const itemSep = indent !== undefined ? `,\n${pad}` : ", ";
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "[]";
+    const items = value.map((v) => pyJson(v, indent, depth + 1));
+    return indent !== undefined ? `[\n${pad}${items.join(itemSep)}\n${closePad}]` : `[${items.join(itemSep)}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) return "{}";
+  const pairs = entries.map(([k, v]) => `${pyJsonString(k)}: ${pyJson(v, indent, depth + 1, FLOAT_KEYS.has(k))}`);
+  return indent !== undefined ? `{\n${pad}${pairs.join(itemSep)}\n${closePad}}` : `{${pairs.join(itemSep)}}`;
+}
+
 function rescoreRun(skill: string, i: number, k: number, q: Query, dir: string, code: number | null, timedOut: boolean, wall: number): RunResult {
   const [skills, reads, other] = analyse(path.join(dir, "transcript.jsonl"));
   const r: RunResult = {
@@ -126,12 +183,9 @@ function rescoreRun(skill: string, i: number, k: number, q: Query, dir: string, 
     read_skill: reads.filter((x) => x.includes(`/skills/${skill}/`)),
     other_tools: other,
   };
-  writeFileSync(path.join(dir, "run.json"), JSON.stringify(r, null, 2));
+  writeFileSync(path.join(dir, "run.json"), pyJson(r, 2));
   return r;
 }
-
-const pyList = (items: string[]) => `[${items.map((s) => `'${s.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`).join(", ")}]`;
-const pyJson = (v: unknown) => JSON.stringify(v).replaceAll(":", ": ").replaceAll(",", ", ");
 
 function runOne(outDir: string, skill: string, q: Query, i: number, k: number, rescore: boolean): Promise<RunResult> {
   const dir = path.join(outDir, `q${String(i).padStart(2, "0")}`, `run-${k}`);
@@ -179,7 +233,7 @@ async function main(): Promise<void> {
       const [i, k] = jobs[cursor++];
       const r = await runOne(outDir, a.skill, queries[i], i, k, a.rescore);
       runs.push(r);
-      console.log(`q${String(r.i).padStart(2, "0")} run-${r.run} triggered=${r.triggered ? "True" : "False"} skills=${pyList(r.skills_called)} other=${pyList(r.other_tools)} exit=${r.exit} ${r.wall_s}s`);
+      console.log(`q${String(r.i).padStart(2, "0")} run-${r.run} triggered=${r.triggered ? "True" : "False"} skills=${pyList(r.skills_called)} other=${pyList(r.other_tools)} exit=${r.exit} ${pyFloat(r.wall_s)}s`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(Math.max(1, a.workers), jobs.length || 1) }, worker));
@@ -205,7 +259,7 @@ async function main(): Promise<void> {
     precision: tp + fp ? tp / (tp + fp) : null,
     recall: tp + fn ? tp / (tp + fn) : null,
   };
-  writeFileSync(path.join(outDir, "results.json"), JSON.stringify({ skill_name: a.skill, model: MODEL, results, summary }, null, 2));
+  writeFileSync(path.join(outDir, "results.json"), pyJson({ skill_name: a.skill, model: MODEL, results, summary }, 2));
   console.log(pyJson(summary));
 }
 
