@@ -50,14 +50,6 @@ fi
 run python3 -m unittest discover -s alex-voice/tests -p 'test_*.py'
 run_in m365/scripts python3 -m unittest tests
 run bash autoresearch/tests/test_screen_cmd.sh
-if command -v bun >/dev/null 2>&1; then
-  run_in harness bun check
-  run_in harness bun lint
-  run_in harness bun fmt --check
-  run_in harness bun test
-else
-  echo "== harness: skipping (bun not installed)"
-fi
 
 # --- verdict -------------------------------------------------------------------
 printf '\n'

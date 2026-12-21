@@ -126,13 +126,25 @@ Run these commands from the repo root:
 git add -N .
 bun cli/setup.ts leak-check
 bun cli/setup.ts lang-check
+bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
 shellcheck bin/* scripts/*.sh
+uvx zizmor@1.33.1 --no-progress --offline .github
+bun cli/skill-scan.ts
+cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test
+cd skills && ./scripts/check.sh
 ```
 
 Expected results:
 - `bun cli/setup.ts leak-check` prints `OK: no leaks found` and exits `0`.
 - `bun cli/setup.ts lang-check` prints `OK: no new non-Bun scripts` and exits `0`.
+- `bash -n ...` exits `0`.
 - `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
+- `uvx zizmor@1.33.1 --no-progress --offline .github` prints `No findings to report.` and exits `0`.
+- `bun cli/skill-scan.ts` prints `OK: no new HIGH/CRITICAL skill findings` and exits `0`.
+- `harness` job exits `0` (`bun check`, `bun lint`, `bun fmt --check`, `bun test`).
+- `skills` job prints `PASS:` and exits `0`.
+
+CI (`.github/workflows/checks.yml`) runs these checks across 4 parallel jobs (`checks`, `harness`, `skills`, `skill-scan`), with all actions pinned to 40-char commit SHAs, `step-security/harden-runner` (`egress-policy: audit`) as the first step of every job, `persist-credentials: false` on checkout, and SHA-256 verification for the `gitleaks` 8.30.1 download. `.github/CODEOWNERS` covers `/.github/`, `/harness/`, `/scripts/`, `/skills/`, and `/bootstrap/` (2026-12-21, Alex), and `.github/dependabot.yml` checks `github-actions` weekly with a 7-day cooldown.
 
 ## What not to do
 
