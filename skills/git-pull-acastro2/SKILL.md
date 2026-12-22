@@ -5,14 +5,6 @@ description: Pull a repo as Alex's second GitHub account, acastro2, without chan
 
 # git-pull-acastro2
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. If the host has no question
-tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 ## What it does
 
 Runs Alex's `gpr` alias (`git pull --rebase`) authenticated as the second GitHub account,

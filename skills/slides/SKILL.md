@@ -5,10 +5,6 @@ description: "Build executive, impact, adoption/demo, CTO/exec, and quarterly re
 
 # Slides
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call carries the whole round. The recommended option goes first, and its description carries the why. Do not add a "type your own answer" option: the tool adds it. A decision with one plausible answer is not a question, so decide it and say why. Where this skill defines its own review or answer format, that format wins. If the host has no question tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 This skill owns deck workflow, content discipline, HTML assembly, and delivery. Pair it with sibling skills for the parts they own:
 
 | Concern | Skill |

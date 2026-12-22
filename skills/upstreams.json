@@ -1,0 +1,152 @@
+[
+  {
+    "skill": "threejs-animation",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-animation"
+  },
+  {
+    "skill": "threejs-asset-pipeline",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-asset-pipeline"
+  },
+  {
+    "skill": "threejs-fundamentals",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-fundamentals"
+  },
+  {
+    "skill": "threejs-geometry",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-geometry"
+  },
+  {
+    "skill": "threejs-interaction",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-interaction"
+  },
+  {
+    "skill": "threejs-lighting",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-lighting"
+  },
+  {
+    "skill": "threejs-loaders",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-loaders"
+  },
+  {
+    "skill": "threejs-materials",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-materials"
+  },
+  {
+    "skill": "threejs-performance",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-performance"
+  },
+  {
+    "skill": "threejs-postprocessing",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-postprocessing"
+  },
+  {
+    "skill": "threejs-react-three-fiber",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-react-three-fiber"
+  },
+  {
+    "skill": "threejs-shaders",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-shaders"
+  },
+  {
+    "skill": "threejs-textures",
+    "repo": "CloudAI-X/threejs-skills",
+    "submodule": "skills/_upstream/threejs-skills",
+    "path": "skills/threejs-textures"
+  },
+  {
+    "skill": "find-skills",
+    "repo": "vercel-labs/skills",
+    "submodule": "skills/_upstream/skills-vercel",
+    "path": "skills/find-skills"
+  },
+  {
+    "skill": "mcp-builder",
+    "repo": "anthropics/skills",
+    "submodule": "skills/_upstream/anthropics-skills",
+    "path": "skills/mcp-builder"
+  },
+  {
+    "skill": "xlsx",
+    "repo": "anthropics/skills",
+    "submodule": "skills/_upstream/anthropics-skills",
+    "path": "skills/xlsx"
+  },
+  {
+    "skill": "codebase-design",
+    "repo": "mattpocock/skills",
+    "submodule": "skills/_upstream/mattpocock-skills",
+    "path": "skills/engineering/codebase-design"
+  },
+  {
+    "skill": "domain-modeling",
+    "repo": "mattpocock/skills",
+    "submodule": "skills/_upstream/mattpocock-skills",
+    "path": "skills/engineering/domain-modeling"
+  },
+  {
+    "skill": "grilling",
+    "repo": "mattpocock/skills",
+    "submodule": "skills/_upstream/mattpocock-skills",
+    "path": "skills/productivity/grilling"
+  },
+  {
+    "skill": "improve-codebase-architecture",
+    "repo": "mattpocock/skills",
+    "submodule": "skills/_upstream/mattpocock-skills",
+    "path": "skills/engineering/improve-codebase-architecture"
+  },
+  {
+    "skill": "herdr",
+    "repo": "herdrdev/herdr",
+    "submodule": "skills/_upstream/herdr",
+    "path": "skills/herdr"
+  },
+  {
+    "skill": "untangle-codebase",
+    "repo": "caldoai/skills",
+    "submodule": "skills/_upstream/caldoai-skills",
+    "path": "skills/untangle-codebase"
+  },
+  {
+    "skill": "security-audit",
+    "repo": "cloudflare/security-audit-skill",
+    "submodule": "skills/_upstream/security-audit-skill",
+    "path": "skills/security-audit"
+  },
+  {
+    "skill": "cad",
+    "repo": "earthtojake/text-to-cad",
+    "submodule": "skills/_upstream/text-to-cad",
+    "path": "skills/cad"
+  },
+  {
+    "skill": "fea",
+    "repo": "earthtojake/text-to-cad",
+    "submodule": "skills/_upstream/text-to-cad",
+    "path": "skills/fea"
+  }
+]

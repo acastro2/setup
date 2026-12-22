@@ -2,6 +2,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   symlinkSync,
@@ -22,6 +23,7 @@ import {
   listDirNonDotEntries,
   resolveDir,
   resolveProfileAuto,
+  runGit,
 } from "./common";
 
 const OPENCODE_ITEMS = [
@@ -240,19 +242,67 @@ export function runApply(args: string[]): number {
     }
   };
 
+  const prepareUpstreamSkills = (): Set<string> => {
+    const manifestPath = path.join(repoDir, "skills/upstreams.json");
+    if (!dryRun && existsSync(path.join(repoDir, ".gitmodules"))) {
+      const submoduleUpdate = runGit(["-C", repoDir, "submodule", "update", "--init", "--recursive"]);
+      if (submoduleUpdate.exitCode !== 0) {
+        process.stderr.write(
+          `ERROR: git submodule update failed: ${submoduleUpdate.stderr.trim() || "unknown error"}\n`,
+        );
+        throw new FatalApplyError();
+      }
+    }
+
+    const buildScript = path.join(repoDir, "skills/scripts/skills_build.ts");
+    if (!dryRun && existsSync(buildScript)) {
+      const build = Bun.spawnSync([process.execPath, buildScript], {
+        cwd: repoDir,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      if (build.exitCode !== 0) {
+        const stderr = new TextDecoder().decode(build.stderr).trim();
+        process.stderr.write(`ERROR: skills_build failed${stderr ? `: ${stderr}` : ""}\n`);
+        throw new FatalApplyError();
+      }
+    }
+
+    if (!isRegularFile(manifestPath)) return new Set();
+    const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as Array<{ skill?: unknown }>;
+    if (!Array.isArray(entries)) return new Set();
+    return new Set(
+      entries
+        .map((entry) => entry?.skill)
+        .filter((name): name is string => typeof name === "string" && name.length > 0),
+    );
+  };
+
   const applySkills = (): void => {
     const srcRoot = path.join(repoDir, "skills");
+    const buildRoot = path.join(srcRoot, ".build");
     const agentsDst = path.join(homeDir, ".agents/skills");
     const claudeDst = path.join(homeDir, ".claude/skills");
 
     if (isDir(srcRoot)) {
+      const migrated = prepareUpstreamSkills();
       ensureRealDir(agentsDst);
       ensureRealDir(claudeDst);
 
       for (const skillDir of listDirNonDotEntries(srcRoot)) {
         if (!isDir(skillDir)) continue;
-        if (!isRegularFile(path.join(skillDir, "SKILL.md"))) continue;
         const name = path.basename(skillDir);
+        if (name.startsWith("_")) continue;
+        if (migrated.has(name)) continue;
+        if (!isRegularFile(path.join(skillDir, "SKILL.md"))) continue;
+        ensureLink(skillDir, path.join(agentsDst, name));
+        ensureLink(skillDir, path.join(claudeDst, name));
+      }
+
+      for (const name of [...migrated].sort()) {
+        const skillDir = path.join(buildRoot, name);
+        if (!isDir(skillDir)) continue;
+        if (!isRegularFile(path.join(skillDir, "SKILL.md"))) continue;
         ensureLink(skillDir, path.join(agentsDst, name));
         ensureLink(skillDir, path.join(claudeDst, name));
       }

@@ -10,19 +10,20 @@ Keep a skill only if it holds facts the model cannot know: how to use a tool, Al
 
 The exceptions are the ones that carry facts, not only method:
 
-- `codebase-design`, `grilling`, and `domain-modeling`, copied from
-  mattpocock/skills because `improve-codebase-architecture` calls them by name.
+- `codebase-design`, `grilling`, and `domain-modeling`, from
+  [mattpocock/skills](https://github.com/mattpocock/skills) because `improve-codebase-architecture` calls them by name.
   `codebase-design` fixes the deep-module vocabulary, `domain-modeling` fixes the
   `GLOSSARY.md` and ADR formats, and `grilling` fixes the interview round format
-  that skill uses at its grill step. Refresh all four together from
-  `skills/engineering/` and `skills/productivity/`. Keep our edits small: the `## Asking`
-  block, `grilling`'s routing exclusion and question-tool rounds, and
-  `improve-codebase-architecture`'s shorter intro. Re-apply them on every refresh (see Upstreams).
+  that skill uses at its grill step. They are pristine git submodules under
+  `skills/_upstream/mattpocock-skills/`, pinned in `.gitmodules`. Keep local edits in
+  `skills/steering/`: `grilling`'s routing exclusion and question-tool rounds, and
+  `improve-codebase-architecture`'s shorter intro, `scout` wording, `anatomy` note, and
+  `question` candidate prompt. Build them with `bun skills/scripts/skills_build.ts`.
 
-- `untangle-codebase`, copied from caldoai/skills on 2026-12-01 at Alex's ask. It is
-  generic method, but it is manual-only (`disable-model-invocation: true`): it never shows
-  in the skill list, so it does not compete for attention. Keep that flag on every refresh;
-  if upstream drops it, drop the skill.
+- `untangle-codebase`, from caldoai/skills (submodule `skills/_upstream/caldoai-skills/`,
+  added at Alex's ask on 2026-12-01). It is generic method, but it is manual-only
+  (`disable-model-invocation: true`): it never shows in the skill list, so it does not
+  compete for attention. Keep that flag on every refresh; if upstream drops it, drop the skill.
 - `pr-description`, `prune-tests`, and `manual-test`, manual-only wrappers added at Alex's ask (`pr-description` and `prune-tests` on 2026-12-02, `manual-test` on 2026-12-08).
   They hold no content: each points at its file in `coding/references/`, so there is one copy.
   Keep `disable-model-invocation: true` on all three.
@@ -38,19 +39,24 @@ is recorded in `skillcheck/policy.py` under `external_paths`. Why: a skill that 
 drift apart. `browser-cookie-auth`, `cf-cli`, and `autoresearch` were rebuilt this way on
 2026-10-26.
 
-Every `SKILL.md` carries an `## Asking` block: decisions go through the `question` tool,
-one call per round, recommended option first with its reason. `reviewer` folds the same rule
-into its step 5 (grill rounds) instead of a separate section.
+Skills share one global asking rule in `clients/opencode/AGENTS.md` and
+`clients/claude/CLAUDE.md`, under the "When you need a decision" bullet: decisions go through
+the `question` tool, one call per round, recommended option first with its reason, and a
+skill's own review or answer format wins. Do not add a per-skill asking section; `reviewer`
+folds the same rule into its step 5 (grill rounds).
 
 ## Upstreams
 
 The "Upstream provenance" table in `README.md` lists every skill that comes from another repo. Keep it true.
 
+Upstream-backed skills are pristine git submodules under `skills/_upstream/<repo-dir>/`, pinned to the commit in the README table. Never edit files inside a submodule. `skills/upstreams.json` maps each built skill name to its submodule and path; only manifest-listed skills are built, linked, or scanned, never the other skills a submodule repo may contain (for example, `anthropics-skills` carries 19 skills and only `mcp-builder` and `xlsx` are active). Local edits live in `skills/steering/<skill>/add/` (whole-file overrides) and `skills/steering/<skill>/patch/*.patch` (unified patches applied in lexical order with `git apply`); `bun skills/scripts/skills_build.ts` copies each submodule skill into ignored `skills/.build/<skill>/`, overlays `add/`, and applies the patches. Local-only skills remain in `skills/<name>/`.
+
 - **Fetch before you judge.** Run `git fetch origin` and compare with `origin/main` before you call a commit, skill, or file missing. A stale or detached checkout is not the repo.
-- **Always check the upstream first.** Before you edit, refresh, review, or report on a skill in the table, compare it with the upstream's current default branch. Use `gh api`, not memory. Report the drift: our pin, upstream's latest release or commit, and what changed. Do not apply it until Alex picks.
-- **Keep local edits on a refresh.** Diff our copy against the upstream file first. Re-apply every local change (the `## Asking` block, description edits) after you copy. A plain re-copy deletes them.
-- **Record a pin on every refresh.** Write the upstream commit and date into the table row, or into the skill's own `PROVENANCE.md` or `UPSTREAM.md` where it has one.
-- **New skill from another repo:** add its row in the same change. To decide, count the long lines the two files share. Do not use a whole-file similarity ratio: it scores unrelated files of the same genre as matches.
+- **Always check the upstream first.** Before you edit, refresh, review, or report on a skill in the table, compare the submodule pin and `skills/steering/<skill>/` against the upstream's current default branch. Use `gh api`, not memory. Report the drift: our pin, upstream's latest release or commit, and what changed. Do not apply it until Alex picks.
+- **Never edit a submodule.** Change `skills/steering/<skill>/add/` or `skills/steering/<skill>/patch/*.patch` instead, then run `bun skills/scripts/skills_build.ts` and check `git submodule status --recursive` stays clean.
+- **Keep local edits on a refresh.** Update the submodule checkout, build into `skills/.build/<skill>/`, then update the steering overlay. Compare built output with the upstream skill path; only the recorded steering edits may remain (and no per-skill asking section).
+- **Record a pin on every refresh.** Write the upstream commit and date into the table row, or into the skill's own `PROVENANCE.md` or `UPSTREAM.md` where it has one. Stage the new gitlink in `skills/_upstream/<repo-dir>/` so `.gitmodules` and the parent index pin it.
+- **New skill from another repo:** add the submodule under `skills/_upstream/<repo-dir>/`, add its entry to `skills/upstreams.json`, add steering if it has local edits, and add its row in the same change. To decide, count the long lines the two files share. Do not use a whole-file similarity ratio: it scores unrelated files of the same genre as matches.
 - **Check a sync report before you repeat it.** Check each claim (commit, skill count, added, updated) against `git log origin/main` and the files.
 
 ### Resync upstreams
@@ -58,13 +64,13 @@ The "Upstream provenance" table in `README.md` lists every skill that comes from
 Run this when Alex asks to resync, re-audit, or refresh the upstreams. PR #8 (2026-11-13) is the worked example, and `docs/specs/upstream-refresh.md` is its plan.
 
 1. **Start from main.** `git fetch origin`, then `git switch -c chore/upstream-refresh-<date> origin/main`.
-2. **Audit.** `python3 -I scripts/upstream_audit.py --detail` compares every row with the upstream default branch by blob hash. It shows the upstream commits since our last local commit, and the SKILL.md diff with `## Asking` removed. Keep its `UPSTREAMS` list in step with the README table. A difference is not drift by itself: archify ships a release zip, so compare it with the latest release (`gh release list`), not `main`.
+2. **Audit.** `python3 -I scripts/upstream_audit.py --detail` compares every row with the upstream default branch by blob hash. It shows the upstream commits since our last local commit, and the SKILL.md diff with the shared asking section removed. Keep its `UPSTREAMS` list in step with the README table. A difference is not drift by itself: archify ships a release zip, so compare it with the latest release (`gh release list`), not `main`.
 3. **Sort each row:** current, local edits only, or behind. For each "behind" row, find the real source (tag, release asset, npm package) and the exact commit or version.
 4. **Report and plan.** Show Alex the drift table, then write `docs/specs/upstream-refresh-<date>.md`: phases, source per skill, local edits to keep, a "done when" command each, and the decisions. Ask the decisions through the `question` tool. Change nothing until Alex picks.
-5. **Stage the sources** at their exact commit under `~/.agents/skill-workspace/alex-skills/upstreams/src/`, never inside a skill root. Check a release asset against its published SHA-256.
-6. **Copy, then re-apply.** Diff our file against upstream at our old pin to find the local edits. Copy the new upstream, re-apply them, then `diff` against upstream: only the listed edits may remain.
+5. **Move the pin.** Fetch and check out the chosen commit inside `skills/_upstream/<repo-dir>/`, then `git add skills/_upstream/<repo-dir>` to stage the new gitlink. Never edit files inside the submodule. For skills not in a submodule (release zips, vendored trees), stage the source under `~/.agents/skill-workspace/alex-skills/upstreams/src/`. Check a release asset against its published SHA-256.
+6. **Update steering, build, and diff.** Run `bun skills/scripts/skills_build.ts`. Move any upstream change that overlaps our local edits into `skills/steering/<skill>/add/` or `patch/*.patch`; diff `skills/.build/<skill>/` against the upstream path: only the recorded steering edits may remain.
 7. **Code needs its tests.** When an upstream fix changes a script we ship, port it with upstream's own tests for that part. Show red on the old code and green on the new. Add the test to `scripts/check.sh`.
-8. **Keep copies byte-identical.** When a pre-commit whitespace hook rewrites an upstream file, add the folder to that hook's `exclude`. When skillcheck flags upstream prose for style, mark the files with `Policy.upstream` in `skillcheck/policy.py`. Do not restyle upstream text.
+8. **Keep upstream files pristine.** Submodule files stay byte-identical to upstream. When a pre-commit whitespace hook would rewrite an upstream file, add it to that hook's `exclude`. When skillcheck flags upstream prose for style, mark the files with `Policy.upstream` in `skillcheck/policy.py`. Do not restyle upstream text; put local wording changes in steering patches.
 9. **Record.** Update the README Pin column, the skill's `PROVENANCE.md` or `UPSTREAM.md`, and the repo's handoff file (`handoff` skill).
 10. **Gate and ship.** Locally, `pre-commit run --all-files` and the tests of each skill you changed must pass. CI runs the full `./scripts/check.sh` on the PR. Commit by area. pre-commit stashes unstaged files during a commit, so commit together any changes that depend on each other: a skillcheck policy with the copies it exempts, a hook exclude with the file it names. Push and open the PR as acastro2 (`GH_TOKEN=$(gh auth token --user acastro2)` for that one command). Write the body with `coding` (`references/pr-description.md`), and confirm CI passes.
 
@@ -84,7 +90,7 @@ skill-name/
   LICENSE.txt
 ```
 
-Repo-wide tooling lives in `skillcheck/` and `scripts/`: `python -m skillcheck` owns every skill rule and is the pre-commit hook, `validate_skill_graph.py` is a shim over it, `scripts/check.sh` runs the rules plus every test suite, `link_claude_skills.sh` relinks Claude Code, and `upstream_audit.py` compares the upstream-copied skills with their upstreams (see Upstreams). Tooling for one skill goes in that skill's `tests/`.
+Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering/`: `python -m skillcheck` owns every skill rule and is the pre-commit hook, `validate_skill_graph.py` is a shim over it, `scripts/check.sh` builds the upstream-backed skills and runs the rules plus every test suite, `scripts/skills_build.ts` merges submodules with `steering/` into `.build/`, `link_claude_skills.sh` builds and relinks Claude Code, `upstream_audit.py` compares the upstream-copied skills with their upstreams (see Upstreams), and `upstreams.json` is the built-skill manifest. Tooling for one skill goes in that skill's `tests/`. Never edit `_upstream/` or `.build/`.
 
 ## Key patterns
 
@@ -98,7 +104,7 @@ Repo-wide tooling lives in `skillcheck/` and `scripts/`: `python -m skillcheck` 
 - Skills that produce prose reference `../alex-voice/SKILL.md`; blog skills also reference `../alex-voice/references/alex-blogger.md`.
 - In a `SKILL.md`, never write a dollar sign followed by a digit: Claude Code replaces it with the skill's arguments. Write `USD 0.10`.
 - Run `python3 scripts/validate_skill_graph.py` after any edit, and `pre-commit run --all-files` and the changed skill's own tests before you commit. Do not run the full `scripts/check.sh` locally: CI runs it on every PR (`coding` part 3).
-- After you add or remove a skill, run `scripts/link_claude_skills.sh` and update the skills table in `README.md`.
+- After you change steering, run `bun skills/scripts/skills_build.ts`. After you add or remove a skill, run `scripts/link_claude_skills.sh` (it builds first) and update the skills table in `README.md`.
 
 ## The harness
 

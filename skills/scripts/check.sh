@@ -8,7 +8,7 @@
 # this is a script and not one pytest invocation: the interpreter is the thing that varies,
 # so the script owns it in one place.
 #
-# Nothing here touches the network and nothing here writes to the repo.
+# Nothing here touches the network after setup. skills_build.ts may run `git submodule update` if submodules are missing, and writes only to the ignored skills/.build/.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,6 +27,9 @@ failures=0
 step() { printf '\n== %s\n' "$*"; steps=$((steps + 1)); }
 run() { step "$*"; "$@" || failures=$((failures + 1)); }
 run_in() { local dir="$1"; shift; step "$* (in $dir)"; ( cd "$dir" && "$@" ) || failures=$((failures + 1)); }
+
+# --- build upstream-backed skills (writes ignored skills/.build) --------------
+run bun scripts/skills_build.ts
 
 # --- rules ---------------------------------------------------------------------
 run "$UV" run --with pyyaml==6.0.4 python -m skillcheck

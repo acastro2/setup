@@ -4,7 +4,7 @@
 For each skill in UPSTREAMS it lists the files that match upstream's default branch by git
 blob hash, the files that differ, and the files only one side has. With --detail it also
 counts the upstream commits on the path since our last local commit, and diffs SKILL.md
-with our `## Asking` block removed, so a local edit and upstream drift read apart.
+with the shared asking section removed, so a local edit and upstream drift read apart.
 
     python3 -I scripts/upstream_audit.py               # one line per skill
     python3 -I scripts/upstream_audit.py --detail      # plus commits since, SKILL.md diff
@@ -79,8 +79,15 @@ def upstream_tree(repo: str):
     return _trees[repo]
 
 
+def source_dir(folder: str) -> str:
+    local = os.path.join(ROOT, folder)
+    if os.path.isdir(local):
+        return local
+    return os.path.join(ROOT, ".build", folder)
+
+
 def local_blobs(folder: str) -> dict[str, str]:
-    base = os.path.join(ROOT, folder)
+    base = source_dir(folder)
     paths = []
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS
@@ -122,7 +129,7 @@ def audit(folder: str, repo: str, path: str, detail: bool) -> dict:
         if "SKILL.md" in row["differ"]:
             blob = gh(f"repos/{repo}/contents/{prefix}SKILL.md?ref={branch}")
             up = base64.b64decode(blob["content"]).decode() if blob else ""
-            mine = strip_asking(open(os.path.join(ROOT, folder, "SKILL.md"), encoding="utf-8").read())
+            mine = strip_asking(open(os.path.join(source_dir(folder), "SKILL.md"), encoding="utf-8").read())
             lines = [line for line in difflib.unified_diff(up.splitlines(), mine.splitlines(), lineterm="", n=0)
                      if line[:1] in "+-" and not line.startswith(("+++", "---"))]
             row["skill_md_without_asking"] = {"upstream_only_lines": sum(l.startswith("-") for l in lines),

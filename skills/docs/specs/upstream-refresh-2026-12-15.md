@@ -14,16 +14,16 @@ follow-up; `search/references/context7.md` refreshed from the new `context7-cli`
 
 | Skill | Old pin | New pin | Notes |
 | --- | --- | --- | --- |
-| `archify` | v3.3.0 release zip | v3.3.5 release zip, SHA-256 `9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277` | Copied from release zip; local edits kept: anatomy exclusion in description, `## Asking`, example title "Incident Handling Runbook"; description shortened to fit 1024 chars |
+| `archify` | v3.3.0 release zip | v3.3.5 release zip, SHA-256 `9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277` | Copied from release zip; local edits kept: anatomy exclusion in description, Asking block, example title "Incident Handling Runbook"; description shortened to fit 1024 chars |
 | `security-audit` | `c1c8a8c` | `8304034` | Full folder copied 1:1 (57 commits; unit review, diff review, threat model, scripts) |
 | `impeccable` | engine `0.1.27` | `engine-v0.1.53` (`34c5628`), `scripts/VERSION` `0.1.53` | Copied from `.agents/skills/impeccable`; re-applied both `scripts/live-browser.js` security patches; local `reference/foundations.md` dropped because upstream removed it |
 | `unslop` | `97daa3e` | `896748a` | Copied; kept local `LICENSE` and anatomy paragraph in `references/visuals.md`; left out `agents/openai.yaml` |
-| `grilling` | `5863806` | `4cf254e` | Copied; kept routing exclusion, `## Asking`, question-tool round format |
-| `domain-modeling` | `5863806` | `4cf254e` | Copied all 3 files; kept `## Asking` |
-| `improve-codebase-architecture` | `5863806` | `4cf254e` | Copied both files; kept `## Asking`, `scout` wording, anatomy note, `question` tool candidate prompt |
+| `grilling` | `5863806` | `4cf254e` | Copied; kept routing exclusion, Asking block, question-tool round format |
+| `domain-modeling` | `5863806` | `4cf254e` | Copied all 3 files; kept Asking block |
+| `improve-codebase-architecture` | `5863806` | `4cf254e` | Copied both files; kept Asking block, `scout` wording, anatomy note, `question` tool candidate prompt |
 | `find-skills` | `b716f9d` | `589a555` | Byte-identical copy of new upstream |
-| `peekaboo` | v4.9.8 `70dbc41` | v4.9.12 `80110f0` | Copied; kept description suffix and `## Asking`; Mac CLI last recorded 4.9.8 must move to v4.9.12 |
-| `cad`, `fea` | Release 0.11.18 `981d0f8` | Release 0.11.30 `5ee29e3` | Copied changed files; kept `## Asking` each; Mac `cad` CLI must move to 0.11.30 |
+| `peekaboo` | v4.9.8 `70dbc41` | v4.9.12 `80110f0` | Copied; kept description suffix and Asking block; Mac CLI last recorded 4.9.8 must move to v4.9.12 |
+| `cad`, `fea` | Release 0.11.18 `981d0f8` | Release 0.11.30 `5ee29e3` | Copied changed files; kept Asking block each; Mac `cad` CLI must move to 0.11.30 |
 | `search` Context7 reference | `251c6c5` | `703318e` | Re-adapted `references/context7.md` from `context7-cli` skill; `exa-mcp-server` checked at `bbe98d3` (frontmatter name only, no adaptation change) |
 | `browser-control` | `0f51721` | none | Upstream removed `cli/skills/browse` on 2026-11-14 (`9ba1ab0`); local condensed copy stays |
 | `autoresearch` | v2.3.0 trim | v2.3.01 checked | Orchestrator fix is in code intentionally cut; shipped `screen-cmd` unchanged |

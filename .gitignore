@@ -7,3 +7,4 @@ service.json
 .cookies.json
 cookies.json
 *.log
+skills/.build/

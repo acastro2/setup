@@ -7,15 +7,6 @@ description: "Fast animated isometric scenes of systems in Alex's Ops Console st
 
 Version 1.6 (2026-12-14). Changelog at the end.
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. Where this skill defines its
-own review or answer format, that format wins. If the host has no question tool, use
-`❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 Isometric drawings of systems: flat blocks, dark outlines, one loud color, labels on dotted leaders, and motion that shows what the system is doing. Colors, type, brand switching and motion tokens come from the `ops-console-design` skill. Load it first; this skill adds the scene layer.
 
 Two debts. The idea of describing a scene as blocks on a grid comes from cintelis/isoscene; no code from it is used, because that project has no open license. Measured draw order, the audit and "everything stands on something" come from the `anatomy` skill (wheresryan22/anatomy, MIT); the code here is new.

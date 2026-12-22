@@ -52,7 +52,7 @@ Upstream: exa-labs/agent-skills `skills/exa-search/SKILL.md` (tag `v2026.11.06-a
 
 Upstream: openclaw/Peekaboo `skills/peekaboo/SKILL.md` at tag `v4.9.8`. The installed CLI is already `Peekaboo 4.9.8`.
 
-- Local edits to re-apply (found by diffing against pin `4d3c92e`): the description suffix "Not for reading page content, DOM, forms, or tabs; use a browser skill for those." and the `## Asking` block.
+- Local edits to re-apply (found by diffing against pin `4d3c92e`): the description suffix "Not for reading page content, DOM, forms, or tabs; use a browser skill for those." and the asking block.
 - `peekaboo/PROVENANCE.md`: new release, commit, copy date and CLI version. Replace "byte-identical to upstream" with the list of the two local edits.
 - Done when: `diff` against upstream v4.9.8 shows only the two local edits, and `peekaboo --version` matches the pinned release.
 
@@ -73,7 +73,7 @@ Upstream: heydamir/unslop `skills/unslop` at `97daa3e` (19 commits after pin `1d
 
 ### P2b. `codebase-design`
 
-Upstream: mattpocock/skills `7739eae`. Apply the one line in `DESIGN-IT-TWICE.md` ("each with a fresh context window"). Keep the `## Asking` block.
+Upstream: mattpocock/skills `7739eae`. Apply the one line in `DESIGN-IT-TWICE.md` ("each with a fresh context window"). Keep the asking block.
 
 ### P2c. `ub-mode` tools
 
@@ -97,7 +97,7 @@ Our skill is byte-identical to the skill inside the npm package `rea-agents@6.8.
 Upstream: the tt-a1i/archify release `v3.2.0` asset `archify.zip`, `sha256:70e210265c59f24dcbdf2a502ff671104b5454e7ee7d3554aecd86bad32384f5`. Use the zip, not the repo tree, because the repo also holds dev-only skills under `.agents/skills/`.
 
 - Verify the SHA-256 before you unpack.
-- Local edits to re-apply: the description exclusion "Not for isometric illustrations ... that is isoscene." (`62e9438`), the `## Asking` block, and the example title "Incident Handling Runbook" (`d06d250`).
+- Local edits to re-apply: the description exclusion "Not for isometric illustrations ... that is isoscene." (`62e9438`), the asking block, and the example title "Incident Handling Runbook" (`d06d250`).
 - Upstream removed 3 files that we still have: `examples/locales/es.json`, `examples/locales/ko.json`, `renderers/lifecycle/grid-routing.mjs`. Delete them, unless 3.2.0 still references them.
 - License: the v3.2.0 release zip still ships MIT (`archify/LICENSE`, `package.json`). Only the repo's `main` branch is Apache-2.0 (checked 2026-11-13), so the next release may change it. The README row says both.
 - `skill-release.json` must read `3.2.0`, so archify's own update check stops reporting drift.
