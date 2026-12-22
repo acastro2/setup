@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 
 /**
  * Validates coverage-ledger.json and its canonical coverage IDs.

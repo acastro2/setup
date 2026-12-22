@@ -94,7 +94,7 @@ disabled by default and does not replace dependency or function analysis.
 From the `archify/` package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis serve /path/to/repo --ir architecture.json --out out/analysis --language py
+node bin/archify.mjs code-analysis serve /path/to/repo --ir architecture.json --out out/analysis --language py
 ```
 
 The module's Node parser and schema packages (typescript, java-parser, xmldom

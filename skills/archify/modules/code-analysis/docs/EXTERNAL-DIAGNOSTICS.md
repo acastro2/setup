@@ -24,7 +24,7 @@ Add sources to the same analysis configuration used by `check` or `serve`:
 From Archify's `archify/` package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --out /path/to/repo/.analysis --json
+node bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --out /path/to/repo/.analysis --json
 ```
 
 `--language` selects the internal source/dependency extractor. Reports from other languages can still produce external findings. Referenced repository files outside that extractor's captured files are captured as supplemental evidence; they are not added to the dependency graph or counted as newly parsed language sources.
@@ -127,7 +127,7 @@ A valid empty report, a configured missing report and a partial report are diffe
 Start the local viewer with the same analysis configuration and the authored architecture input:
 
 ```sh
-bun bin/archify.mjs code-analysis serve /path/to/repo --language ts --ir /path/to/architecture.json --config /path/to/repo/analysis.config.json --baseline /path/to/repo/analysis.baseline.json --out /path/to/view
+node bin/archify.mjs code-analysis serve /path/to/repo --language ts --ir /path/to/architecture.json --config /path/to/repo/analysis.config.json --baseline /path/to/repo/analysis.baseline.json --out /path/to/view
 ```
 
 Open its local URL and click **Code Analysis**. **Filter** and **External diagnostics** open the findings list. Filter by source, category, severity or review status; search by rule, message or file. The unverified-report filter includes unverified and changed source bindings. **Sources & coverage** separates successful import, report binding and declared scan completeness, including valid empty reports.
@@ -145,7 +145,7 @@ A standalone `repo.analysis.html` supports reading/filtering and captured task e
 Run `task` on a completed analysis directory:
 
 ```sh
-bun bin/archify.mjs code-analysis task /path/to/repo/.analysis --finding CONV-012345abcdef --root /path/to/repo --format json --out /path/to/repo/task.json
+node bin/archify.mjs code-analysis task /path/to/repo/.analysis --finding CONV-012345abcdef --root /path/to/repo --format json --out /path/to/repo/task.json
 ```
 
 Replace the example id with one from that run's `findings.json`. The default task format is Markdown. `--require-valid` can require successful verification before returning an actionable task.
@@ -165,13 +165,13 @@ Generation commands are included only when supplied through the source manifest 
 Accept one current finding after reviewing its code and the source claim:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --baseline /path/to/repo/analysis.baseline.json --accept CONV-012345abcdef --reason "Intentional public export; retain this API."
+node bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --baseline /path/to/repo/analysis.baseline.json --accept CONV-012345abcdef --reason "Intentional public export; retain this API."
 ```
 
 Revoke one accepted id without re-running analysis:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/repo --baseline /path/to/repo/analysis.baseline.json --revoke CONV-012345abcdef
+node bin/archify.mjs code-analysis check /path/to/repo --baseline /path/to/repo/analysis.baseline.json --revoke CONV-012345abcdef
 ```
 
 Both operations preserve unrelated baseline entries. Accept requires a non-empty reason. `--update-baseline --reason "..."` accepts all current findings and replaces the baseline's current set; unlike a single-item accept, it drops entries no longer present. External findings without captured source evidence or with `binding: "changed"` cannot be accepted. A user may explicitly accept a source-unverified claim after reviewing its captured current evidence, but this does not upgrade report binding or comparison coverage.
@@ -183,7 +183,7 @@ Earlier C7 builds used `"source"` when `external.severity` was omitted. To retai
 Compare fresh runs with the same `--out` directory, or name a previous `findings.json` explicitly:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --compare /path/to/previous/findings.json --out /path/to/current --json
+node bin/archify.mjs code-analysis check /path/to/repo --language ts --config /path/to/repo/analysis.config.json --compare /path/to/previous/findings.json --out /path/to/current --json
 ```
 
 External comparison checks the source set, tool/version, rule configuration, import settings and severity policy, scope/completeness, source binding, and adapter/identity versions. A changed report hash or report filename alone does not change comparability; legitimate fixes produce different report bytes. Source-qualified reasons explain missing sources or unknown/changed measurement conditions. A disappeared result means **no longer detected**, not automatically **fixed**.
@@ -199,7 +199,7 @@ Exit codes for `check` remain 0 for the configured gate passing, 1 for open find
 The optional collector saves the PR head and paginated inline review comments:
 
 ```sh
-bun bin/archify.mjs code-analysis import-review https://github.com/OWNER/REPO/pull/NUMBER --author 'coderabbitai[bot]' --out /path/to/repo/reports/review.json --json
+node bin/archify.mjs code-analysis import-review https://github.com/OWNER/REPO/pull/NUMBER --author 'coderabbitai[bot]' --out /path/to/repo/reports/review.json --json
 ```
 
 `GH_TOKEN` or `GITHUB_TOKEN` can provide repository/PR read access; tokens are not placed in the saved report. Collection uses GitHub GET requests only and verifies that the PR head remained unchanged before publishing its output. It does not create comments, reply, dismiss a review or invoke an AI reviewer. It currently accepts `github.com` PR URLs, not GitHub Enterprise hosts. The collector is explicit; `check` and `serve` do not call it automatically.

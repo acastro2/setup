@@ -3,7 +3,7 @@
 From the `archify/` package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/java-repo --language java --out out/java
+node bin/archify.mjs code-analysis check /path/to/java-repo --language java --out out/java
 ```
 
 The diagram workflow accepts the same `--language java`. When the scan finds

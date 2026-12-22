@@ -8,8 +8,8 @@ Archify provides two complementary story workflows:
 ## 1. Viewer attachment (`scan`, `draft`, `attach`)
 
 ```sh
-bun bin/archify.mjs story draft <native.html> <brief.json> --json
-bun bin/archify.mjs story attach <native.html> <brief.json> <enhanced.html> --json
+node bin/archify.mjs story draft <native.html> <brief.json> --json
+node bin/archify.mjs story attach <native.html> <brief.json> <enhanced.html> --json
 ```
 
 `draft` writes the brief and `<brief-stem>.source.json`. Read the source map for
@@ -52,10 +52,10 @@ Attached Viewer video export defaults to **WebM (VP9/Opus), 1080p at 60 fps**. T
 For multi-view choreography, component identity transitions, metric callouts, pinned code panels, or direct CLI `.svg`/`.mp4` output without modifying native HTML:
 
 ```sh
-bun bin/archify.mjs story validate <choreography.json> [--repo-root path] [--json]
-bun bin/archify.mjs story svg <choreography.json> <out.svg|stem> [--theme both|light|dark] [--still] [--repo-root path] [--json]
-bun bin/archify.mjs story stage <choreography.json> <out.html> [--theme light|dark] [--repo-root path] [--json]
-bun bin/archify.mjs story video <choreography.json> <out.mp4|out.webm> [--format mp4|webm] [--fps 30|60] [--repo-root path] [--json]
+node bin/archify.mjs story validate <choreography.json> [--repo-root path] [--json]
+node bin/archify.mjs story svg <choreography.json> <out.svg|stem> [--theme both|light|dark] [--still] [--repo-root path] [--json]
+node bin/archify.mjs story stage <choreography.json> <out.html> [--theme light|dark] [--repo-root path] [--json]
+node bin/archify.mjs story video <choreography.json> <out.mp4|out.webm> [--format mp4|webm] [--fps 30|60] [--repo-root path] [--json]
 ```
 
 `svg`, `stage`, and `video` also accept the 3-positional single-diagram bridge `<native.html> <brief.json> <out>` to compile an existing brief into standalone SVGs, a stage player, or MP4/WebM video.
