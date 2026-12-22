@@ -244,7 +244,7 @@ export function runApply(args: string[]): number {
 
   const prepareUpstreamSkills = (): Set<string> => {
     const manifestPath = path.join(repoDir, "skills/upstreams.json");
-    if (existsSync(path.join(repoDir, ".gitmodules"))) {
+    if (!dryRun && existsSync(path.join(repoDir, ".gitmodules"))) {
       const submoduleUpdate = runGit(["-C", repoDir, "submodule", "update", "--init", "--recursive"]);
       if (submoduleUpdate.exitCode !== 0) {
         process.stderr.write(
@@ -255,7 +255,7 @@ export function runApply(args: string[]): number {
     }
 
     const buildScript = path.join(repoDir, "skills/scripts/skills_build.ts");
-    if (existsSync(buildScript)) {
+    if (!dryRun && existsSync(buildScript)) {
       const build = Bun.spawnSync(["bun", buildScript], {
         cwd: repoDir,
         stdout: "pipe",

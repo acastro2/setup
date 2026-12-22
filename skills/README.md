@@ -33,6 +33,8 @@ The upstream dependencies come from [mattpocock/skills](https://github.com/mattp
 
 Upstream-backed skills are pristine git submodules under `skills/_upstream/<repo-dir>/`, pinned by `.gitmodules` and the parent index. `skills/upstreams.json` maps each built skill name to its submodule path. `bun skills/scripts/skills_build.ts` copies each submodule skill into ignored `skills/.build/<skill>/`, overlays `skills/steering/<skill>/add/`, and applies `skills/steering/<skill>/patch/*.patch` in lexical order. Never edit inside a submodule or in `.build/`.
 
+A submodule carries the whole upstream repo on disk, but only the skills named in `skills/upstreams.json` are built, linked into `~/.agents/skills` or `~/.claude/skills`, or scanned. For example, `skills/_upstream/anthropics-skills/` holds 19 upstream skills, and only `mcp-builder` and `xlsx` are active. Never link or add a skill that is not in the manifest.
+
 ## Upstream provenance
 
 More skills here derive from public sources than the upstream dependencies above. This table records every confirmed one, verified by content comparison on 2026-11-12 and re-audited against each upstream on 2026-11-13 and 2026-12-15 (matching text and structure, not names alone). The Pin column is the upstream commit or release the submodule is checked out at; "checked" means compared on that date, "copied" means refreshed from it. Migrated skills live in submodules under `skills/_upstream/`; local text edits live only in `skills/steering/`, and the shared asking rule lives once in the client rule files, never in `skills/*/SKILL.md`.
