@@ -1,6 +1,6 @@
 // Offline static security gate for skills/ using cisco-ai-skill-scanner==2.3.2.
 // Fails only on HIGH/CRITICAL findings not listed in scripts/skill-scan-baseline.txt.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
@@ -11,10 +11,54 @@ const skillsDir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(RO
 const baselinePath = process.env.SKILL_SCAN_BASELINE ?? path.join(ROOT, "scripts", "skill-scan-baseline.txt");
 const tmp = mkdtempSync(path.join(tmpdir(), "skill-scan-"));
 const reportPath = path.join(tmp, "report.json");
+const stageDir = path.join(tmp, "skills");
+
+function manifestSkills(): Set<string> {
+  const manifestPath = path.join(skillsDir, "upstreams.json");
+  if (!existsSync(manifestPath)) return new Set();
+  const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as Array<{ skill?: unknown }>;
+  return new Set(
+    entries
+      .map((entry) => entry?.skill)
+      .filter((name): name is string => typeof name === "string" && name.length > 0),
+  );
+}
+
+// Stage only active skills: pristine submodule originals (skills/_upstream) and built duplicates
+// (.build/<name>) must not add extra copies to the scan.
+function stageActiveSkills(): void {
+  mkdirSync(stageDir, { recursive: true });
+  const migrated = manifestSkills();
+  const copied = new Set<string>();
+  for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name.startsWith("_")) continue;
+    if (migrated.has(entry.name)) continue;
+    const src = path.join(skillsDir, entry.name);
+    if (!existsSync(path.join(src, "SKILL.md"))) continue;
+    cpSync(src, path.join(stageDir, entry.name), {
+      recursive: true,
+      filter: (source) => path.basename(source) !== ".git",
+    });
+    copied.add(entry.name);
+  }
+  const buildDir = path.join(skillsDir, ".build");
+  if (existsSync(buildDir)) {
+    for (const name of [...migrated].sort()) {
+      const src = path.join(buildDir, name);
+      if (copied.has(name) || !existsSync(path.join(src, "SKILL.md"))) continue;
+      cpSync(src, path.join(stageDir, name), {
+        recursive: true,
+        filter: (source) => path.basename(source) !== ".git",
+      });
+      copied.add(name);
+    }
+  }
+}
 
 try {
+  stageActiveSkills();
   const scan = Bun.spawnSync(
-    ["uvx", "--from", SCANNER_PKG, "skill-scanner", "scan-all", skillsDir, "--recursive", "--format", "json", "--output-json", reportPath],
+    ["uvx", "--from", SCANNER_PKG, "skill-scanner", "scan-all", stageDir, "--recursive", "--format", "json", "--output-json", reportPath],
     { stdout: "inherit", stderr: "inherit" },
   );
   if (scan.exitCode !== 0 || !existsSync(reportPath)) {

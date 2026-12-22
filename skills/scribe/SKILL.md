@@ -18,15 +18,6 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task, ToolSearch, mcp__claud
 
 # scribe — meetings → cleaned transcript notes
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. Where this skill defines its
-own review or answer format, that format wins. If the host has no question tool, use
-`❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 scribe is the intake step of Alex's knowledge pipeline: **scribe → desk (lessons)**.
 It fetches raw transcripts, cleans them, adds a short summary, and writes one note per meeting
 into the vault. It does not distill knowledge (desk's lessons pillar does) and does not publish anything.

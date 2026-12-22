@@ -20,10 +20,6 @@ Ops Console is a mashup of a command-line terminal and an industrial spec sheet:
 | Slides, Word docs, PDFs, Spreadsheets, Blog/long-form, Social/Email/README playbooks | [references/slides-docs-spreadsheets.md](references/slides-docs-spreadsheets.md) |
 | Tailwind, Marp/Slidev, Grafana, CLI output, Logos/co-branding, Lucide icons, extra nav/form widgets | [references/developer-targets.md](references/developer-targets.md) |
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call carries the whole round. The recommended option goes first, and its description carries the why. Do not add a "type your own answer" option: the tool adds it. A decision with one plausible answer is not a question, so decide it and say why. Where this skill defines its own review or answer format, that format wins. If the host has no question tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 ## Before you build: settle three things
 
 1. **Brand.** Default is `ops-orange`. For an employer or product, use that preset below; for an unlisted company, ask for the hex or derive from the one Alex gives. Never guess a company's brand color silently.

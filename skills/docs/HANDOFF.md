@@ -4,7 +4,7 @@ Updated: 2026-12-20, Peekaboo speed router under review; xlsx skill added
 
 ## xlsx skill (2026-12-20)
 
-State: branch `add-xlsx-skill`, worktree `~/.worktrees/skills/add-xlsx-skill`. Installs the official Anthropic `xlsx` skill from `anthropics/skills` at `e4bb5d9` (Apache-2.0) as `xlsx/`: `SKILL.md`, `LICENSE.txt`, and `scripts/` (`recalc.py`, OOXML validators). Only local edit is the `## Asking` block in `SKILL.md`. README skills and upstream rows, `skillcheck/policy.py`, and `scripts/upstream_audit.py` updated.
+State: branch `add-xlsx-skill`, worktree `~/.worktrees/skills/add-xlsx-skill`. Installs the official Anthropic `xlsx` skill from `anthropics/skills` at `e4bb5d9` (Apache-2.0) as `xlsx/`: `SKILL.md`, `LICENSE.txt`, and `scripts/` (`recalc.py`, OOXML validators). Only local edit was the asking block in `SKILL.md` (now global in the client rules). README skills and upstream rows, `skillcheck/policy.py`, and `scripts/upstream_audit.py` updated.
 
 Next:
 1. Review and merge the PR.

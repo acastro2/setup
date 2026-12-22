@@ -15,7 +15,7 @@ Pinned snapshot, not live current-source guidance.
 `SKILL.md` is the upstream file plus three local edits, and one new local script:
 
 1. The description ends with "Not for reading page content, DOM, forms, or tabs; use a browser skill for those." It keeps the router from sending page reads here.
-2. The `## Asking` block after the title, which every skill in this repo carries.
+2. The shared asking rule after the title (now global in the client rule files; the per-skill section was removed).
 3. The `### Speed route (local edit)` section and the two-line `PB` default above it. `scripts/pb-route` is a new local wrapper that adds `--no-remote` only to local AX reads (`app list`, `window list`, `see --no-screenshot`); screenshots and actions stay on the Bridge host.
 
 Do not make other edits here; send other behaviour corrections upstream. To refresh, copy

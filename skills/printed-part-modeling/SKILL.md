@@ -5,15 +5,6 @@ description: Design, adapt, or repair 3D-printable parts as parametric code, and
 
 # Modelling printed parts
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. Where this skill defines its
-own review or answer format, that format wins. If the host has no question tool, use
-`❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 A part that has to fit a real object is not an art problem, it is a constraint
 problem with a physical referee. The workflow below is built around that: pull
 real numbers out of whatever exists, express the fit as arithmetic, and let a

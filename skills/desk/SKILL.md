@@ -5,15 +5,6 @@ description: Alex's desk, one job per run, chosen by asking him first. TODO keep
 
 # desk
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. Where this skill defines its
-own review or answer format, that format wins. If the host has no question tool, use
-`❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 One skill for Alex's three outcomes. Each pillar loads only its own reference, so private notes,
 personal promises and org-visible writes never share a prompt.
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { defaultRepoRoot, isDir, isExecutableFile, isRegularFile, runGit } from "./common";
 
@@ -216,7 +216,8 @@ function syncRepo(
       }
     }
 
-    const dirty = runGit(["-C", repoPath, "status", "--porcelain", "--untracked-files=no"]);
+    // Submodule commit changes are handled by `submodule update` below; they must not block sync as DIRTY.
+    const dirty = runGit(["-C", repoPath, "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"]);
     const dirtyOut = dirty.stdout.replace(/\n+$/, "");
     if (dirtyOut.length > 0) {
       stdout(`${repoPath}: DIRTY (uncommitted tracked changes; merge skipped)\n`);
@@ -262,6 +263,14 @@ function syncRepo(
       return false;
     }
     const newSha = runGit(["-C", repoPath, "rev-parse", "--short", "HEAD"]).stdout.trim();
+
+    if (existsSync(path.join(repoPath, ".gitmodules"))) {
+      const submoduleUpdate = runGit(["-C", repoPath, "submodule", "update", "--init", "--recursive"]);
+      if (submoduleUpdate.exitCode !== 0) {
+        stdout(`${repoPath}: ERROR (git submodule update failed after merge)\n`);
+        return false;
+      }
+    }
 
     stdout(`${repoPath}: UPDATED ${oldSha}..${newSha} (reload required)\n`);
     updated = true;

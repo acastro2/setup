@@ -5,14 +5,6 @@ description: Drive the user's existing Chromium-family browser (the real, logged
 
 # Browser Control
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. If the host has no question
-tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 ## Use the browse MCP
 
 `browse` drives Alex's real browser, with his logins and open tabs. It is the only browser

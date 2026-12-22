@@ -5,15 +5,6 @@ description: Use the cf CLI (GA 1.2.0), Cloudflare's unified CLI (`npm i -g cf`,
 
 # cf CLI
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. Where this skill defines its
-own review or answer format, that format wins. If the host has no question tool, use
-`❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 `cf` (GA 1.2.0) is the unified Cloudflare CLI: one consistent command surface over Workers (`cf deploy`, `cf dev`, `cf build`, `cf migrate`, `cf workers secrets`) and Cloudflare's ~3,000 account and zone API operations (R2, DNS, tokens, Containers, AI Gateway, and so on), built for agents as much as humans.
 
 Wrangler is deprecated for direct CLI use; migrate Wrangler projects with `cf migrate`. Note that `cf dev`, `cf build`, and `cf deploy` delegate local bundling/dev-server execution to a devDependency declared in the Worker's `package.json`: `@cloudflare/vite-plugin@^2.0.0` + `vite` (recommended) or `wrangler >= 4.163.0` (legacy fallback).

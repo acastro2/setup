@@ -5,14 +5,6 @@ description: Read, check, and keep current a repo's HANDOFF.md, the note a fresh
 
 # handoff
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. If the host has no question
-tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 ## Why this exists
 
 Alex runs many sessions at once and abandons them mid-flight. A file written only at

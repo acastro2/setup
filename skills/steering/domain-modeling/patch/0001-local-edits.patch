@@ -1,0 +1,8 @@
+diff --git a/agents/openai.yaml b/agents/openai.yaml
+deleted file mode 100644
+--- a/agents/openai.yaml
++++ /dev/null
+@@ -1,3 +0,0 @@
+-interface:
+-  display_name: "Domain Modeling"
+-  short_description: "Build and sharpen a domain model"

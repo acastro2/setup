@@ -1,7 +1,5 @@
 // Fail-closed auto-approve policy for safe cleanups (git branch -D, git worktree remove --force, remote branch DELETE) in approve_command.
 import type { Database } from "bun:sqlite"
-import { existsSync } from "node:fs"
-import { join } from "node:path"
 import { squashPatchOnDefault } from "../shell/ctx.ts"
 import { REPO_RE, runGhForRepo, spawnGit, type Gh, type Git } from "./merge.ts"
 
@@ -291,11 +289,20 @@ function evaluateWorktreeRemove(
   if (wtRefs.code !== 0) return skip("worktree_status_failed")
   if (wtRefs.stdout.trim().length > 0) return skip("worktree_refs")
 
-  // A submodule's own commits live under the worktree's git dir and go with it; status cannot prove them pushed.
+  // Submodule commits are safe only when every submodule is pristine: checked out at the commit
+  // recorded in the superproject. `git submodule status --recursive` starts each such line with a
+  // space; `+`/`-`/`U` mean local commits, missing checkout, or conflict, so ask instead.
   const subs = safeRunGit(["-C", wtPath, "ls-files", "--stage"], runGit)
   if (subs.code !== 0) return skip("worktree_status_failed")
-  if (subs.stdout.split(/\r?\n/).some((l) => l.startsWith("160000 "))) return skip("has_submodules")
-  if (existsSync(join(wtPath, ".gitmodules"))) return skip("has_submodules")
+  const hasGitlinks = subs.stdout.split(/\r?\n/).some((l) => l.startsWith("160000 "))
+  if (hasGitlinks) {
+    const subStatus = safeRunGit(["-C", wtPath, "submodule", "status", "--recursive"], runGit)
+    if (subStatus.code !== 0) return skip("worktree_status_failed")
+    for (const line of subStatus.stdout.split(/\r?\n/)) {
+      if (!line) continue
+      if (!line.startsWith(" ")) return skip("has_submodules")
+    }
+  }
 
   // Traditional --ignored collapses a fully ignored dir to `dir/`, so `cfg/.env` shows as `cfg/`. Only known
   // build-output dir names count as rebuildable; any other ignored entry asks Alex.

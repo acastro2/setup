@@ -10,6 +10,11 @@ untracked files), and the sanitized origin URL. Ignored files stay out. A
 secret-looking path or private key fails the pack closed. Unpack refuses an
 existing destination and builds in a sibling temp directory, so a corrupt,
 truncated or partial stream never leaves a destination behind.
+
+Minimal safe submodule behavior: gitlink index entries (mode 160000) and
+.gitmodules travel with the superproject index, but the submodule working trees
+and their git repositories are not packed. After unpack, initialize and update
+submodules in the destination if you need them.
 """
 import hashlib
 import json
@@ -259,9 +264,11 @@ def cmd_pack(worktree):
     origin_raw = r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
     origin = sanitize_origin(origin_raw) if origin_raw else None
 
-    # Index (staged state). Reject unmerged entries and submodules (gitlinks).
+    # Index (staged state). Reject unmerged entries. Gitlink entries (submodules) stay in the
+    # index manifest; their working trees are not packed.
     r = run_git(["ls-files", "-s", "-z"], cwd=root)
     index_entries = []
+    submodule_paths = set()
     for rec in r.stdout.split(b"\x00"):
         if not rec:
             continue
@@ -279,12 +286,12 @@ def cmd_pack(worktree):
         mode, sha, stage = fields
         if stage != "0":
             raise TransferError("unmerged index entry for %s; resolve conflicts first" % path)
-        if mode == "160000":
-            raise TransferError("submodule entry %s is not supported" % path)
-        if mode not in ("100644", "100755", "120000"):
+        if mode not in ("100644", "100755", "120000", "160000"):
             raise TransferError("unsupported index mode %s for %s" % (mode, path))
         if not re.match(r"^[0-9a-f]{40,64}$", sha):
-            raise TransferError("bad blob id in index for %s" % path)
+            raise TransferError("bad object id in index for %s" % path)
+        if mode == "160000":
+            submodule_paths.add(path)
         index_entries.append({"mode": mode, "sha": sha, "path": path})
     index_entries.sort(key=lambda e: e["path"])
     index_paths = {e["path"] for e in index_entries}
@@ -301,6 +308,8 @@ def cmd_pack(worktree):
             reachable.add(parts[0])
     extra_objects = []
     for entry in index_entries:
+        if entry["mode"] == "160000":
+            continue
         if entry["sha"] not in reachable:
             extra_objects.append(entry["sha"])
     extra_objects = sorted(set(extra_objects))
@@ -321,6 +330,9 @@ def cmd_pack(worktree):
         if path in seen:
             continue
         seen.add(path)
+        if path in submodule_paths:
+            # Gitlinks are carried in the index manifest; submodule contents stay out.
+            continue
         if secret_path(path):
             full = os.path.join(root, path)
             if os.path.lexists(full):
@@ -484,7 +496,7 @@ def parse_manifest(header_bytes):
             raise TransferError("secret-looking path in bundle: %s" % path)
         mode = entry.get("mode")
         sha = entry.get("sha")
-        if mode not in ("100644", "100755", "120000"):
+        if mode not in ("100644", "100755", "120000", "160000"):
             raise TransferError("bad index mode for %s" % path)
         if not isinstance(sha, str) or not re.match(r"^[0-9a-f]{40,64}$", sha):
             raise TransferError("bad index object for %s" % path)
@@ -524,6 +536,9 @@ def parse_manifest(header_bytes):
                 raise TransferError("bad symlink mode for %s" % path)
         else:
             raise TransferError("bad file kind for %s" % path)
+    for entry in index:
+        if entry.get("mode") == "160000" and entry["path"] in file_paths:
+            raise TransferError("path conflict in bundle: %s" % entry["path"])
     all_paths = file_paths | idx_paths
     for path in all_paths:
         parts = path.split("/")

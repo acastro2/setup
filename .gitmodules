@@ -1,0 +1,24 @@
+[submodule "skills/_upstream/threejs-skills"]
+	path = skills/_upstream/threejs-skills
+	url = https://github.com/CloudAI-X/threejs-skills
+[submodule "skills/_upstream/skills-vercel"]
+	path = skills/_upstream/skills-vercel
+	url = https://github.com/vercel-labs/skills
+[submodule "skills/_upstream/anthropics-skills"]
+	path = skills/_upstream/anthropics-skills
+	url = https://github.com/anthropics/skills
+[submodule "skills/_upstream/mattpocock-skills"]
+	path = skills/_upstream/mattpocock-skills
+	url = https://github.com/mattpocock/skills
+[submodule "skills/_upstream/herdr"]
+	path = skills/_upstream/herdr
+	url = https://github.com/herdrdev/herdr
+[submodule "skills/_upstream/caldoai-skills"]
+	path = skills/_upstream/caldoai-skills
+	url = https://github.com/caldoai/skills
+[submodule "skills/_upstream/security-audit-skill"]
+	path = skills/_upstream/security-audit-skill
+	url = https://github.com/cloudflare/security-audit-skill
+[submodule "skills/_upstream/text-to-cad"]
+	path = skills/_upstream/text-to-cad
+	url = https://github.com/earthtojake/text-to-cad

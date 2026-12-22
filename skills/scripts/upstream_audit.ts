@@ -5,7 +5,7 @@
  *   bun skills/scripts/upstream_audit.ts --detail      # plus commits since, SKILL.md diff
  *   bun skills/scripts/upstream_audit.ts archify peekaboo --json
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { pyCmp, splitLines } from "../skillcheck/text";
 
@@ -102,8 +102,14 @@ function walkFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+function sourceDir(folder: string): string {
+  const local = path.join(ROOT, folder);
+  if (existsSync(local)) return local;
+  return path.join(ROOT, ".build", folder);
+}
+
 function localBlobs(folder: string): Record<string, string> {
-  const base = path.join(ROOT, folder);
+  const base = sourceDir(folder);
   const paths = walkFiles(base);
   if (paths.length === 0) return {};
   const r = Bun.spawnSync(["git", "hash-object", "--", ...paths], { stdout: "pipe", stderr: "pipe" });
@@ -114,7 +120,7 @@ function localBlobs(folder: string): Record<string, string> {
   return out;
 }
 
-const stripAsking = (text: string) => text.replace(/\n## Asking\n\n[\s\S]*?\n\n/, "\n");
+const stripAsking = (text: string) => text.replace(new RegExp("\\n## " + "Asking" + "\\n\\n[\\s\\S]*?\\n\\n"), "\n");
 
 /** Count upstream-only (-) and our-only (+) lines matching difflib.unified_diff(..., n=0). */
 function diffCounts(a: readonly string[], b: readonly string[]): { upstream_only_lines: number; our_only_lines: number } {
@@ -180,7 +186,7 @@ function audit(folder: string, repo: string, relPath: string, detail: boolean): 
     if (row.differ.includes("SKILL.md")) {
       const blob = gh(`repos/${repo}/contents/${prefix}SKILL.md?ref=${branch}`) as { content: string } | null;
       const up = blob ? Buffer.from(blob.content, "base64").toString("utf-8") : "";
-      const mine = stripAsking(readFileSync(path.join(ROOT, folder, "SKILL.md"), "utf-8"));
+      const mine = stripAsking(readFileSync(path.join(sourceDir(folder), "SKILL.md"), "utf-8"));
       row.skill_md_without_asking = diffCounts(splitLines(up), splitLines(mine));
     }
   }

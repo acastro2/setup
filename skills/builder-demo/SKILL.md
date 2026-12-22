@@ -5,14 +5,6 @@ description: Write a Builder Hub demo video as one demo.json shot list, generate
 
 # Builder demo
 
-## Asking
-
-When you need a decision from Alex, ask through the `question` tool, not prose. One call
-carries the whole round. The recommended option goes first, and its description carries the
-why. Do not add a "type your own answer" option: the tool adds it. A decision with one
-plausible answer is not a question, so decide it and say why. If the host has no question
-tool, use `❓ **Q1 - <title>**: ...` and `➡️ <answer and why>` in the same place.
-
 Write each demo as one `demo.json` shot list in playback order. Every scene is a static
 SVG `card`, a 5-second Gemini Omni clip (bumper or UI step) pinned with `start` and `end`
 PNGs, or a raw screen recording. Render to MP4 with `render.mjs`; never edit video by hand.
