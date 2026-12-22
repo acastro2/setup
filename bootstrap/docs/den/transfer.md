@@ -105,7 +105,7 @@ The bundle carries:
 - per-entry SHA-256 and a payload SHA-256.
 
 It leaves out ignored files, hooks, git config credentials, unmerged index
-entries and submodules (both fail closed). Pack and unpack reject absolute
+entries (fail closed). Pack carries gitlink entries and `.gitmodules` but not submodule working trees; run `git submodule update --init` in the destination. Pack and unpack reject absolute
 paths, `..`, backslashes, control characters, `.git` members, file/symlink
 prefix conflicts, and escaping symlink targets. A secret-looking path (`.env`,
 keys, `.netrc`, `.npmrc`, credential/secret files, `.ssh`, `.gnupg`, `.aws`,
@@ -163,7 +163,7 @@ hardened harness release is idempotent. Missing confirmation fails closed. The l
 - The source worktree and source OpenCode session are not deleted. Release
   transfers ownership; the old session, messages and worktree stay frozen and
   are not overwritten. Cleanup of the old copy is separate and out of scope.
-- The pack refuses submodules, unmerged conflict state and secret-looking files
+- The pack refuses unmerged conflict state and secret-looking files; submodule contents are left out (gitlinks travel, working trees do not). Secret-looking files inside a submodule are not scanned
   or contents. `.env.example`, `.env.sample` and `.env.template` are allowed.
 - The bundle is a snapshot of the idle working tree. Changes made after pack
   are not included; source active-session check before release catches a

@@ -9,7 +9,7 @@ if (lstatSync(dest, { throwIfNoEntry: false })?.isSymbolicLink()) {
 }
 const buildScript = path.join(repo, "scripts/skills_build.ts");
 if (existsSync(buildScript)) {
-  const build = Bun.spawnSync(["bun", buildScript], { cwd: repo, stdout: "inherit", stderr: "inherit" });
+  const build = Bun.spawnSync([process.execPath, buildScript], { cwd: repo, stdout: "inherit", stderr: "inherit" });
   if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);
 }
 mkdirSync(dest, { recursive: true });

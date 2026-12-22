@@ -8,7 +8,7 @@
 # this is a script and not one pytest invocation: the interpreter is the thing that varies,
 # so the script owns it in one place.
 #
-# Nothing here touches the network. skills_build.ts writes only to the ignored skills/.build/.
+# Nothing here touches the network after setup. skills_build.ts may run `git submodule update` if submodules are missing, and writes only to the ignored skills/.build/.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

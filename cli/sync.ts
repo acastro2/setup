@@ -120,7 +120,8 @@ function acquireLock(repoPath: string, stdout: (s: string) => void): boolean {
   return false;
 }
 
-const DEFAULT_POST_SYNC_APPLY_TIMEOUT_MS = 60_000;
+// First apply after a sync may clone submodules; keep enough room for that.
+const DEFAULT_POST_SYNC_APPLY_TIMEOUT_MS = 180_000;
 
 function postSyncApplyTimeoutMs(): number {
   const raw = process.env.SETUP_SYNC_APPLY_TIMEOUT_MS;
