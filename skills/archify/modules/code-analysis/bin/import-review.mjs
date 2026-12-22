@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Optional read-only GitHub collector. check/serve continue importing files;
 // neither path calls this collector or executes project commands implicitly.
 import fs from 'node:fs';

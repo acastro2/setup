@@ -3,7 +3,7 @@
 Render `diagram_type: "erd"` JSON files into the standard Archify HTML template.
 
 ```bash
-node archify/renderers/erd/render-erd.mjs input.erd.json output.html
+bun archify/renderers/erd/render-erd.mjs input.erd.json output.html
 ```
 
 The renderer validates input against `archify/schemas/erd.schema.json` with the
@@ -15,7 +15,7 @@ or falls back to `erd.html` in the current working directory.
 After rendering, run the artifact checker:
 
 ```bash
-node archify/scripts/check-render-output.mjs output.html
+bun archify/scripts/check-render-output.mjs output.html
 ```
 
 ## Input

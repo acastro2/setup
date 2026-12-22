@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Build and audit Ops Console scenes.
 //
 //   node scripts/build.mjs scenes.js --out dir          audit, then write dir/scenes.fragment.html and dir/page.html

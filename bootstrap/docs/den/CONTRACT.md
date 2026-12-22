@@ -316,7 +316,7 @@ Work identity is machine-local and never in the public repo. `den_git_work_confi
 `host-mise` (macOS, toggle `DEN_HOST_MISE`, needs `net`) copies
 `profiles/<profile>.mise.toml` to `~/.config/mise/config.toml`, runs
 `mise trust`, then `mise install`. The personal profile pins host runtimes;
-the work profile pins only Bun 1.4.5. The `mise` phase (Linux) is unchanged.
+the work profile pins only Bun 1.5.0. The `mise` phase (Linux) is unchanged.
 `den doctor` host drift reads the active profile mise file and treats its
 declared tools as declared.
 

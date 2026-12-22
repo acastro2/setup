@@ -4,7 +4,7 @@ Render `diagram_type: "lifecycle"` JSON files into the standard Archify HTML
 template.
 
 ```bash
-node archify/renderers/lifecycle/render-lifecycle.mjs input.lifecycle.json output.html
+bun archify/renderers/lifecycle/render-lifecycle.mjs input.lifecycle.json output.html
 ```
 
 The renderer validates input against `archify/schemas/lifecycle.schema.json`

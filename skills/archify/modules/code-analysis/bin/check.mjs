@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Headless code analysis for terminals and CI: extract → graphs → evaluate,
 // with the baseline, comparison, optional diagram alignment (--ir) and an exit
 // code a pipeline can gate on.

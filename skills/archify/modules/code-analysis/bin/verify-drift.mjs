@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { DiagnosticError, fail, receipt } from '../core/index.mjs';
 import { driftReportMaxBytes, readDriftInput } from '../lib/drift-input.mjs';
 import { verifyDriftTask } from '../lib/drift-verification.mjs';

@@ -3,7 +3,7 @@
 Render `diagram_type: "timeline"` JSON files into the standard Archify HTML template.
 
 ```bash
-node archify/renderers/timeline/render-timeline.mjs input.timeline.json output.html
+bun archify/renderers/timeline/render-timeline.mjs input.timeline.json output.html
 ```
 
 `--layout-json` prints the axis segments, breaks, ticks, lanes, and placed

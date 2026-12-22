@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Jev (TypeSafe System One) over MCP, for any MCP client: Claude Code, OpenCode, Cursor.
 //
 // This is a thin adapter on purpose. It shells out to the `jev` script that sits next

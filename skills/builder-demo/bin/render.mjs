@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Render a Builder Hub demo from demo.json.
 // Deps: node, rsvg-convert, ffmpeg (libx264 + aac).
 import { execFileSync } from "node:child_process";

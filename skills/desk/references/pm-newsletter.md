@@ -260,7 +260,7 @@ Render an issue with images, scenes, and email icons by writing the icon manifes
 ```bash
 python3 desk/scripts/curator/render_newsletter.py --input 2026-12.json \
   --icon-manifest icons.json --out-artifact issue.artifact.html --out-email issue.email.html
-PW=<playwright module dir> node desk/scripts/curator/render_icons.mjs icons.json icons/
+PW=<playwright module dir> bun desk/scripts/curator/render_icons.mjs icons.json icons/
 python3 desk/scripts/curator/render_newsletter.py --input 2026-12.json --icons-dir icons/ \
   --shared --artifact-url https://hub.acme.test/_a/art_12345 \
   --out-artifact issue.artifact.html --out-email issue.email.html --out-eml issue.eml

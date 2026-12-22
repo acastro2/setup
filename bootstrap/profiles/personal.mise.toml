@@ -12,7 +12,7 @@ opentofu   = "latest"
 # Trust excludes for AWS's 2026-08-14 release batch: those @smithy versions went out via
 # aws-sdk-bot without OIDC/provenance, tripping aube's no-downgrade policy. Verified legit.
 "npm:@earendil-works/pi-coding-agent" = { version = "latest", trust_policy_excludes = ["@smithy/core@3.33.0", "@smithy/node-http-handler@4.11.0"] }
-bun = "1.4.5"
+bun = "1.5.0"
 
 [settings]
 experimental = true

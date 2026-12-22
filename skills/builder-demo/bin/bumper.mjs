@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Generate Ops Console + Chamberlain blue start/end bumper frames for Builder Tools Series.
 // Deps: node, rsvg-convert.
 import { execFileSync } from "node:child_process";

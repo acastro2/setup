@@ -4,7 +4,7 @@ Render `diagram_type: "dataflow"` JSON files into the standard Archify HTML
 template.
 
 ```bash
-node archify/renderers/dataflow/render-dataflow.mjs input.dataflow.json output.html
+bun archify/renderers/dataflow/render-dataflow.mjs input.dataflow.json output.html
 ```
 
 The renderer validates input against `archify/schemas/dataflow.schema.json`

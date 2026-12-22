@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // One-shot companion to serve: a portable analysis view with captured AI tasks.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
