@@ -37,6 +37,29 @@ function copyTree(src: string, dst: string): void {
 const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as UpstreamEntry[];
 if (!Array.isArray(entries)) fail(`${manifestPath} must be a JSON array`);
 
+function needsSubmoduleUpdate(): boolean {
+  if (!existsSync(path.join(repoRoot, ".gitmodules"))) return false;
+  if (entries.some((entry) => !existsSync(path.join(repoRoot, entry.submodule, entry.path, "SKILL.md")))) return true;
+  const status = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "status", "--recursive"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (status.exitCode !== 0) return true;
+  const lines = new TextDecoder().decode(status.stdout).split("\n").filter(Boolean);
+  return lines.some((line) => !line.startsWith(" "));
+}
+
+if (needsSubmoduleUpdate()) {
+  const update = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "update", "--init", "--recursive"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (update.exitCode !== 0) {
+    const stderr = new TextDecoder().decode(update.stderr).trim();
+    fail(`submodule update --init --recursive failed${stderr ? `: ${stderr}` : ""}`);
+  }
+}
+
 if (existsSync(buildRoot)) rmSync(buildRoot, { recursive: true, force: true });
 mkdirSync(buildRoot, { recursive: true });
 
