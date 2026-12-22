@@ -10,8 +10,6 @@
   "plugins": [
     "opencode-quick-quote",
     "opencode-keep-going",
-    "./herdr-opencode",
-    "./herdr-opencode-tab-label",
     "./rex-opencode-tab-label",
     "./open-sessions"
   ],

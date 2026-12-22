@@ -42,13 +42,13 @@ Keep these three layers separate:
 2. **Packaged sender configuration:** A signed/hardened or sandboxed app can need a purpose string and the appropriate Apple Events entitlement or scripting-target permission. This is a sender-build issue, not a tab or selector issue.
 3. **Browser JavaScript/policy:** Chromium has a separate JavaScript-from-Apple-Events switch. Current upstream code also checks whether developer tools are allowed for the profile. Native tab reads working does not prove `execute` is allowed.
 
-For TCC denial, have the user review the Automation permission for their actual launcher and browser in System Settings. The responsible host can be affected by Ghostty, Herdr, a shell, or another process in the launch chain. Record the error and launcher context; do not guess which process owns the grant. A basic diagnostic is:
+For TCC denial, have the user review the Automation permission for their actual launcher and browser in System Settings. The responsible host can be affected by Ghostty, a shell, or another process in the launch chain. Record the error and launcher context; do not guess which process owns the grant. A basic diagnostic is:
 
 ```bash
 ps -o pid=,ppid=,comm= -p $$ -p "$PPID"
 ```
 
-This shows a process context, not definitive TCC attribution. A script working in Script Editor does not prove it will work from another host. If Herdr inspection is needed, load the `herdr` skill before issuing its commands.
+This shows a process context, not definitive TCC attribution. A script working in Script Editor does not prove it will work from another host.
 
 For the browser JS gate, ask the user to enable **View → Developer → Allow JavaScript from Apple Events** if that menu exists in the installed build. Then repeat the harmless probe on the selected ordinary page. If enterprise policy blocks it, stop and involve the owner. Never toggle the setting through UI scripting, edit browser preferences, change policy, reset TCC, or patch its database.
 

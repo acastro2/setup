@@ -40,7 +40,6 @@ UPSTREAMS: list[tuple[str, str, str]] = [
     ("skill-creator/vendor/claude", "anthropics/skills", "skills/skill-creator"),
     ("peekaboo", "openclaw/Peekaboo", "skills/peekaboo"),
     ("archify", "tt-a1i/archify", "archify"),
-    ("herdr", "herdrdev/herdr", "skills/herdr"),
     ("browser-control", "anomalyco/browse", "cli/skills/browse"),
     ("security-audit", "cloudflare/security-audit-skill", "skills/security-audit"),
     ("autoresearch", "uditgoenka/autoresearch", ".agents/skills/autoresearch"),

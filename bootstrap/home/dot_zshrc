@@ -37,7 +37,7 @@ path=($HOME/.local/bin $HOME/.opencode/bin $path)
 unset _brew_dir
 
 # One canonical fpath in every shell. brew shellenv exports FPATH, so child
-# shells (Herdr panes, editor terminals) inherit it and Zim prepends its dirs
+# shells (terminal panes, editor terminals) inherit it and Zim prepends its dirs
 # a second time. Zim keys ~/.zcompdump on the full fpath, so any difference
 # between shells forces a multi-second compinit rebuild on the next start.
 typeset -U fpath

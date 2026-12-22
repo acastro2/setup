@@ -120,12 +120,6 @@
     "path": "skills/engineering/improve-codebase-architecture"
   },
   {
-    "skill": "herdr",
-    "repo": "herdrdev/herdr",
-    "submodule": "skills/_upstream/herdr",
-    "path": "skills/herdr"
-  },
-  {
     "skill": "untangle-codebase",
     "repo": "caldoai/skills",
     "submodule": "skills/_upstream/caldoai-skills",

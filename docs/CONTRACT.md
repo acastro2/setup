@@ -84,7 +84,6 @@ Exceptions:
 - **Bootstrap** (`bootstrap/`): stays in bash until ported; a thin bash shim stays forever because Bun is not installed yet on a fresh host.
 - **Vendored skills**: kept in their upstream language (`skills/{anatomy,archify,cad,fea,mcp-builder,peekaboo,personal-finance-advisor,prune-tests,security-audit,skill-creator,unslop,xlsx}/`).
 - **Claude hook runner** (`clients/claude/hooks/run`): a bash shim that finds Bun and runs `clients/claude/hooks/<name>.ts`. It never exits 2, because Claude Code reads 2 on a Stop hook as "block".
-- **Herdr files**: `clients/claude/hooks/herdr-agent-state.sh` is installed and overwritten by Herdr.
 - **Eval task data**: Python on purpose (`clients/opencode/evals/strong-lane/tasks/`, `clients/opencode/evals/promptfoo/fixtures/`).
 
 `bun cli/setup.ts lang-check` enforces this lock in CI and fails on any new `.py`, `.sh`, `.bash`, `.zsh`, or shell/Python-shebang file outside the allowed paths. Existing legacy scripts are listed in `scripts/lang-baseline.txt`, which only shrinks (`lang-check` fails if a listed path no longer exists).

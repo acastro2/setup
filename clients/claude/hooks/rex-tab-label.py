@@ -16,7 +16,6 @@ same state file, so a pane keeps working when you switch agents:
 - The label is at most 3 words and 30 characters: lowercase, hyphens, accents
   stripped.
 - A subagent turn never renames the tab; the tab describes the whole session.
-- Under Herdr (HERDR_ENV=1) the herdr-tab-label hook owns the job.
 - A background session (`claude --bg`, then `claude attach <id>`) runs with the
   REX_BLOCK of the pane that started the daemon, which is often gone. When a
   `claude attach <id>` process for this session exists, its pane wins.
@@ -189,8 +188,6 @@ def main():
     if not isinstance(hook_input, dict):
         return 0
     if hook_input.get("agent_id"):
-        return 0
-    if os.environ.get("HERDR_ENV") == "1":
         return 0
     block_id = attach_block(hook_input.get("session_id")) or block_id
     if not block_id:

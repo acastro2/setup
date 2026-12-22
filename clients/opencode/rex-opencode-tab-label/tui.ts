@@ -177,7 +177,7 @@ function ownedByUser(currentLabel: string, windowID: string): boolean {
 export default {
   id: "rex.opencode.tab-label",
   setup(api: RexPluginApi): (() => void) | undefined {
-    if (!BLOCK_ID || process.env.HERDR_ENV === "1") return;
+    if (!BLOCK_ID) return;
 
     let disposed = false;
     let running = false;

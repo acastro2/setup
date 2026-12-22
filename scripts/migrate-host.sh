@@ -266,7 +266,6 @@ retire_opencode() {
   for item in \
     opencode.jsonc AGENTS.md cli.json agents commands bin \
     .github .gitignore REVIEW.md docs evals \
-    herdr-opencode herdr-opencode-tab-label herdr-tui-session.js \
     open-sessions plugin-extras rex-opencode-tab-label scripts tests; do
     entry="$oc_dir/$item"
     if [ ! -e "$entry" ] && [ ! -L "$entry" ]; then
