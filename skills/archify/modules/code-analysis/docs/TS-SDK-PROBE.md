@@ -9,7 +9,7 @@
 从模块目录执行：
 
 ```sh
-node test/ts-version-probe.mjs /path/to/typescript-5.6.3 /path/to/typescript-5.9.3 /path/to/typescript-6.0.3
+bun test/ts-version-probe.mjs /path/to/typescript-5.6.3 /path/to/typescript-5.9.3 /path/to/typescript-6.0.3
 ARCHIFY_TEST_TYPESCRIPT_SDK=/path/to/typescript node --test test/ts-official-*.test.mjs
 ```
 
@@ -43,9 +43,9 @@ Fastify 在 revision 25/26 为 217 个已归属调用，其中 35 个来自新 C
 复跑示例：
 
 ```sh
-node test/ts-real-repo-probe.mjs /path/to/fastify /path/to/typescript 'lib/**' 'fastify.js'
-node test/ts-real-repo-probe.mjs /path/to/vue /path/to/typescript 'packages/reactivity/src/**' 'packages/shared/src/**' 'packages/runtime-core/src/**'
-node test/ts-multi-repo-probe.mjs /path/to/vue /path/to/typescript-5.6.3 /path/to/typescript-6.0.3
+bun test/ts-real-repo-probe.mjs /path/to/fastify /path/to/typescript 'lib/**' 'fastify.js'
+bun test/ts-real-repo-probe.mjs /path/to/vue /path/to/typescript 'packages/reactivity/src/**' 'packages/shared/src/**' 'packages/runtime-core/src/**'
+bun test/ts-multi-repo-probe.mjs /path/to/vue /path/to/typescript-5.6.3 /path/to/typescript-6.0.3
 ```
 
 多版本构造将 Vue 的 reactivity/src 与 shared/src 复制到临时双包，分别接入真实 SDK 5.6.3 和 6.0.3。结果为 typescript@multi、两个 SDK 项目、29 文件、88 导入、734 调用、334 已归属调用、0 语法错误，schema/语义检查通过。它验证同仓多版本适配，不代表 Vue 原仓实际使用两个版本。

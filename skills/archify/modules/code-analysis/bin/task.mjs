@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // AI optimization tasks from a finished analysis, for terminals and agents.
 //   create: findings of one run → a task (JSON or Markdown), optionally checked
 //           against the current working tree

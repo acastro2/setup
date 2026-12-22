@@ -3,7 +3,7 @@
 Render `diagram_type: "tree"` JSON files into the standard Archify HTML template.
 
 ```bash
-node archify/renderers/tree/render-tree.mjs input.tree.json output.html
+bun archify/renderers/tree/render-tree.mjs input.tree.json output.html
 ```
 
 The renderer validates input against `archify/schemas/tree.schema.json` with the

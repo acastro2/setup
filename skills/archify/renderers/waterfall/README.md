@@ -3,7 +3,7 @@
 Render `diagram_type: "waterfall"` JSON files into the standard Archify HTML template.
 
 ```bash
-node archify/renderers/waterfall/render-waterfall.mjs input.waterfall.json output.html
+bun archify/renderers/waterfall/render-waterfall.mjs input.waterfall.json output.html
 ```
 
 `--layout-json` prints the axis, scale, ticks, and every row's timing and bar

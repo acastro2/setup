@@ -9,7 +9,7 @@ installed toolchains.
 ## JavaScript and TypeScript
 
 ```sh
-node archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/ts-basic --language ts --out out/ts
+bun archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/ts-basic --language ts --out out/ts
 ```
 
 `src/index.mjs` records static imports, re-exports, namespace imports and
@@ -22,7 +22,7 @@ runtime dependencies.
 ## Python
 
 ```sh
-node archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/py-basic --language py --out out/py --fail-on never
+bun archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/py-basic --language py --out out/py --fail-on never
 ```
 
 The fixture can report warnings. `--fail-on never` keeps this demonstration
@@ -41,7 +41,7 @@ dependency. See [Python scope and migration](PYTHON.md).
 ## Java
 
 ```sh
-node archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/java-basic --language java --out out/java --fail-on never
+bun archify/bin/archify.mjs code-analysis check archify/modules/code-analysis/test/fixtures/java-basic --language java --out out/java --fail-on never
 ```
 
 As with the Python example, `--fail-on never` demonstrates the analysis without
@@ -56,7 +56,7 @@ dependencies; they do not claim class-initialization failure. See
 ## Go
 
 ```sh
-node archify/bin/archify.mjs code-analysis check /path/to/go-module --language go --out out/go
+bun archify/bin/archify.mjs code-analysis check /path/to/go-module --language go --out out/go
 ```
 
 Go analysis requires a root `go.mod` and an installed Go 1.18+ compiler. It
@@ -69,7 +69,7 @@ for toolchain selection, commands and source-question examples.
 ## Rust
 
 ```sh
-node archify/bin/archify.mjs code-analysis check /path/to/rust-workspace --language rust --out out/rust
+bun archify/bin/archify.mjs code-analysis check /path/to/rust-workspace --language rust --out out/rust
 ```
 
 Rust analysis requires Cargo/rustc 1.71+ and captures declared local workspace
@@ -83,7 +83,7 @@ workspace, call-model and source-question details.
 ## C and C++
 
 ```sh
-node archify/bin/archify.mjs code-analysis check /path/to/project --language cpp --config /path/to/analysis.config.json --out out/cpp --fail-on never
+bun archify/bin/archify.mjs code-analysis check /path/to/project --language cpp --config /path/to/analysis.config.json --out out/cpp --fail-on never
 ```
 
 C and C++ require an existing compilation database, matching Python clang
