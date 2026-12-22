@@ -1,6 +1,19 @@
 # HANDOFF: harness
 
-Updated: 2026-12-21, self-healing `harness_repo` pin on stale paths
+Updated: 2026-12-21, harness re-run keeps managed links and the applied-copy pin
+
+## 2026-12-21: Re-running `den up --only=harness` keeps managed links and the applied copy (`fix-harness-pin`)
+
+- **Why:** On a Mac already on the applied copy, `den up --only=harness` moved every Claude hook to the raw checkout (`~/.local/share/setup/harness`) and replaced the symlinked `~/.config/opencode/opencode.jsonc` and `plugins/harness.ts` with plain files. Two causes: the phase always ran the checkout `install.ts`, and `install.ts` rewrote a config even when it was a setup-managed symlink.
+- **What changed (PR #14, merged `67bf05e`):**
+  - `harness/src/install.ts`: `opencodeConfigStep` skips a symlinked OpenCode config with `skip: <file> (symlink managed by setup)` and runs no `opencode mcp add/remove`; a regular file keeps the old rewrite.
+  - `bootstrap/lib/phases/56-harness.sh`: `phase_harness` runs `install.ts` from `$HOME/.local/state/harness/current/harness` when it exists, else from the checkout. Dependencies, `harness-tls` and `harness-service` stay on the checkout root.
+  - `harness/tests/install-pin.test.ts`: 3 tests (symlink skip, applied host, fresh host).
+  - Same PR: `harness/bin/harness*.ts` formatted with Bun 1.5 `bun fmt`, and 7 keys added to `scripts/skill-scan-baseline.txt` for the TS port of scripts already baselined under their `.sh`/`.py` names.
+- **Check:** `cd harness && bun test tests/install-pin.test.ts` (3 pass); full suite 820 pass, 9 fail (same 9 fail on base `d1f60ef`); live after apply: `den up --only=harness` printed `no change` for `settings.json` and `opencode mcp harness`, and `skip: .../opencode/plugins/harness.ts (symlink managed by setup)`.
+- **Do not:** delete or rename setup-managed symlinks in `~/.config/opencode`; run `den up --only=harness` from the checkout expecting it to install checkout code on an applied host.
+- **Host note:** `harness_apply` runs `src/compile.ts`, which needs Bun 1.5.0. The stable `~/.local/state/harness/bin/bun` link must point to 1.5.0 (`mise use -g bun@1.5.0`, then `den up --only=harness`), or apply fails with `Script not found "compile"`.
+- **Open:** `harness_request` still fails when the installed sha is not in the repo and the applied tree has `node_modules` (the tree-diff review includes 5120 files, 26 MB, over the 5.5 MB journal row limit). Workaround used once: move `applied/<sha>/harness/node_modules` outside the tree during the request. Once the installed sha is in the repo, the commit-range diff is clean.
 
 ## 2026-12-21: Self-heal stale `harness_repo` pin (`fix-harness-repo-pin`)
 
