@@ -101,7 +101,7 @@ def local_blobs(folder: str) -> dict[str, str]:
 
 
 def strip_asking(text: str) -> str:
-    return re.sub(r"\n## " + "Asking" + r"\n\n.*?\n\n", "\n", text, flags=re.S)
+    return re.sub(r"\n## Asking\n\n.*?\n\n", "\n", text, flags=re.S)
 
 
 def audit(folder: str, repo: str, path: str, detail: bool) -> dict:

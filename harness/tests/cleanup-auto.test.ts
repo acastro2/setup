@@ -318,6 +318,25 @@ function addSubmodule(path: string) {
   expect(git(path, "status", "--porcelain")).toBe("") // the worktree looks clean
 }
 
+test("Given a clean worktree with a pristine submodule at the recorded commit, When approve_command runs worktree remove --force, Then it is removed with no question", async () => {
+  const t = mkWt("dirty")
+  addSubmodule(t.path)
+  const { out } = await approve(wtCmd(t), hub())
+
+  expectAuto(out)
+  expect(existsSync(t.path)).toBe(false)
+})
+
+test("Given a worktree with a modified file inside its submodule, When approve_command runs worktree remove --force, Then it asks Alex and keeps the worktree", async () => {
+  const t = mkWt("dirty")
+  addSubmodule(t.path)
+  writeFileSync(join(t.path, "libs/sub/s.txt"), "changed\n")
+  const { out } = await approve(wtCmd(t), hub())
+
+  expectAsk(out, "worktree_dirty")
+  expect(existsSync(t.path)).toBe(true)
+})
+
 test("Given a clean worktree whose HEAD was fast-forward merged into origin's default but never pushed on its own branch, When approve_command runs worktree remove --force, Then it is removed with no question", async () => {
   const t = mkWt("merged", false)
   git(t.w.clone, "merge", "-q", "--ff-only", "merged")
@@ -338,7 +357,6 @@ const WT_ASK: Array<{ rule: string; push?: boolean; dirty: (path: string, t: Wt)
       expect(git(p, "status", "--porcelain")).toBe("")
     },
   },
-  { rule: "a submodule whose commit is pushed in the parent", dirty: addSubmodule, reason: "has_submodules" },
   {
     rule: "an ignored cfg/.env inside a subdirectory (git collapses it to `!! cfg/`)",
     keeps: "cfg/.env",

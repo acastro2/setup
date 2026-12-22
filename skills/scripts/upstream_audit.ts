@@ -120,7 +120,7 @@ function localBlobs(folder: string): Record<string, string> {
   return out;
 }
 
-const stripAsking = (text: string) => text.replace(new RegExp("\\n## " + "Asking" + "\\n\\n[\\s\\S]*?\\n\\n"), "\n");
+const stripAsking = (text: string) => text.replace(/\n## Asking\n\n[\s\S]*?\n\n/, "\n");
 
 /** Count upstream-only (-) and our-only (+) lines matching difflib.unified_diff(..., n=0). */
 function diffCounts(a: readonly string[], b: readonly string[]): { upstream_only_lines: number; our_only_lines: number } {
