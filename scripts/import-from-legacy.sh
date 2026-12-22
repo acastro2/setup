@@ -168,7 +168,6 @@ import_opencode_config() {
   for item in \
     opencode.jsonc AGENTS.md cli.json agents commands bin \
     .github .gitignore REVIEW.md docs evals \
-    herdr-opencode herdr-opencode-tab-label herdr-tui-session.js \
     open-sessions plugin-extras rex-opencode-tab-label scripts tests; do
     sync_named_entry "$LEGACY_OPENCODE_CONFIG" "$dst" "$item"
   done

@@ -99,7 +99,6 @@ async function main(): Promise<void> {
   const hookInput = await readStdinJson();
   if (!hookInput) return;
   if (pyTruthy(hookInput.agent_id)) return;
-  if (process.env.HERDR_ENV === "1") return;
 
   const blockId = attachBlock(hookInput.session_id) || process.env.REX_BLOCK;
   if (!blockId) return;

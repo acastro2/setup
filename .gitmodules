@@ -10,9 +10,6 @@
 [submodule "skills/_upstream/mattpocock-skills"]
 	path = skills/_upstream/mattpocock-skills
 	url = https://github.com/mattpocock/skills
-[submodule "skills/_upstream/herdr"]
-	path = skills/_upstream/herdr
-	url = https://github.com/herdrdev/herdr
 [submodule "skills/_upstream/caldoai-skills"]
 	path = skills/_upstream/caldoai-skills
 	url = https://github.com/caldoai/skills

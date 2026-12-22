@@ -61,7 +61,7 @@ My skills live in `acastro2/setup` (`skills/`). `bin/setup-apply` manages per-sk
 - **OS:** macOS. **Coding:** Zed, VS Code Insiders. **Terminal:** Rex. **AI CLIs:** Pi, Claude Code, OpenCode, Snowflake Cortex Code CLI.
 - **Voice:** Wispr Flow. Most prompts are dictated; read weird words for intent, and ask if meaning changes.
 - **Email:** Outlook PWA. **Chat:** Teams desktop. **Browser:** Edge (work), Brave (home). **Files:** OneDrive, SharePoint.
-- **Session manager:** under Herdr (`HERDR_ENV=1`), load `herdr` (even inside Rex); else under Rex (`REX_SESSION` set), load `rex`. If neither is set, ask.
+- **Session manager:** Rex. For panes, tabs, workspaces, or other agents, load `rex` first; don't guess CLI commands. Under Rex (`REX_SESSION` set), load `rex`. If neither is set, ask.
 - **Corporate security:** Cisco Umbrella, Cisco Secure Access, and GSA. On cert, proxy, or blocked-site errors, suspect these first.
 
 # Jev: call before you answer

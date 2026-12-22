@@ -38,9 +38,6 @@ const OPENCODE_ITEMS = [
   "REVIEW.md",
   "docs",
   "evals",
-  "herdr-opencode",
-  "herdr-opencode-tab-label",
-  "herdr-tui-session.js",
   "open-sessions",
   "plugin-extras",
   "rex-opencode-tab-label",
@@ -231,6 +228,13 @@ export function runApply(args: string[]): number {
         ensureLink(src, path.join(dstRoot, item));
       }
     }
+    for (const item of ["herdr-opencode", "herdr-opencode-tab-label", "herdr-tui-session.js"]) {
+      const stale = path.join(dstRoot, item);
+      if (isSymlink(stale) && linkPointsInto(stale, srcRoot)) {
+        if (!dryRun) unlinkSync(stale);
+        logChange(`UNLINK: ${stale} (removed Herdr entry)`);
+      }
+    }
 
     const pluginsSrc = path.join(srcRoot, "plugins");
     if (isDir(pluginsSrc)) {
@@ -238,6 +242,11 @@ export function runApply(args: string[]): number {
       for (const plugin of listDirNonDotEntries(pluginsSrc)) {
         if (!existsSync(plugin) || !isRegularFile(plugin)) continue;
         ensureLink(plugin, path.join(dstRoot, "plugins", path.basename(plugin)));
+      }
+      const stalePlugin = path.join(dstRoot, "plugins", "herdr-agent-state.js");
+      if (isSymlink(stalePlugin) && linkPointsInto(stalePlugin, pluginsSrc)) {
+        if (!dryRun) unlinkSync(stalePlugin);
+        logChange(`UNLINK: ${stalePlugin} (removed Herdr plugin)`);
       }
     }
   };

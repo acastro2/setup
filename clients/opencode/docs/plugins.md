@@ -25,7 +25,6 @@ flowchart LR
 | Plugin | What it does |
 |---|---|
 | `harness.ts` | Harness adapter installed by `harness/src/install.ts`. |
-| `herdr-agent-state.js` | Reports session working/blocked/idle state to Herdr. |
 | `shell-autorespond.ts` | Wakes the agent after a `!command` shell result. |
 | `subtask.ts` | `/subtask` and the non-blocking subtask tool for child sessions. |
 | `config-freshness.ts` | Throttled config/skills freshness check on load, prompt, and new root session; `/freshness [status]`. See [freshness.md](freshness.md). |
