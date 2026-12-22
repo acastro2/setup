@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 // One analysis run in its own process, so the server's event loop stays free
 // while the repository is read. Reads the analyzeRepository options as JSON on
 // stdin and writes one JSON line: the receipt, or { status: 'error', diagnostics }.

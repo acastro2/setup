@@ -51,7 +51,7 @@ and macOS auto-detection. `cpp.timeoutMs` defaults to 180000 and accepts
 10000–600000 milliseconds for larger selections. Then run:
 
 ```sh
-bun archify/bin/archify.mjs code-analysis check /path/to/project --language cpp --config /path/to/analysis.config.json --out /path/to/analysis --fail-on never
+node archify/bin/archify.mjs code-analysis check /path/to/project --language cpp --config /path/to/analysis.config.json --out /path/to/analysis --fail-on never
 ```
 
 `--fail-on never` is useful for initial inspection; it does not certify a clean
@@ -119,7 +119,7 @@ translation unit. All captured header suffixes above are accepted as saved
 question entries. For a header, pass one of its recorded contexts:
 
 ```sh
-bun archify/bin/archify.mjs code-analysis task /path/to/analysis --root /path/to/project --entry include/api.h --context src/main.cpp --function chosen --question 'Who calls this definition?' --format json
+node archify/bin/archify.mjs code-analysis task /path/to/analysis --root /path/to/project --entry include/api.h --context src/main.cpp --function chosen --question 'Who calls this definition?' --format json
 ```
 
 The question checks the current entry, displayed target files and the

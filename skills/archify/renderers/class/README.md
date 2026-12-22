@@ -3,7 +3,7 @@
 Render `diagram_type: "class"` JSON files into the standard Archify HTML template.
 
 ```bash
-bun archify/renderers/class/render-class.mjs input.class.json output.html
+node archify/renderers/class/render-class.mjs input.class.json output.html
 ```
 
 The renderer validates input against `archify/schemas/class.schema.json` with the

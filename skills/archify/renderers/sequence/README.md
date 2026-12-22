@@ -4,7 +4,7 @@ Render `diagram_type: "sequence"` JSON files into the standard Archify HTML
 template.
 
 ```bash
-bun archify/renderers/sequence/render-sequence.mjs input.sequence.json output.html
+node archify/renderers/sequence/render-sequence.mjs input.sequence.json output.html
 ```
 
 The renderer validates input against `archify/schemas/sequence.schema.json`

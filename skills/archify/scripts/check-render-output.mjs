@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 
 import fs from 'node:fs';
 import { decodeHtmlAttr, decodeHtmlText, findExplainerMarkup, checkExplainerHtml, scanDomDiagramMarkup } from '../explainer/check.mjs';

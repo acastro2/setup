@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 // Interactive Code Analysis entry:
 //   Without IR, a standalone workbench starts analysis on page load.
 //   With IR, Archify delivers the authored diagram and waits for a click.

@@ -71,7 +71,7 @@ git -C /tmp/ts-pattern-acceptance rev-parse HEAD
 npm ci --prefix /tmp/ts-pattern-acceptance --ignore-scripts --no-audit --no-fund
 node /tmp/ts-pattern-acceptance/node_modules/typescript/lib/tsc.js --project /tmp/ts-pattern-acceptance/tsconfig.json --strict --noEmit
 node /tmp/ts-pattern-acceptance/node_modules/typescript/lib/tsc.js --project /tmp/ts-pattern-acceptance/tests/tsconfig.json --noEmit
-bun archify/modules/code-analysis/test/ts-real-project-acceptance.mjs /tmp/ts-pattern-acceptance /tmp/ts-pattern-evidence
+node archify/modules/code-analysis/test/ts-real-project-acceptance.mjs /tmp/ts-pattern-acceptance /tmp/ts-pattern-evidence
 ```
 
 验收器为 [ts-real-project-acceptance.mjs](../test/ts-real-project-acceptance.mjs)，输出 acceptance.json、archify-raw-facts.json、tsserver-projects.json。[本次机器摘要](TS-REAL-PROJECT-ACCEPTANCE.json)保存实际运行身份、检查结果、源码/运行器哈希及原始证据文件的字节数和 SHA-256。完整 JSON 保存逐项结果、所有未知调用的官方候选和重复提取摘要。status passed 仅适用于声明的 acceptanceScope；coverageGates.completeDefinitionNavigation 为 gap-observed。

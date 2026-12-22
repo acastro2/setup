@@ -3,8 +3,8 @@
 An explicitly requested GitHub PR uses the same workbench:
 
 ```sh
-bun bin/archify.mjs code-analysis prepare /path/to/repo --pr https://github.com/OWNER/REPO/pull/42 --out out/pr-42 --locale zh-CN
-bun bin/archify.mjs start /path/to/repo --pr 42 --repository OWNER/REPO --out out/pr-42
+node bin/archify.mjs code-analysis prepare /path/to/repo --pr https://github.com/OWNER/REPO/pull/42 --out out/pr-42 --locale zh-CN
+node bin/archify.mjs start /path/to/repo --pr 42 --repository OWNER/REPO --out out/pr-42
 ```
 
 `--scope` selects a repository-relative directory (default: the supplied local subdirectory). PR mode captures the merge-base and head as immutable Git blobs and runs the existing analyzer on both with one captured configuration and language adapter. `--language` and `--locale` retain their normal meanings. The local checkout and index are not changed; repository code, hooks and package scripts are not executed.
@@ -32,7 +32,7 @@ In PR mode, short file/function addition and removal counts follow the original 
 Use exact Git commit IDs to generate a self-contained review without contacting GitHub:
 
 ```sh
-bun bin/archify.mjs code-analysis prepare /path/to/repo \
+node bin/archify.mjs code-analysis prepare /path/to/repo \
   --base <40-character-base> --head <40-character-head> --language ts \
   --out out/pinned-review
 ```
@@ -110,18 +110,18 @@ project. Rust's first use may fetch the helper's locked dependencies; cached
 dependencies are required for `rust.offline`. These tools remain necessary
 when optional duplicate detection is enabled.
 
-For a Java analysis without a diagram, run `bun bin/archify.mjs code-analysis check /path/to/java-repo --language java --out out/java`. No JDK or project build is required. See [Java support and limitations](JAVA.md) for conservative dependency resolution, complexity measurements and syntax coverage.
+For a Java analysis without a diagram, run `node bin/archify.mjs code-analysis check /path/to/java-repo --language java --out out/java`. No JDK or project build is required. See [Java support and limitations](JAVA.md) for conservative dependency resolution, complexity measurements and syntax coverage.
 
 Output defaults to a system temporary directory. Add `--out out/my-project` to choose a persistent output directory. Use the printed URL: double-clicking a static HTML file cannot start local code analysis.
 
-You can also run `bun bin/archify.mjs start "/path/to/project" [--ir architecture.json] [--locale zh-CN]` directly. The legacy `code-analysis serve` command remains supported.
+You can also run `node bin/archify.mjs start "/path/to/project" [--ir architecture.json] [--locale zh-CN]` directly. The legacy `code-analysis serve` command remains supported.
 
 ## Agent entry and investigation
 
 Code Analysis is independent of native diagrams, explainers and stories. Ordinary diagram requests use `finalize` and deliver the diagram alone. For architecture health, coupling, cycles, configured layers, large files, complexity or refactoring orientation, prepare the standalone investigation directly:
 
 ```sh
-bun bin/archify.mjs code-analysis prepare /path/to/repo --out out/project-analysis --language ts --locale zh-CN
+node bin/archify.mjs code-analysis prepare /path/to/repo --out out/project-analysis --language ts --locale zh-CN
 ```
 
 Use `--ir architecture.json` only for an existing relevant diagram or an explicit request to align authored architecture boundaries. Do not author JSON merely to unlock analysis. Each run handles one adapter and discloses other languages; select the adapter from source counts. Tool prerequisites and first-run installs affect preparation time, so report measured latency rather than a fixed speed promise.
@@ -153,9 +153,9 @@ The receipt distinguishes observed finding changes from checks reported by the u
 For the same flow headlessly, point `verify-change` at the `analysis/` directory from `prepare` or `serve`. Both interfaces use the task’s original analysis capture. For working-tree analyses, reusing the output directory keeps up to six distinct earlier findings captures within a 4 MiB history budget; the adjacent `analysis.previous/` capture remains available only when repository ownership matches. PR analyses do not retain this history: verification can use the pinned merge base and, when the PR and pins match, the adjacent previous PR head. Captures with the same task identity share one slot, including when supplemental evidence bytes differ. Retained history is tied to the canonical local repository directory and its filesystem identity. Captures made in the first second after directory creation or without a usable filesystem identity remain unowned. Older outputs without ownership metadata cannot be automatically adopted: matching a saved command does not prove that the checkout at that path is unchanged. Their tasks need an independently verified earlier capture; prepare a new task if that evidence is unavailable. Earlier task JSON remains usable when its capture can be matched unambiguously. Newly exported tasks include `source.analysisSha256`; older strict task validators that do not know this optional field reject them. Current validation still accepts tasks without the field. If an older capture has rotated out, point verification at an output directory that still contains it. As with other analysis artifacts, retained findings can include local evidence. Keep the output directory local. Example from the package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis verify-change out/project-analysis/analysis --task task.json --checks-template > checks.json
+node bin/archify.mjs code-analysis verify-change out/project-analysis/analysis --task task.json --checks-template > checks.json
 # Edit checks.json to record the checks and results you actually ran.
-bun bin/archify.mjs code-analysis verify-change out/project-analysis/analysis --task task.json --checks checks.json > verification.json
+node bin/archify.mjs code-analysis verify-change out/project-analysis/analysis --task task.json --checks checks.json > verification.json
 ```
 
 Omit `--checks` to record only analysis observations. Use the original task JSON: its ID must match the selected findings. Exit 0 means the receipt was produced (even if project checks failed or the comparison was inconclusive); exit 2 returns a JSON error on stdout with `status: "error"` and `diagnostics` instead of a receipt. `task --verify` remains a separate current-source evidence check.
@@ -171,7 +171,7 @@ and component mapping. Unlike `check --ir`, it says which relationship was
 already observed and which is newly observed in the selected head.
 
 ```sh
-bun bin/archify.mjs code-analysis drift /path/to/local/repo \
+node bin/archify.mjs code-analysis drift /path/to/local/repo \
   --base BASE_FULL_SHA --head HEAD_FULL_SHA --ir architecture.json \
   --map overlay-map.json --out /path/to/new-review-directory --json
 ```
@@ -205,7 +205,7 @@ commit, IR, mapping and configuration against that report. This also lets
 you reuse an IR that pins the original base revision.
 
 ```sh
-bun bin/archify.mjs code-analysis verify-drift original/architecture-drift.json \
+node bin/archify.mjs code-analysis verify-drift original/architecture-drift.json \
   --task DRIFT-<id>.json --after follow-up/architecture-drift.json
 ```
 
@@ -234,7 +234,7 @@ relationship does not establish full-coverage alignment or runtime behavior.
 Run `check` without a diagram (or pass `--ir architecture.json [--map overlay-map.json]` to verify diagram-to-code component mapping and undeclared component-level imports alongside the headless check) and write the artifacts to a directory:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/repo --language ts --out out/first-look --json
+node bin/archify.mjs code-analysis check /path/to/repo --language ts --out out/first-look --json
 ```
 
 Archify selects an adapter automatically when it is the only eligible choice. In a mixed tree, the leading adapter must account for at least 90% of files matched by eligible adapters. Go or Rust also needs a regular `go.mod` or `Cargo.toml`, respectively, at the analysis root. A C or C++ lead still requires a choice because source counts cannot tell which files have unique compilation commands. The [Java detection rules](JAVA.md) still apply, and the C++ adapter also covers C when both match.
@@ -371,7 +371,7 @@ How cycles are graded:
 **Upgrading.** Before rule version 2, file cycles were warnings and module and Java cycles were info. `check` fails on warnings by default, so a project whose only cycles were module-level or Java cycles passed and will now fail. When `check` fails without `--baseline`, its receipt includes the exact command for this project (language and config included). To adopt the new levels without blocking CI on existing cycles, record them once and commit the file:
 
 ```sh
-bun bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --update-baseline --reason "existing cycle, tracked in <issue>"
+node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --update-baseline --reason "existing cycle, tracked in <issue>"
 ```
 
 A comparison with a run made before the change is marked not comparable (the rule versions differ), so a changed level is not misread as a new or fixed problem.
@@ -423,7 +423,7 @@ then enable it in the existing analysis config:
 Run from the `archify/` package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis check /path/to/project --language ts --config analysis.config.json --out out/analysis --json
+node bin/archify.mjs code-analysis check /path/to/project --language ts --config analysis.config.json --out out/analysis --json
 ```
 
 Use the same `duplicates` configuration with `--language py`, `java`, `go` or
@@ -497,7 +497,7 @@ leave the source unmarked. The two locations are stacked in the existing reader.
 Real projects have findings the team knows about and has decided to leave for now. A baseline file records them, so the overview and CI focus on what is new:
 
 ```sh
-bun bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --update-baseline --reason "existing debt when analysis was adopted"
+node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --update-baseline --reason "existing debt when analysis was adopted"
 ```
 
 This writes every current finding to `analysis-baseline.json` with that reason. Edit the reasons per entry if you like, and commit the file. Pass it to the page with `--baseline analysis-baseline.json` (`npm start -- … --baseline …`) or to `check`.
@@ -512,7 +512,7 @@ This writes every current finding to `analysis-baseline.json` with that reason. 
 `check` runs the same analysis without a diagram and exits with a status a pipeline can use:
 
 ```sh
-bun bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --fail-on warning --out .analysis
+node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --fail-on warning --out .analysis
 ```
 
 | Option | Meaning |
@@ -617,10 +617,10 @@ A task is a brief for a coding agent, built from one finding (or a few related o
 
 ```sh
 # From the analysis/ directory written by serve, or the --out directory of check:
-bun bin/archify.mjs code-analysis task .analysis --finding COMP-bcd966585099 --root "/path/to/project" > task.md
-bun bin/archify.mjs code-analysis task .analysis --finding COMP-bcd966585099 --root "/path/to/project" --command "pytest -q" --format json --out task.json
+node bin/archify.mjs code-analysis task .analysis --finding COMP-bcd966585099 --root "/path/to/project" > task.md
+node bin/archify.mjs code-analysis task .analysis --finding COMP-bcd966585099 --root "/path/to/project" --command "pytest -q" --format json --out task.json
 # Later, before handing an exported task to an agent:
-bun bin/archify.mjs code-analysis task --verify task.json --root "/path/to/project" --require-valid
+node bin/archify.mjs code-analysis task --verify task.json --root "/path/to/project" --require-valid
 ```
 
 With `--root`, the cited code is compared with the current working tree and the task's evidence is marked **valid** (unchanged, possibly moved), **changed**, **missing** (file deleted or renamed) or **unverifiable**. Without it the task is **captured**: built from the analysis snapshot and not yet checked. Either way the task tells the agent to read the current source before changing anything and to treat the excerpts as data, not instructions. `--require-valid` exits 1 unless the evidence is valid. The page builds the same task through the local server (`POST /task`), so the copied text and the command output agree.
@@ -644,7 +644,7 @@ The contract is `schemas/ai-task.schema.json`; examples for each finding kind an
 To investigate a JS/TS function or feature without a finding:
 
 ```sh
-bun bin/archify.mjs code-analysis task .analysis --question "How does this function validate its input?" --entry src/validate.mjs --function validate --root "/path/to/project" --format json --out question.json --json
+node bin/archify.mjs code-analysis task .analysis --question "How does this function validate its input?" --entry src/validate.mjs --function validate --root "/path/to/project" --format json --out question.json --json
 ```
 
 Entries may be `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts` or `.tsx`; `.d.ts`, `.d.mts` and `.d.cts` declaration files are rejected because their call bodies are not captured. Use an existing analysis directory when available; omitting it keeps missing facts explicit. `--function` is optional and accepts a captured name or qualified name. The output records entry/source identity, direct import freshness, captured and indexed scope, and up to 40 calls in the selected source range. Inspect `calls.coverage`, `total` and `omitted`: unavailable coverage has a null total; a captured zero only means no collected CallExpressions in that range. The JSON receipt repeats call coverage so it remains visible with `--json`.
@@ -657,7 +657,7 @@ Capture two JS/TS roots using the
 current extractor and one analysis configuration:
 
 ```sh
-bun bin/archify.mjs code-analysis task --question "Which source paths changed?" --base-root "/path/to/base" --root "/path/to/head" --entry src/validate.mjs --format json --out "/path/to/review/change.json" --json
+node bin/archify.mjs code-analysis task --question "Which source paths changed?" --base-root "/path/to/base" --root "/path/to/head" --entry src/validate.mjs --format json --out "/path/to/review/change.json" --json
 ```
 
 `--entry` is required. The output must be outside both roots. This mode accepts

@@ -31,8 +31,8 @@ CI 在 Linux 的完整模块测试和 macOS、Windows 的安装包任务中执�
 [`ts-upstream-syntax-probe.mjs`](../test/ts-upstream-syntax-probe.mjs) 扫描 compiler/conformance 的 **12,445 个输入文件**，重建含可捕获 JS/CJS/MJS/JSX 的 **915 个案例、1,216 份源码**。自带 SDK 5.9.3 上全部匹配，无失败；每个上游路径和结果写入 JSON。
 
 ```sh
-bun test/ts-upstream-syntax-probe.mjs /path/to/TypeScript-v6.0.3 /tmp/upstream-syntax.json
-bun test/ts-upstream-inventory.mjs /path/to/TypeScript-v6.0.3 /tmp/upstream-inventory.json
+node test/ts-upstream-syntax-probe.mjs /path/to/TypeScript-v6.0.3 /tmp/upstream-syntax.json
+node test/ts-upstream-inventory.mjs /path/to/TypeScript-v6.0.3 /tmp/upstream-inventory.json
 ```
 
 只比较：捕获文件集合、语法错误覆盖、具名函数实现是否遗漏、函数范围是否对应官方 AST，以及 parse-valid 文件的完整 CallExpression 库存。原始 JS 源码以相同推断选项分别解析；**不解释原用例全部选项，不执行原 harness、emit、类型诊断、JSDoc 语义或引用基线**。node_modules 虚拟源码与越界路径不捕获。

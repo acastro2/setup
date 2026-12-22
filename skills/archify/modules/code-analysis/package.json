@@ -12,12 +12,12 @@
     "node": ">=18"
   },
   "scripts": {
-    "build:python": "bun scripts/build-python.mjs",
-    "check:python": "bun scripts/build-python.mjs --check && tsc -p extract/py/tsconfig.json",
-    "build:vendor": "bun scripts/build-vendor.mjs",
-    "check:vendor": "bun scripts/build-vendor.mjs --check",
-    "pretest": "bun run check:python && bun run check:vendor",
-    "test": "bun test"
+    "build:python": "node scripts/build-python.mjs",
+    "check:python": "node scripts/build-python.mjs --check && tsc -p extract/py/tsconfig.json",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "check:vendor": "node scripts/build-vendor.mjs --check",
+    "pretest": "npm run check:python && npm run check:vendor",
+    "test": "node --test test/*.test.mjs"
   },
   "repository": {
     "type": "git",

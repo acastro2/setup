@@ -11,7 +11,7 @@ changed, where, and with what neighbours. They never grade the change.
 Run preflight against a checkout with current remote refs. Supply the PR’s actual target when it differs from the remote default.
 
 ```sh
-bun bin/archify.mjs pr preflight --repo-root <repo> --base origin/<base> --head HEAD --init <pack-dir> --json
+node bin/archify.mjs pr preflight --repo-root <repo> --base origin/<base> --head HEAD --init <pack-dir> --json
 ```
 
 Preflight resolves the merge-base and head, counts changed files and lines, classifies paths, and returns `materiality` and `policy`. Omit `--init` for a read-only check. With `--init`, fill in the generated manifest’s title and views before building. An existing manifest is preserved. Inspect the changed hunks with `git diff --find-renames <baseSha> <headSha>`.
@@ -92,16 +92,16 @@ emits a risk opinion.
 
 ```sh
 # each view: validate, deliver, check and browser-check one change-marked candidate
-bun bin/archify.mjs finalize <type> <view.json> <view.html> --repo-root <repo> --quality showcase --json
+node bin/archify.mjs finalize <type> <view.json> <view.html> --repo-root <repo> --quality showcase --json
 
 # optional single-view export for a comment or another forge
-bun bin/archify.mjs export-svg <type> <view.json> <out/view> --theme both --json
+node bin/archify.mjs export-svg <type> <view.json> <out/view> --theme both --json
 
 # GitHub pack (set target to policy.target or the user’s explicit choice)
-bun bin/archify.mjs pr validate <pr-pack.json> --repo-root <repo> --json
-bun bin/archify.mjs pr build <pr-pack.json> --out-dir <out> --repo-root <repo> --json
-bun bin/archify.mjs pr attach <pr-number-or-url> --manifest <out>/pr-pack.receipt.json --target "$target" --dry-run --json
-bun bin/archify.mjs pr attach <pr-number-or-url> --manifest <out>/pr-pack.receipt.json --target "$target" --json
+node bin/archify.mjs pr validate <pr-pack.json> --repo-root <repo> --json
+node bin/archify.mjs pr build <pr-pack.json> --out-dir <out> --repo-root <repo> --json
+node bin/archify.mjs pr attach <pr-number-or-url> --manifest <out>/pr-pack.receipt.json --target "$target" --dry-run --json
+node bin/archify.mjs pr attach <pr-number-or-url> --manifest <out>/pr-pack.receipt.json --target "$target" --json
 ```
 
 On GitLab, use a static pack of standalone views. Sign in to the MR host with a
@@ -111,9 +111,9 @@ port, configure `glab` with `api_host` set to `hostname:port` and `api_protocol`
 set to `https` for that hostname.
 
 ```sh
-bun bin/archify.mjs pr build <pr-pack.json> --out-dir <out> --repo-root <repo> --platform gitlab --json
-bun bin/archify.mjs pr attach <gitlab-mr-url> --manifest <out>/pr-pack.receipt.json --dry-run --json
-bun bin/archify.mjs pr attach <gitlab-mr-url> --manifest <out>/pr-pack.receipt.json --json
+node bin/archify.mjs pr build <pr-pack.json> --out-dir <out> --repo-root <repo> --platform gitlab --json
+node bin/archify.mjs pr attach <gitlab-mr-url> --manifest <out>/pr-pack.receipt.json --dry-run --json
+node bin/archify.mjs pr attach <gitlab-mr-url> --manifest <out>/pr-pack.receipt.json --json
 ```
 
 GitLab attach checks the MR head and any merge base pinned in the receipt.

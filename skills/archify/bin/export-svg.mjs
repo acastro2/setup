@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 // Export through the standalone Viewer's own SVG download path.
 import fs from 'node:fs';
 import path from 'node:path';

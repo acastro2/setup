@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 
 import crypto from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';

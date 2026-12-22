@@ -146,7 +146,7 @@ For saved Python/Java/C/C++ questions, pass the existing analysis directory and 
 captured function qualname. For example, from `archify/`:
 
 ```sh
-bun bin/archify.mjs code-analysis task /path/to/python-analysis \
+node bin/archify.mjs code-analysis task /path/to/python-analysis \
   --question "Where does this imported helper come from?" \
   --root /path/to/python-source --entry package/entry.py --function chosen
 ```
@@ -163,7 +163,7 @@ For two existing source roots, prepare a fresh pair from the `archify/`
 package directory:
 
 ```sh
-bun bin/archify.mjs code-analysis task \
+node bin/archify.mjs code-analysis task \
   --question "How did language selection change?" \
   --base-root /path/to/base --root /path/to/head \
   --entry extract/index.mjs --format json --out /path/to/review/change.json
