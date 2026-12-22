@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 /**
  * Checks the reviewer's output in diff review mode, writes the reports, and sets the pipeline status.
