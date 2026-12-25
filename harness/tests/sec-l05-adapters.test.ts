@@ -203,6 +203,30 @@ describe("l05: OpenCode execute.before catch branch fails closed for harness MCP
       want: "deny",
     },
     {
+      name: "must-deny: Given force: true, When opencode_worktree_remove runs on core error, Then it is blocked",
+      tool: "opencode_worktree_remove",
+      input: { directory: "/tmp/w", force: true },
+      want: "deny",
+    },
+    {
+      name: "must-still-allow: Given no force, When opencode_worktree_remove runs on core error, Then it is not blocked",
+      tool: "opencode_worktree_remove",
+      input: { directory: "/tmp/w" },
+      want: "allow",
+    },
+    {
+      name: "must-deny: Given force: true, When dotted opencode.worktree_remove runs on core error, Then it is blocked",
+      tool: "opencode.worktree_remove",
+      input: { directory: "/tmp/w", force: true },
+      want: "deny",
+    },
+    {
+      name: "must-still-allow: Given no force, When dotted opencode.worktree_remove runs on core error, Then it is not blocked",
+      tool: "opencode.worktree_remove",
+      input: { directory: "/tmp/w" },
+      want: "allow",
+    },
+    {
       name: "must-still-allow: browse_snapshot (read-only browse) on core error",
       tool: "browse_snapshot",
       input: { tab: "t1" },
@@ -237,40 +261,34 @@ describe("l05: inspectExecute and guardExecute fail closed on non-literal bypass
 
   const cases: { name: string; code: string; want: "deny" | "allow"; ruleId?: string }[] = [
     {
-      name: "must-deny: direct force worktree_remove",
+      name: "moved-to-boundary: direct force worktree_remove",
       code: `await tools.opencode.worktree_remove({ directory: "/tmp/w", force: true })`,
-      want: "deny",
-      ruleId: "destructive-git",
+      want: "allow",
     },
     {
-      name: "must-deny: aliased worktree_remove",
+      name: "moved-to-boundary: aliased worktree_remove",
       code: `const fn = tools.opencode.worktree_remove; await fn({ directory: "/tmp/w", force: true })`,
-      want: "deny",
-      ruleId: "destructive-git",
+      want: "allow",
     },
     {
-      name: "must-deny: computed bracket worktree_remove",
+      name: "moved-to-boundary: computed bracket worktree_remove",
       code: `await tools.opencode["worktree_" + "remove"]({ directory: "/tmp/w", force: true })`,
-      want: "deny",
-      ruleId: "destructive-git",
+      want: "allow",
     },
     {
-      name: "must-deny: double-bang boolean force worktree_remove",
+      name: "moved-to-boundary: double-bang boolean force worktree_remove",
       code: `await tools.opencode.worktree_remove({ directory: "/tmp/w", force: !!1 })`,
-      want: "deny",
-      ruleId: "destructive-git",
+      want: "allow",
     },
     {
-      name: "must-deny: JSON.parse object worktree_remove",
+      name: "moved-to-boundary: JSON.parse object worktree_remove",
       code: `await tools.opencode.worktree_remove(JSON.parse('{"directory":"/tmp/w","force":true}'))`,
-      want: "deny",
-      ruleId: "destructive-git",
+      want: "allow",
     },
     {
-      name: "must-deny: aliased tools.opencode namespace",
+      name: "moved-to-boundary: aliased tools.opencode namespace",
       code: `const oc = tools.opencode; await oc.worktree_list()`,
-      want: "deny",
-      ruleId: "opaque-exec",
+      want: "allow",
     },
     {
       name: "must-deny: literal page-port fetch",
@@ -351,4 +369,54 @@ describe("l05: inspectExecute and guardExecute fail closed on non-literal bypass
     expect(d.context).toContain("Egress:")
     expect(d.context).toContain("evil.example")
   })
+})
+
+describe("l05: forced worktree_remove is judged at the tool-call boundary on the real arguments", () => {
+  const run = (input: Record<string, unknown>, tool = "opencode_worktree_remove") =>
+    decide(fromOpenCode("tool.before", { sessionID: "ses_exec", cwd: "/tmp", tool, input }))
+
+  const forced: { label: string; force: unknown }[] = [
+    { label: "true", force: true },
+    { label: '"true"', force: "true" },
+    { label: "1", force: 1 },
+    { label: "null", force: null },
+  ]
+
+  for (const c of forced) {
+    test(`must-deny: Given force: ${c.label}, When opencode_worktree_remove is called, Then destructive-git denies it`, async () => {
+      const d = await run({ directory: "/tmp/w", force: c.force })
+      expect(d.outcome).toBe("deny")
+      expect(d.ruleId).toBe("destructive-git")
+    })
+  }
+
+  const unforced: { label: string; input: Record<string, unknown> }[] = [
+    { label: "no force", input: { directory: "/tmp/w" } },
+    { label: "force: false", input: { directory: "/tmp/w", force: false } },
+  ]
+
+  for (const c of unforced) {
+    test(`must-still-allow: Given ${c.label}, When opencode_worktree_remove is called, Then it is allowed`, async () => {
+      const d = await run(c.input)
+      expect(d.outcome).toBe("allow")
+    })
+  }
+
+  test("must-deny: Given force: true, When dotted opencode.worktree_remove is called, Then destructive-git denies it", async () => {
+    const d = await run({ directory: "/tmp/w", force: true }, "opencode.worktree_remove")
+    expect(d.outcome).toBe("deny")
+    expect(d.ruleId).toBe("destructive-git")
+  })
+
+  test("must-still-allow: Given no force, When dotted opencode.worktree_remove is called, Then it is allowed", async () => {
+    const d = await run({ directory: "/tmp/w" }, "opencode.worktree_remove")
+    expect(d.outcome).toBe("allow")
+  })
+
+  for (const tool of ["opencode.worktree_list", "opencode_worktree_list"]) {
+    test(`must-still-allow: Given force: true, When ${tool} is called, Then it is allowed`, async () => {
+      const d = await run({ force: true }, tool)
+      expect(d.outcome).toBe("allow")
+    })
+  }
 })
