@@ -98,6 +98,11 @@ export class LedgerDO extends DurableObject<Env> {
       } catch {
         // Row-write exhaustion can block DDL. Existing tables still serve reads.
       }
+      try {
+        this.initCounters()
+      } catch {
+        // Counters are an optimization; fall back to live counts if they cannot be stored.
+      }
     })
   }
 
@@ -198,10 +203,45 @@ export class LedgerDO extends DurableObject<Env> {
     this.sql.exec("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value)
   }
 
+  // Initialize cached row counters once so hot paths never count large tables.
+  private initCounters(): void {
+    if (!this.hasTable("meta")) return
+    const m = this.metaMap()
+    const missing: Record<string, string> = {}
+    if (!m.has("hot_rows") && this.hasTable("journal")) {
+      missing.hot_rows = String(Number((this.sql.exec("SELECT count(*) AS n FROM journal").toArray()[0] as { n: number }).n))
+    }
+    if ((!m.has("batch_count") || !m.has("batch_rows")) && this.hasTable("journal_batches")) {
+      const row = this.sql.exec("SELECT count(*) AS n, coalesce(sum(row_count), 0) AS rows FROM journal_batches").toArray()[0] as {
+        n: number
+        rows: number
+      }
+      if (!m.has("batch_count")) missing.batch_count = String(Number(row.n))
+      if (!m.has("batch_rows")) missing.batch_rows = String(Number(row.rows))
+    }
+    if (!m.has("state_live") && this.hasTable("state_rows")) {
+      missing.state_live = String(Number((this.sql.exec("SELECT count(*) AS n FROM state_rows WHERE deleted = 0").toArray()[0] as { n: number }).n))
+    }
+    for (const [k, v] of Object.entries(missing)) this.setMeta(k, v)
+  }
+
+  private bumpMeta(key: string, delta: number): void {
+    const row = this.sql.exec("SELECT value FROM meta WHERE key = ?", key).toArray()[0] as { value: string } | undefined
+    const next = Number(row?.value ?? "0") + delta
+    this.setMeta(key, String(next))
+  }
+
   // Legacy manifests (old key shape) stored rows in R2 without a DO copy. Move them
   // back hot before the next archive pass so history and export see one journal table.
   private async rehydrate(): Promise<void> {
     if (!this.env.ARCHIVE || !this.hasTable("journal_batches") || !this.hasTable("journal")) return
+    let meta: Map<string, string>
+    try {
+      meta = this.metaMap()
+    } catch {
+      return
+    }
+    if (meta.get("legacy_done") === "1") return
     const candidates = this.sql
       .exec(
         `SELECT machine_id, stream_id, first_seq, last_seq, first_time, last_time, row_count, key, last_hash
@@ -210,6 +250,13 @@ export class LedgerDO extends DurableObject<Env> {
          ORDER BY first_time ASC, first_seq ASC LIMIT 20`,
       )
       .toArray() as unknown as ManifestRow[]
+    if (!candidates.length) {
+      try {
+        this.setMeta("legacy_done", "1")
+        this.setMeta("archive_error", "")
+      } catch {}
+      return
+    }
     for (const m of candidates) {
       if (!isLegacyKey(m.key)) continue
       try {
@@ -293,6 +340,9 @@ export class LedgerDO extends DurableObject<Env> {
             m.stream_id,
             m.first_seq,
           )
+          this.bumpMeta("hot_rows", rows.length)
+          this.bumpMeta("batch_count", -1)
+          this.bumpMeta("batch_rows", -Number(m.row_count))
         })
         try {
           await this.env.ARCHIVE.delete(m.key)
@@ -312,10 +362,15 @@ export class LedgerDO extends DurableObject<Env> {
   // Move the oldest hot journal rows to dated, never-rewritten R2 objects when the
   // hot table passes ARCHIVE_MAX_ROWS. Manifests and deletes commit together.
   private async maybeArchive(): Promise<void> {
-    const max = Number(this.env.ARCHIVE_MAX_ROWS ?? "500000")
+    const max = Number(this.env.ARCHIVE_MAX_ROWS ?? "50000")
     if (!this.env.ARCHIVE || !Number.isFinite(max) || max <= 0) return
     if (!this.hasTable("journal")) return
-    const total = Number((this.sql.exec("SELECT count(*) AS n FROM journal").toArray()[0] as { n: number }).n)
+    const meta = this.metaMap()
+    let total = Number(meta.get("hot_rows") ?? "0")
+    if (!meta.has("hot_rows")) {
+      total = Number((this.sql.exec("SELECT count(*) AS n FROM journal").toArray()[0] as { n: number }).n)
+      this.setMeta("hot_rows", String(total))
+    }
     if (total <= max) return
     const take = Math.max(1, Math.min(5000, total - max))
     const rows = this.sql
@@ -337,6 +392,8 @@ export class LedgerDO extends DurableObject<Env> {
     const lastKey = groups[groups.length - 1]!.key
     this.ctx.storage.transactionSync(() => {
       const now = Date.now()
+      let addedBatches = 0
+      let addedRows = 0
       for (const g of groups) {
         const last = g.rows[g.rows.length - 1]!
         let firstTime = g.rows[0]!.time
@@ -345,6 +402,18 @@ export class LedgerDO extends DurableObject<Env> {
           if (r.time < firstTime) firstTime = r.time
           if (r.time > lastTime) lastTime = r.time
         }
+        const existed = Boolean(
+          (
+            this.sql
+              .exec(
+                "SELECT 1 AS x FROM journal_batches WHERE machine_id = ? AND stream_id = ? AND first_seq = ?",
+                g.machine_id,
+                g.stream_id,
+                g.first_seq,
+              )
+              .toArray()[0] as { x: number } | undefined
+          ),
+        )
         this.sql.exec(
           `INSERT OR IGNORE INTO journal_batches(machine_id, stream_id, first_seq, last_seq, first_time, last_time, row_count, key, last_hash, received_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -359,20 +428,20 @@ export class LedgerDO extends DurableObject<Env> {
           last.row_hash,
           now,
         )
+        if (!existed) {
+          addedBatches++
+          addedRows += g.rows.length
+        }
       }
       for (const r of rows) {
         this.sql.exec("DELETE FROM journal WHERE machine_id = ? AND row_hash = ?", r.machine_id, r.row_hash)
       }
+      this.bumpMeta("hot_rows", -rows.length)
+      this.bumpMeta("batch_count", addedBatches)
+      this.bumpMeta("batch_rows", addedRows)
       this.setMeta("archived_rows", String(archivedBefore + rows.length))
       this.setMeta("last_archive_key", lastKey)
-      const legacyLeft = Number(
-        (
-          this.sql
-            .exec("SELECT count(*) AS n FROM journal_batches WHERE length(key) - length(replace(key, '/', '')) = 2")
-            .toArray()[0] as { n: number }
-        ).n,
-      )
-      if (legacyLeft === 0) this.setMeta("archive_error", "")
+      if (this.metaMap().get("legacy_done") === "1") this.setMeta("archive_error", "")
     })
   }
 
@@ -486,12 +555,14 @@ export class LedgerDO extends DurableObject<Env> {
 
         for (const op of batch.state) {
           const existing = this.sql
-            .exec("SELECT op_seq FROM state_rows WHERE machine_id = ? AND table_name = ? AND row_key = ?", machineId, op.table, op.key)
-            .toArray()[0] as { op_seq: number } | undefined
+            .exec("SELECT op_seq, deleted FROM state_rows WHERE machine_id = ? AND table_name = ? AND row_key = ?", machineId, op.table, op.key)
+            .toArray()[0] as { op_seq: number; deleted: number } | undefined
           if (existing && Number(existing.op_seq) >= op.outbox_seq) {
             stateIgnored++
             continue
           }
+          const wasLive = Boolean(existing && Number(existing.deleted) === 0)
+          const willLive = op.op !== "delete"
           const rowJson = op.op === "upsert" && op.row ? JSON.stringify(op.row) : null
           this.sql.exec(
             `INSERT INTO state_rows(machine_id, table_name, row_key, op_seq, deleted, row_json, updated_at)
@@ -506,9 +577,11 @@ export class LedgerDO extends DurableObject<Env> {
             rowJson,
             now,
           )
+          if (wasLive !== willLive) this.bumpMeta("state_live", willLive ? 1 : -1)
           stateAccepted++
         }
 
+        if (accepted > 0) this.bumpMeta("hot_rows", accepted)
         return {
           ok: true as const,
           ack_seq: ackSeq,
@@ -537,33 +610,48 @@ export class LedgerDO extends DurableObject<Env> {
       const streams = this.hasTable("streams")
         ? this.sql.exec("SELECT machine_id, stream_id, last_seq, last_seen FROM streams ORDER BY last_seen DESC").toArray()
         : []
-      const legacy = this.hasTable("journal")
-        ? Number((this.sql.exec("SELECT count(*) AS n FROM journal").toArray()[0] as { n: number }).n)
-        : 0
-      const batches = this.hasTable("journal_batches")
-        ? (this.sql.exec("SELECT count(*) AS n, coalesce(sum(row_count), 0) AS rows FROM journal_batches").toArray()[0] as { n: number; rows: number })
-        : { n: 0, rows: 0 }
-      const legacyBatches = this.hasTable("journal_batches")
-        ? Number(
-            (
-              this.sql
-                .exec("SELECT count(*) AS n FROM journal_batches WHERE length(key) - length(replace(key, '/', '')) = 2")
-                .toArray()[0] as { n: number }
-            ).n,
-          )
-        : 0
-      const state = this.hasTable("state_rows")
-        ? Number((this.sql.exec("SELECT count(*) AS n FROM state_rows WHERE deleted = 0").toArray()[0] as { n: number }).n)
-        : 0
       const m = this.metaMap()
+      const cached = (key: string, fallback: () => number): number => {
+        const raw = m.get(key)
+        if (raw !== undefined && Number.isFinite(Number(raw))) return Number(raw)
+        return fallback()
+      }
+      const hot = cached("hot_rows", () => (this.hasTable("journal") ? Number((this.sql.exec("SELECT count(*) AS n FROM journal").toArray()[0] as { n: number }).n) : 0))
+      const batches = {
+        n: cached("batch_count", () => {
+          if (!this.hasTable("journal_batches")) return 0
+          return Number((this.sql.exec("SELECT count(*) AS n FROM journal_batches").toArray()[0] as { n: number }).n)
+        }),
+        rows: cached("batch_rows", () => {
+          if (!this.hasTable("journal_batches")) return 0
+          return Number((this.sql.exec("SELECT coalesce(sum(row_count), 0) AS rows FROM journal_batches").toArray()[0] as { rows: number }).rows)
+        }),
+      }
+      const legacyBatches =
+        m.get("legacy_done") === "1"
+          ? 0
+          : this.hasTable("journal_batches")
+            ? Number(
+                (
+                  this.sql
+                    .exec("SELECT count(*) AS n FROM journal_batches WHERE length(key) - length(replace(key, '/', '')) = 2")
+                    .toArray()[0] as { n: number }
+                ).n,
+              )
+            : 0
+      const state = cached("state_live", () =>
+        this.hasTable("state_rows")
+          ? Number((this.sql.exec("SELECT count(*) AS n FROM state_rows WHERE deleted = 0").toArray()[0] as { n: number }).n)
+          : 0,
+      )
       const archiveError = m.get("archive_error")
       return {
         status: 200,
         body: {
           ok: true,
           streams,
-          journal_rows: legacy + Number(batches.rows),
-          legacy_journal_rows: legacy,
+          journal_rows: hot + Number(batches.rows),
+          legacy_journal_rows: hot,
           batched_journal_rows: Number(batches.rows),
           journal_batches: Number(batches.n),
           legacy_batches_pending: legacyBatches,

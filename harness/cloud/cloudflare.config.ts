@@ -6,7 +6,7 @@ export default defineConfig({
 		compatibilityDate: "2026-11-10",
 		entrypoint: "src/index.ts",
 		env: {
-			ARCHIVE_MAX_ROWS: bindings.text(process.env.ARCHIVE_MAX_ROWS ?? "500000"),
+			ARCHIVE_MAX_ROWS: bindings.text(process.env.ARCHIVE_MAX_ROWS ?? "50000"),
 			SYNC_TOKENS: bindings.secret(),
 			READ_TOKENS: bindings.secret(),
 			ARCHIVE: bindings.r2({

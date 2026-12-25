@@ -1,6 +1,16 @@
 # HANDOFF: harness
 
-Updated: 2026-12-21, harness re-run keeps managed links and the applied-copy pin
+Updated: 2026-12-24, LedgerDO row-read cost fix live; hot journal draining to 50k
+
+## 2026-12-24: Stop LedgerDO full-table scans causing Durable Objects bill (`ledgerdo-cost`)
+
+- **Why:** Cloudflare billing showed $42.29 for Durable Objects Storage Rows Read (67.29B rows read; 25B included; 42.29B billable). The only active DO was `LedgerDO` on `harness-sync` (117.01k requests, 1.9 GB SQLite). The live DO had 500,000 hot `journal` rows and 119,036 `journal_batches`. Every ingest ran `rehydrate()` (full scan of `journal_batches` with an unindexed expression) and `maybeArchive()` (`SELECT count(*) FROM journal`), and `status()` ran `count(*)` on `journal`, `journal_batches`, and `state_rows`.
+- **What changed:**
+  - `harness/cloud/src/ledger-do.ts`: added cached meta counters (`hot_rows`, `batch_count`, `batch_rows`, `state_live`) initialized once; `rehydrate()` sets `legacy_done` and skips the `journal_batches` scan after migration; `maybeArchive()` uses cached counts and updates counters; `status()` reads counters instead of scanning; `doIngest()` updates counters on accepted rows and state live changes.
+  - `harness/cloud/cloudflare.config.ts`: `ARCHIVE_MAX_ROWS` default lowered from `500000` to `50000`.
+  - Refreshed `SYNC_TOKENS` to the current Mac token hash so the per-minute `sync` job works again.
+- **Check:** `cd harness && bun test tests/sync.test.ts` (9 pass); `cd harness/cloud && bun run build` (ok); `cf deploy` (version `c17eeff5-b932-4adc-9f67-3cd266f0601d`); live status moved from `legacy_journal_rows: 500000` to `476991` with `archive_error` null, `legacy_batches_pending: 0`, `journal_batches: 119046` after ingest resumed; a manual empty ingest returned 200 with accepted 0 and triggered the archive pass.
+- **Do not:** add `count(*)` scans of `journal`, `journal_batches`, or `state_rows` back into ingest/status paths; raise `ARCHIVE_MAX_ROWS` back to 500000 without checking DO row-read cost.
 
 ## 2026-12-21: Re-running `den up --only=harness` keeps managed links and the applied copy (`fix-harness-pin`)
 
