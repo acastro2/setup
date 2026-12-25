@@ -215,6 +215,18 @@ describe("l05: OpenCode execute.before catch branch fails closed for harness MCP
       want: "allow",
     },
     {
+      name: "must-deny: Given force: true, When dotted opencode.worktree_remove runs on core error, Then it is blocked",
+      tool: "opencode.worktree_remove",
+      input: { directory: "/tmp/w", force: true },
+      want: "deny",
+    },
+    {
+      name: "must-still-allow: Given no force, When dotted opencode.worktree_remove runs on core error, Then it is not blocked",
+      tool: "opencode.worktree_remove",
+      input: { directory: "/tmp/w" },
+      want: "allow",
+    },
+    {
       name: "must-still-allow: browse_snapshot (read-only browse) on core error",
       tool: "browse_snapshot",
       input: { tab: "t1" },
@@ -360,8 +372,8 @@ describe("l05: inspectExecute and guardExecute fail closed on non-literal bypass
 })
 
 describe("l05: forced worktree_remove is judged at the tool-call boundary on the real arguments", () => {
-  const run = (input: Record<string, unknown>) =>
-    decide(fromOpenCode("tool.before", { sessionID: "ses_exec", cwd: "/tmp", tool: "opencode_worktree_remove", input }))
+  const run = (input: Record<string, unknown>, tool = "opencode_worktree_remove") =>
+    decide(fromOpenCode("tool.before", { sessionID: "ses_exec", cwd: "/tmp", tool, input }))
 
   const forced: { label: string; force: unknown }[] = [
     { label: "true", force: true },
@@ -386,6 +398,24 @@ describe("l05: forced worktree_remove is judged at the tool-call boundary on the
   for (const c of unforced) {
     test(`must-still-allow: Given ${c.label}, When opencode_worktree_remove is called, Then it is allowed`, async () => {
       const d = await run(c.input)
+      expect(d.outcome).toBe("allow")
+    })
+  }
+
+  test("must-deny: Given force: true, When dotted opencode.worktree_remove is called, Then destructive-git denies it", async () => {
+    const d = await run({ directory: "/tmp/w", force: true }, "opencode.worktree_remove")
+    expect(d.outcome).toBe("deny")
+    expect(d.ruleId).toBe("destructive-git")
+  })
+
+  test("must-still-allow: Given no force, When dotted opencode.worktree_remove is called, Then it is allowed", async () => {
+    const d = await run({ directory: "/tmp/w" }, "opencode.worktree_remove")
+    expect(d.outcome).toBe("allow")
+  })
+
+  for (const tool of ["opencode.worktree_list", "opencode_worktree_list"]) {
+    test(`must-still-allow: Given force: true, When ${tool} is called, Then it is allowed`, async () => {
+      const d = await run({ force: true }, tool)
       expect(d.outcome).toBe("allow")
     })
   }

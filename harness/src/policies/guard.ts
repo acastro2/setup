@@ -74,9 +74,15 @@ export function guardPath(env: Env): Out | null {
   return found ? hit(env, found.ruleId, found.message) : null
 }
 
+const WORKTREE_REMOVE_NAME = /^(?:mcp:)?opencode[_.:]worktree[_.:]remove$/
+
+export function isWorktreeRemoveTool(name: string | undefined): boolean {
+  return !!name && WORKTREE_REMOVE_NAME.test(name)
+}
+
 // tool.before: force-removing an OpenCode worktree is destructive. Judge the real tool arguments.
 export function guardWorktreeRemove(env: Env): Out | null {
-  if (env.ev.toolName !== "mcp:opencode:worktree_remove") return null
+  if (!isWorktreeRemoveTool(env.ev.toolName)) return null
   const input = env.ev.input ?? {}
   if (!Object.hasOwn(input, "force") || input.force === false) return null
   return hit(env, "destructive-git", FORCE_WORKTREE_MSG)

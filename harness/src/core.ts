@@ -7,7 +7,7 @@ import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
 import { append, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState } from "./policies/compact.ts"
-import { repoOf } from "./policies/guard.ts"
+import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
 import { recordCommitAuthorship, snapshotCommitHeads } from "./policies/authorship.ts"
@@ -91,6 +91,9 @@ function eventToLiteCall(ev: HarnessEvent): LiteCall | null {
   }
   if (ev.toolName === "execute") {
     return { tool: "execute", toolName: "execute", input, cwd: ev.cwd }
+  }
+  if (kind === "other" && isWorktreeRemoveTool(ev.toolName)) {
+    return { tool: "mcp", toolName: ev.toolName, input, cwd: ev.cwd }
   }
   return null
 }

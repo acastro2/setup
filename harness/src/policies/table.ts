@@ -99,7 +99,7 @@ export const GUARDS: Guard[] = [
   { name: "pr-body", kinds: ["shell"], rules: ["pr-body"], run: guardPrBody },
   { name: "pr-stack", kinds: ["shell"], rules: ["pr-stack"], run: guardPrStack },
   { name: "worktree", kinds: ["shell", "edit"], rules: ["main-checkout-write"], pure: true, run: guardWorktree },
-  { name: "worktree-force", kinds: ["mcp"], rules: ["destructive-git"], pure: true, run: guardWorktreeRemove },
+  { name: "worktree-force", kinds: ["mcp", "other"], rules: ["destructive-git"], pure: true, run: guardWorktreeRemove },
   { name: "poll", kinds: ["shell"], rules: ["poll-loop"], run: guardPoll },
   { name: "egress", kinds: ["shell", "fetch", "mcp", "external-write"], rules: ["egress"], run: guardEgress },
   {
