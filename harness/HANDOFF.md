@@ -1,6 +1,20 @@
 # HANDOFF: harness
 
-Updated: 2026-12-21, harness re-run keeps managed links and the applied-copy pin
+Updated: 2026-12-25, forced `worktree_remove` is judged at the tool-call boundary
+
+## 2026-12-25: Forced `worktree_remove` moves from the `execute` lexer to the tool-call boundary (`narrow-guard-execute`)
+
+- **Why:** OpenCode runs Code Mode `execute` on psychoscript and fires its own `tool.before` for every tool call made inside it, with the real arguments (seen live: ledger rows `tool.before` then `tool.after` for `mcp:opencode:worktree_list` between the two `execute` rows). The lexer in `guardExecute` guessed those calls from the code string and denied any aliased or computed `tools.*` access (`opaque-exec`, 30 denies in 90 days). The guess also missed a real bypass: a top-level call by the dotted name `opencode.worktree_remove` with `force: true` was allowed.
+- **What changed:**
+  - `harness/src/policies/guard.ts`: new `guardWorktreeRemove` and `isWorktreeRemoveTool` (`^(?:mcp:)?opencode[_.:]worktree[_.:]remove$`). Deny `destructive-git` when `force` is present and not exactly `false`. Removed from `inspectExecute`: `forceWorktree`, `opaqueTools`, `OPAQUE_TOOLS_MSG`, and their helpers (170 lines).
+  - `harness/src/policies/table.ts`: guard `worktree-force` on kinds `mcp` and `other`.
+  - `harness/src/core.ts` and `harness/guard-lite.ts`: `mcp` calls and the dotted `worktree_remove` reach the fallback guard, so a forced remove is blocked when the core fails.
+  - `harness/tests/sec-l05-adapters.test.ts`: 48 tests (was 34). Six `execute`-level cases moved from deny to allow (`moved-to-boundary: ...`).
+- **Still lexed in `execute` code:** shell commands (also nested `code:` / `command:` keys and automation shell actions), `fetch` to the dashboard port (`page-port`), GitHub deletes. Do not delete these: `fetch` inside `execute` fires no `tool.before` of its own (seen live: no row between the `execute` rows).
+- **Check:** `cd harness && bun test tests/sec-l05-adapters.test.ts` (48 pass); `bun test tests/ -t "execute"` (24 pass); `bun check`.
+- **Behaviour change:** when the core and the fallback guard both fail, ordinary MCP calls are now denied with `harness unavailable: fallback guard failed` (allowed before).
+- **Do not:** match the tool by one exact name; OpenCode passes the name the model wrote for a top-level call. The pattern is case-sensitive and anchored: if OpenCode renames the tool, the guard misses it with no error.
+- **Open:** not applied on this Mac. `harness_request` for `bdce2d6` failed twice with the hidden `[eval]:2:67` error (same as the 2026-12-18 item below). `eval-fixtures/labeled-v2.jsonl` line 113 labels the `execute`-level `destructive-git` deny as `right`; that deny now happens at the boundary, so the label needs Alex's decision. Live proof to run after apply: inside `execute`, call `worktree_remove` through an alias with `force: true` on a path that does not exist; expect a `destructive-git` deny row for the inner call.
 
 ## 2026-12-21: Re-running `den up --only=harness` keeps managed links and the applied copy (`fix-harness-pin`)
 
