@@ -16,7 +16,7 @@ import { DESTRUCTIVE, shellCtx } from "./src/shell/ctx"
 import { toolKind } from "./src/turn.ts"
 
 export interface LiteCall {
-  tool: "shell" | "edit" | "write" | "harness" | "subagent" | "browse" | "fetch" | "execute"
+  tool: "shell" | "edit" | "write" | "harness" | "subagent" | "browse" | "fetch" | "execute" | "mcp"
   toolName?: string
   command?: string
   path?: string
@@ -101,13 +101,13 @@ export async function liteCheck(call: LiteCall): Promise<string | null> {
     real = await readLedger()
     const { pureGuardsFor } = await import("./src/policies/table.ts")
     const shell = call.tool === "shell"
-    const passthrough = call.tool === "browse" || call.tool === "fetch" || call.tool === "execute"
+    const passthrough =
+      call.tool === "browse" || call.tool === "fetch" || call.tool === "execute" || call.tool === "mcp"
     const shellInput: Record<string, unknown> = { command: call.command, cwd: call.cwd }
     if (call.background === true) shellInput.background = true
     if (call.run_in_background === true || call.background === true) shellInput.run_in_background = true
-    const toolName = passthrough
-      ? (call.toolName ?? (call.tool === "fetch" ? "webfetch" : call.tool === "browse" ? "mcp:browse:eval" : "execute"))
-      : call.tool
+    const fallbackName = call.tool === "fetch" ? "webfetch" : call.tool === "browse" ? "mcp:browse:eval" : call.tool
+    const toolName = passthrough ? (call.toolName ?? fallbackName) : call.tool
     const input = shell ? shellInput : passthrough ? (call.input ?? {}) : { path: call.path }
     const ev: any = {
       v: 1,

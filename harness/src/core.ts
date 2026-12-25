@@ -86,7 +86,7 @@ function eventToLiteCall(ev: HarnessEvent): LiteCall | null {
     const path = typeof input.path === "string" ? input.path : ""
     return { tool: ev.toolName === "write" ? "write" : "edit", path, cwd: ev.cwd }
   }
-  if (kind === "harness" || kind === "subagent" || kind === "browse" || kind === "fetch") {
+  if (kind === "harness" || kind === "subagent" || kind === "browse" || kind === "fetch" || kind === "mcp") {
     return { tool: kind, toolName: ev.toolName, input, cwd: ev.cwd }
   }
   if (ev.toolName === "execute") {
