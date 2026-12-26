@@ -35,6 +35,9 @@ jobs:
       - name: Language lock check
         run: bun cli/setup.ts lang-check
 
+      - name: Config audit
+        run: bun cli/config-audit.ts
+
       - name: Typecheck setup CLI and Claude hooks
         working-directory: cli
         run: |

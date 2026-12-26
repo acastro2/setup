@@ -151,6 +151,7 @@ Run these commands from the repo root:
 git add -N .
 bun cli/setup.ts leak-check
 bun cli/setup.ts lang-check
+bun cli/config-audit.ts
 bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
 shellcheck bin/* scripts/*.sh
 uvx zizmor@1.33.1 --no-progress --offline .github
@@ -162,6 +163,7 @@ cd skills && ./scripts/check.sh
 Expected results:
 - `bun cli/setup.ts leak-check` prints `OK: no leaks found` and exits `0`.
 - `bun cli/setup.ts lang-check` prints `OK: no new non-Bun scripts` and exits `0`.
+- `bun cli/config-audit.ts` prints a summary with `0 new` findings and exits `0`.
 - `bash -n ...` exits `0`.
 - `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
 - `uvx zizmor@1.33.1 --no-progress --offline .github` prints `No findings to report.` and exits `0`.

@@ -1,0 +1,3 @@
+# Config audit baseline for `bun cli/config-audit.ts` (clients/ and profiles/).
+# Format: SEVERITY<TAB>RULE<TAB>FILE<TAB>DETAIL
+# Keep this list empty when possible; add a finding key only to accept it.

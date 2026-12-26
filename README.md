@@ -21,6 +21,7 @@ flowchart LR
 | --- | --- |
 | `cli/setup.ts` | Unified Bun + TypeScript setup CLI (`sync`, `apply`, `doctor`, `leak-check`, `lang-check`) |
 | `cli/skill-scan.ts` | Offline `cisco-ai-skill-scanner==2.3.2` gate for `skills/`; fails only on new HIGH/CRITICAL findings absent from `scripts/skill-scan-baseline.txt` |
+| `cli/config-audit.ts` | Two-check agent-config audit for `clients/` and `profiles/`: hidden Unicode (CRITICAL) and unpinned `npx`/`bunx`/`uvx`/`pnpm dlx`/`bun x` MCP runners (HIGH); fails only on new findings absent from `scripts/config-audit-baseline.txt` |
 | `bin/setup-*` | Thin bash shims that invoke `cli/setup.ts` (`setup-sync`, `setup-apply`, `setup-doctor`) |
 | `.gitleaks.toml` | Gitleaks config for the CI full-history secret scan (`fetch-depth: 0`) |
 | `.github/workflows/checks.yml` | Hardened SHA-pinned CI workflow with 4 parallel jobs (`checks`, `harness`, `skills`, `skill-scan`), `step-security/harden-runner`, and `zizmor` |
@@ -44,7 +45,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zizmor`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`skills/scripts/check.sh`, with submodules), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zizmor`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`skills/scripts/check.sh`, with submodules), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Quick commands
@@ -57,6 +58,7 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Run stack health checks | `./bin/setup-doctor --profile work` |
 | Scan tracked files for secret leaks | `bun cli/setup.ts leak-check [<repo-dir>]` |
 | Check script language lock | `bun cli/setup.ts lang-check [<repo-dir>]` |
+| Audit agent config for hidden Unicode and unpinned MCP runners | `bun cli/config-audit.ts [<repo-dir>]` |
 | Scan skills for new HIGH/CRITICAL findings | `bun cli/skill-scan.ts` |
 | Audit GitHub Actions workflows | `uvx zizmor@1.33.1 --no-progress --offline .github` |
 | Run harness checks | `cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test` |
