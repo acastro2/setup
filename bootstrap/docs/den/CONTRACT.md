@@ -126,6 +126,13 @@ Toggles (all default as shown in `config.env`; profile `.env` may override):
 
 Runtime env: `DEN_BREW_UPGRADE=1` makes `lib/phases/20-packages.sh` run `brew update` and `brew bundle --upgrade` instead of `--no-upgrade`, and `lib/phases/70-vm.sh` passes it into the guest `den up`. Set by `den nightly`.
 
+Runtime env set only by `den nightly`:
+
+| Variable | Effect |
+| --- | --- |
+| `DEN_UNATTENDED=1` | on macOS, `packages` leaves out casks with a `pkg` or `installer` artifact (root password) that are missing or outdated. Each one gets a `ui_warn` with the fix `brew install --cask TOKEN` (missing) or `brew upgrade --cask TOKEN` (outdated). Nightly logs and notifies the skipped casks once. A normal `den up`, even with `DEN_BREW_UPGRADE=1`, does not skip them. To install or upgrade them, run the fix command by hand. |
+| `DEN_NIGHTLY_MAX_SECS=7200` | hard limit for the nightly `den up`. At the limit the whole child process group gets TERM, then KILL after a short grace (5 s); the step is recorded as `den up (timed out after Ns)`, nightly continues its later steps, notifies and releases the lock. Empty or invalid uses 7200. On nightly TERM, the child group is stopped. |
+
 ### Phase registry
 
 A phase file registers itself and defines its body:
