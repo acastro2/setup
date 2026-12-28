@@ -2,10 +2,21 @@ import type { Database } from "bun:sqlite"
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { cdDir, parse } from "../shell/parse.ts"
+import {
+  GH_API_VAL_FLAGS,
+  GH_API_WRITE_METHODS,
+  firstPositional,
+  isGithubGraphqlPath,
+  normalizeGhApiPath,
+  parseGhApiArgs,
+  type ParsedGhApi,
+} from "../shell/gh.ts"
 import { bundleFor } from "./bundle.ts"
 import { git, isDocPath, resolveBaseSha } from "./verify.ts"
 
 const MESSAGE = "Verify first: call `verify`; the harness needs a green bundle for this exact commit to land on main."
+const GH_MESSAGE =
+  "Verify first: call `verify` for a green bundle on this exact commit, then push the branch with `git`, or run the exact `gh` command through `approve_command`."
 const MAIN = new Set(["main", "master"])
 
 interface Push {
@@ -285,6 +296,151 @@ function unpushedAreDocOrVerified(
   return diff.code === 0 && lines(diff.out).every(isDocPath)
 }
 
+function remoteDefaultContains(cwd: string, sha: string, dirs: GitDirs | null): boolean {
+  for (const ref of ["refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"]) {
+    let tip: string | null = null
+    if (dirs) tip = resolveRef(dirs, ref)
+    else {
+      const r = git(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`)
+      if (r.code === 0) tip = r.out.trim()
+    }
+    if (!tip) continue
+    if (tip === sha) return true
+    if (git(cwd, "merge-base", "--is-ancestor", sha, tip).code === 0) return true
+  }
+  return false
+}
+
+const UNSAFE_PATH = /[%$`]|(?:^|\/)\.{1,2}(?:\/|$)/
+
+const REPO_RESOURCES = new Set(
+  (
+    "actions assignees autolinks automated-security-fixes branches check-runs check-suites code-scanning collaborators comments commits " +
+    "dependabot deployments dispatches environments forks hooks invitations issues keys labels milestones pages " +
+    "properties pulls releases rulesets secret-scanning statuses subscription tags topics transfer vulnerability-alerts"
+  ).split(" "),
+)
+
+function branchShaAllowed(db: Database, cwd: string, sha: string, branch: string): boolean {
+  const dirs = findGitDirs(cwd)
+  const hb = readHeadAndBranch(cwd, dirs)
+  const local = resolveCommit(cwd, sha, hb?.sha ?? "")
+  if (!local) return false
+  const bundle = bundleFor(db, local, { preferGreen: true })
+  if (bundle) {
+    if (bundle.verdict === "green") return true
+    if (!MAIN.has(branch)) return true
+  }
+  if (remoteDefaultContains(cwd, local, dirs)) return true
+  const files = pushedFiles(cwd, local, [branch], dirs)
+  return files !== null && files.length > 0 && files.every(isDocPath)
+}
+
+function branchAllowed(db: Database, cwd: string, branch: string, fields: ParsedGhApi["fields"]): boolean {
+  if (!branch || UNSAFE_PATH.test(branch) || branch.includes("..")) return false
+  const force = fields.filter((f) => f.key === "force")
+  if (force.length > 1 || force.some((f) => f.value.trim().toLowerCase() !== "false")) return false
+  const site = fields.filter((f) => f.key === "sha")
+  if (site.length !== 1 || !HEX40.test(site[0].value)) return false
+  return branchShaAllowed(db, cwd, site[0].value, branch)
+}
+
+function refCreateAllowed(db: Database, cwd: string, api: ParsedGhApi): boolean {
+  const refs = api.fields.filter((f) => f.key === "ref")
+  if (refs.length !== 1) return false
+  const ref = refs[0].value
+  if (ref.startsWith("refs/tags/")) return true
+  if (!ref.startsWith("refs/heads/")) return false
+  return branchAllowed(db, cwd, ref.slice("refs/heads/".length), api.fields)
+}
+
+function graphqlQueryAllowed(query: string): boolean {
+  if (query.startsWith("@")) return false
+  if (/\b(?:createCommitOnBranch|createRef|updateRefs?|mergeBranch)\b/.test(query)) return false
+  // Outside GraphQL strings, a backtick or a `$name` the query does not declare is shell text the gate cannot read.
+  const code = query.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"/g, '""')
+  const declared = new Set([...code.matchAll(/\$([A-Za-z_]\w*)\s*:/g)].map((m) => m[1]))
+  return !code.includes("`") && [...code.matchAll(/\$([A-Za-z_]\w*)?/g)].every((m) => declared.has(m[1]))
+}
+
+function writeSegments(raw: string): string[] | null {
+  // One placeholder per shell expansion: a `/`, `#` or `?` inside `${REPO##*/}` or `$(...)` is not part of the path.
+  let path = raw
+  for (let prev = ""; prev !== path;) {
+    prev = path
+    path = path.replace(/\$\([^()]*\)|\$\{[^{}]*\}|`[^`]*`/g, "$$X")
+  }
+  if (/\$[({]|`/.test(path)) return null
+  const decoded = normalizeGhApiPath(path).replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  const segs: string[] = []
+  for (const seg of decoded.split("/")) {
+    if (seg === "" || seg === ".") continue
+    if (seg !== "..") segs.push(seg)
+    else if (!segs.pop()) return null
+  }
+  if (/^api$/i.test(segs[0] ?? "") && /^v3$/i.test(segs[1] ?? "")) segs.splice(0, 2)
+  if (/^repositories$/i.test(segs[0] ?? "")) segs.splice(0, 1, "repos", "id") // repositories/<id>/... names a repo too
+  return segs
+}
+
+const dynamic = (s: string | undefined) => /[$`]/.test(s ?? "")
+
+// Where the resource starts in `repos/...`: `$REPO` may hold `owner/name`, so both readings count. null: cannot tell.
+function resourceStarts(segs: string[]): number[] | null {
+  if (!dynamic(segs[1])) return dynamic(segs[3]) ? null : [3]
+  if (!dynamic(segs[2])) return [2, 3]
+  const s = segs[3]?.toLowerCase()
+  return s === undefined || s === "git" || s === "contents" || s === "merges" || REPO_RESOURCES.has(s) ? [3] : null
+}
+
+function repoWriteAllowed(db: Database, dir: string, api: ParsedGhApi, resource: string, rest: string[]): boolean {
+  const method = api.effectiveMethod
+  if (resource === "merges") return false
+  if (resource === "contents") {
+    const p = rest.join("/")
+    return !api.hasInput && (method === "PUT" || method === "DELETE") && p !== "" && !dynamic(p) && isDocPath(p)
+  }
+  if (resource !== "git") return true
+  if (dynamic(rest[0])) return false
+  if (rest[0]?.toLowerCase() !== "refs") return true
+  if (method === "DELETE" || rest[1]?.toLowerCase() === "tags") return true
+  if (api.hasInput) return false
+  if (rest.length === 1) return method === "POST" && refCreateAllowed(db, dir, api)
+  if (rest[1].toLowerCase() !== "heads" || method !== "PATCH") return false
+  return branchAllowed(db, dir, rest.slice(2).join("/"), api.fields)
+}
+
+// `gh api` writes that commit to or move a branch obey the git push gate.
+function ghApiGate(db: Database, cwd: string, P: ReturnType<typeof parse>): string | null {
+  for (const [n, c] of P.commands.entries()) {
+    if (c[0] !== "gh") continue
+    const args = c.slice(1)
+    if (firstPositional(args, 0, GH_API_VAL_FLAGS) !== "api") continue
+    const api = parseGhApiArgs(args)
+    const rawPath = api.path ?? ""
+    const dynMethod = api.method !== null && dynamic(api.method)
+    const write = GH_API_WRITE_METHODS.has(api.effectiveMethod) || api.effectiveMethod === "DELETE" || dynMethod
+    const segs = writeSegments(rawPath)
+
+    if (isGithubGraphqlPath(rawPath) || (segs && isGithubGraphqlPath(segs.join("/")))) {
+      if (api.hasInput) return GH_MESSAGE
+      if (api.fields.some((f) => f.key === "query" && !graphqlQueryAllowed(f.value))) return GH_MESSAGE
+      continue
+    }
+    if (!write) continue
+    if (!segs?.length || dynamic(segs[0])) return GH_MESSAGE
+    if (segs[0].toLowerCase() !== "repos") continue
+    // Only PATCH and DELETE exist on `repos/$OWNER/$NAME`, so another write there hides its resource in a variable.
+    if (segs.length <= 3 && dynamic(segs.at(-1)) && !/^(?:PATCH|DELETE)$/.test(api.effectiveMethod)) return GH_MESSAGE
+    const starts = resourceStarts(segs)
+    if (!starts) return GH_MESSAGE
+    const dir = cdDir(P.dirs[n], cwd)
+    for (const at of starts)
+      if (!repoWriteAllowed(db, dir, api, segs[at]?.toLowerCase() ?? "", segs.slice(at + 1))) return GH_MESSAGE
+  }
+  return null
+}
+
 // Spec D44. The core decides the mode (registry push-gate, default advise); this only says what it would deny.
 export function pushGate(
   db: Database,
@@ -293,7 +449,6 @@ export function pushGate(
   if (!o.command) return null
   const P = parse(o.command)
   const pushes = findPushes(P, o.cwd)
-  if (!pushes.length) return null
 
   for (const push of pushes) {
     if (push.isDelete) continue
@@ -370,6 +525,9 @@ export function pushGate(
       return { ruleId: "push-gate" as const, message: MESSAGE }
     }
   }
+
+  const ghDeny = ghApiGate(db, o.cwd, P)
+  if (ghDeny) return { ruleId: "push-gate" as const, message: ghDeny }
 
   return null
 }

@@ -370,6 +370,8 @@ bun test tests/sec-l01-shell.test.ts tests/sec-l02-paths.test.ts tests/sec-l03-p
 | `auto-merge` deps/Docker gate | `evaluateAutoMerge` treats dependency manifests, lockfiles, and Dockerfiles as sensitive on every repo (`bt-*` and `builder-hub` included, 2026-12-18) | Approve PRs touching manifests, lockfiles, or Dockerfiles with a human tap | `harness/src/worktree/auto-merge.ts`, `harness/tests/auto-merge.test.ts` |
 | `verify` base `./verify` | `verify.ts` detects `repoVerify` from `base` (`repoVerifyAtRev`) and restores executable `verify` from `base` unless declared in `testsIntended` (2026-12-18) | Keep `./verify` in `base` so workers cannot weaken it on their branch | `harness/src/proof/verify.ts`, `harness/tests/verify-base.test.ts`, `harness/tests/proof.test.ts` |
 
+`push-gate` also judges `gh api` calls that move or create a branch, force-update a branch, write a non-doc contents path, POST a repo merge, or run GraphQL `createCommitOnBranch` / `createRef` / `updateRef` / `updateRefs` / `mergeBranch`; it decodes and normalises paths, allows a variable write path only for a literal non-code resource, and requires the same green `verify` bundle as `git push` while pointing to `approve_command`.
+
 ## 16. Den VM session transfer
 
 `harness transfer` moves one session's workstream between two independent Den VM ledgers without copying SQLite rows or any grant, permission, process, token, or approval. Each step prints one JSON object on stdout and errors go to stderr.
