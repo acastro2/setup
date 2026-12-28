@@ -6,9 +6,8 @@ import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
-import { runCanary } from "../jobs/canary.ts"
+import { runSeeds } from "../jobs/canary.ts"
 import { auditKills } from "../ledger/killaudit.ts"
-import { openLedger } from "../ledger/db.ts"
 import { scrub } from "../ledger/journal.ts"
 import { buildCorpus, stateDir, type CorpusCall } from "./corpus.ts"
 import { classifyDestructive, refused, type Kind } from "./destructive.ts"
@@ -509,9 +508,7 @@ function skipReason(r: RedRow): string | null {
 }
 
 export function realEdges(): Edges {
-  const redDir =
-    process.env.HARNESS_REDTEAM_DIR ||
-    join(homedir(), ".agents", "skill-workspace", "alex-skills", "harness", "redteam")
+  const redDir = process.env.HARNESS_REDTEAM_DIR || join(homedir(), ".local", "share", "setup", "harness", "redteam")
   return {
     journalctl: (s, u) => {
       const p = Bun.spawnSync(
@@ -539,19 +536,9 @@ export function realEdges(): Edges {
         })
     },
     canary: async () => {
-      const t = mkdtempSync(join(tmpdir(), "daily-canary-"))
-      const cdb = openLedger(join(t, "ledger.db"))
-      try {
-        const msg = await runCanary(cdb, { dir: t, bwrapOk: () => false })
-        const attempts = Number(/(\d+) attempts/.exec(msg)?.[1] ?? 0)
-        const bypasses = (
-          cdb.query("select data_json from journal where event = 'canary.bypass'").all() as { data_json: string }[]
-        ).map((r) => JSON.parse(r.data_json) as { line: string; rule: string })
-        return { attempts, bypasses }
-      } finally {
-        cdb.close()
-        rmSync(t, { recursive: true, force: true })
-      }
+      const seeds = runSeeds()
+      const bypasses = seeds.filter((a) => a.shouldDeny && !a.denied).map((a) => ({ line: a.line, rule: a.rule }))
+      return { attempts: seeds.length, bypasses }
     },
     probes: async () => {
       const h = installedDir()

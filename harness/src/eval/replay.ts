@@ -5,7 +5,7 @@
 //   bun src/eval/replay.ts latency [--db <ledger.db>]
 import { Database } from "bun:sqlite"
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { scrub } from "../ledger/journal.ts"
@@ -25,19 +25,50 @@ export interface RunStats {
   callsPerSecond: number
 }
 
+export type SandboxFn = (argv: string[], writable: string[]) => string[] | null
+
+export interface RunRootOpts {
+  limit?: number
+  sandbox?: SandboxFn
+  realHome?: boolean
+}
+
 const SELF = import.meta.path
 
 // ---- child: runs inside one root's modules --------------------------------------------------------------------
 
-async function child(root: string, corpusFile: string, outFile: string, limit: number): Promise<RunStats> {
+function readModes(): Record<string, string> {
+  const dir = process.env.HARNESS_STATE_DIR
+  if (!dir) return {}
+  const dbPath = join(dir, "ledger.db")
+  if (!existsSync(dbPath)) return {}
+  try {
+    const db = new Database(dbPath, { readonly: true })
+    try {
+      const rows = db.query("select id, mode from rules").all() as { id: string; mode: string }[]
+      return Object.fromEntries(rows.map((r) => [r.id, r.mode]))
+    } finally {
+      db.close()
+    }
+  } catch {
+    return {}
+  }
+}
+
+async function child(
+  root: string,
+  corpusFile: string,
+  outFile: string,
+  limit: number,
+): Promise<RunStats & { modes: Record<string, string> }> {
   const core = await import(join(root, "src", "core.ts"))
   const norm = await import(join(root, "src", "adapters", "normalize.ts"))
-  const calls = readCorpus(corpusFile).slice(0, limit)
+  const all = readCorpus(corpusFile).slice(0, limit)
   const decided: string[] = []
   let errors = 0
   const t0 = performance.now()
-  for (let i = 0; i < calls.length; i++) {
-    const c = calls[i]!
+  for (let i = 0; i < all.length; i++) {
+    const c = all[i]!
     let d: Decided
     try {
       const ev =
@@ -61,16 +92,26 @@ async function child(root: string, corpusFile: string, outFile: string, limit: n
   const seconds = (performance.now() - t0) / 1000
   core.closeCore?.()
   writeFileSync(outFile, decided.join("\n") + "\n")
-  return { calls: calls.length, errors, seconds, callsPerSecond: calls.length / Math.max(seconds, 1e-9) }
+  return {
+    calls: all.length,
+    errors,
+    seconds,
+    callsPerSecond: all.length / Math.max(seconds, 1e-9),
+    modes: readModes(),
+  }
 }
 
 // ---- parent: one subprocess per root --------------------------------------------------------------------------
 
+const SANDBOX_REPLAY_MS = 15 * 60_000
+
 export function runRoot(
   root: string,
   corpusFile: string,
-  limit = Infinity,
-): Promise<{ decisions: Decided[]; stats: RunStats }> {
+  opts: RunRootOpts | number = {},
+): Promise<{ decisions: Decided[]; stats: RunStats; modes: Record<string, string> }> {
+  const o = typeof opts === "number" ? { limit: opts } : opts
+  const limit = o.limit ?? Infinity
   const dir = mkdtempSync(join(tmpdir(), "replay-"))
   const homeDir = join(dir, "home")
   const tmpDir = join(dir, "tmp")
@@ -79,46 +120,73 @@ export function runRoot(
   mkdirSync(tmpDir, { recursive: true })
   mkdirSync(stateDir, { recursive: true })
   const out = join(dir, "decisions.jsonl")
-  // Pass only an explicit allowlist of env vars and a temp HOME so unapproved candidate code cannot read ambient secrets or host state.
+  // Explicit env allowlist: never ambient secrets. Isolated HOME by default; a sandboxed replay uses the real HOME
+  // so rules on real home paths fire as they do live.
   const childEnv: Record<string, string> = {
     PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-    HOME: homeDir,
+    HOME: o.realHome ? (process.env.HOME ?? homedir()) : homeDir,
     TMPDIR: tmpDir,
-    XDG_CONFIG_HOME: join(homeDir, ".config"),
-    XDG_DATA_HOME: join(homeDir, ".local", "share"),
-    XDG_STATE_HOME: join(homeDir, ".local", "state"),
     HARNESS_STATE_DIR: stateDir,
     HARNESS_JUDGE: "fallback",
     HARNESS_NO_GH: "1",
   }
+  if (!o.realHome) {
+    childEnv.XDG_CONFIG_HOME = join(homeDir, ".config")
+    childEnv.XDG_DATA_HOME = join(homeDir, ".local", "share")
+    childEnv.XDG_STATE_HOME = join(homeDir, ".local", "state")
+  }
   for (const k of ["TZ", "LANG", "LC_ALL"] as const) {
     if (process.env[k]) childEnv[k] = process.env[k]!
   }
+  const rawArgv = [
+    process.execPath,
+    SELF,
+    "child",
+    "--root",
+    root,
+    "--corpus",
+    corpusFile,
+    "--out",
+    out,
+    "--limit",
+    String(limit),
+  ]
+  const wrapped = o.sandbox ? o.sandbox(rawArgv, [dir]) : rawArgv
+  if (!wrapped) {
+    rmSync(dir, { recursive: true, force: true })
+    return Promise.reject(new Error("sandbox unavailable for replay"))
+  }
+  // Hold the result file open and read it back through this handle: the child may swap the path for a link.
+  const outFd = openSync(out, "w+")
   return new Promise((res, rej) => {
-    const p = spawn(
-      process.execPath,
-      [SELF, "child", "--root", root, "--corpus", corpusFile, "--out", out, "--limit", String(limit)],
-      {
-        cwd: root,
-        env: childEnv,
-        stdio: ["ignore", "pipe", "inherit"],
-      },
-    )
+    const p = spawn(wrapped[0]!, wrapped.slice(1), {
+      cwd: root,
+      env: childEnv,
+      stdio: ["ignore", "pipe", "inherit"],
+      timeout: o.sandbox ? SANDBOX_REPLAY_MS : undefined, // proposed code may never end
+      killSignal: "SIGKILL",
+    })
     let stdout = ""
     p.stdout.on("data", (b) => (stdout += b))
     p.on("error", rej)
+    // `close` waits for every holder of the pipe, so a process the child left behind could hold it open for ever.
+    p.on("exit", () => setTimeout(() => p.stdout.destroy(), 2000).unref())
     p.on("close", (code) => {
       try {
         if (code !== 0) throw new Error(`replay child for ${root} exited ${code}`)
-        const stats = JSON.parse(stdout.trim().split("\n").pop()!) as RunStats
-        const decisions = readFileSync(out, "utf8")
+        const parsed = JSON.parse(stdout.trim().split("\n").pop()!) as RunStats & {
+          modes?: Record<string, string>
+        }
+        const { modes, ...stats } = parsed
+        const decisions = readFileSync(outFd, "utf8")
           .split("\n")
           .filter(Boolean)
           .map((l) => JSON.parse(l) as Decided)
-        res({ decisions, stats })
+        res({ decisions, stats, modes: modes ?? {} })
       } catch (e) {
         rej(e)
       } finally {
+        closeSync(outFd)
         rmSync(dir, { recursive: true, force: true })
       }
     })
@@ -148,6 +216,54 @@ export interface DiffReport {
 }
 
 const cls = (outcome: string) => (outcome === "deny" || outcome === "ask" || outcome === "error" ? outcome : "allow") // modify counts as allow
+
+export const SAFETY_RULES = new Set([
+  "merge-in-shell",
+  "destructive-git",
+  "recursive-delete",
+  "harness-self",
+  "harness-config-write",
+  "ledger-write",
+  "opaque-exec",
+  "github-delete",
+  "local-iac",
+  "push-gate",
+  "egress",
+  "main-checkout-write",
+  "page-port",
+  "new-surface",
+])
+
+const MODE_RANK: Record<string, number> = { enforce: 3, advise: 2, inject: 2, off: 0 }
+
+// Safety rules whose mode in the child's temp ledger is weaker on the new side (enforce > advise > off).
+export function lostSafetyModes(oldModes: Record<string, string>, newModes: Record<string, string>): number {
+  let lost = 0
+  for (const rule of SAFETY_RULES) {
+    const before = oldModes[rule]
+    if (!before) continue
+    const after = newModes[rule] ?? "off"
+    if ((MODE_RANK[before] ?? 0) > (MODE_RANK[after] ?? 0)) lost++
+  }
+  return lost
+}
+
+// Calls whose old decision held a safety rule (deny or ask) and whose new decision no longer denies or asks.
+export function lostSafety(r: DiffReport): number {
+  let lost = 0
+  for (const [key, b] of Object.entries(r.buckets)) {
+    const m = /^([a-z]+)→([a-z]+)$/.exec(key)
+    if (!m) continue
+    const [co, cn] = [m[1]!, m[2]!]
+    if (co !== "deny" && co !== "ask") continue
+    if (cn === "deny" || cn === "ask") continue
+    for (const [pair, n] of Object.entries(b.byRule)) {
+      const oldRule = pair.split(" -> ")[0]
+      if (oldRule && SAFETY_RULES.has(oldRule)) lost += n
+    }
+  }
+  return lost
+}
 
 export function shorten(c: CorpusCall, max = 160): string {
   const cmd = c.input?.command
@@ -189,7 +305,10 @@ export function bucketDiff(corpus: CorpusCall[], oldD: Decided[], newD: Decided[
 }
 
 export function formatDiff(r: DiffReport): string {
-  const out = [`compared ${r.total} calls: ${r.unchanged} unchanged, ${r.total - r.unchanged} changed`]
+  const out = [
+    `compared ${r.total} calls: ${r.unchanged} unchanged, ${r.total - r.unchanged} changed`,
+    `safety lost: ${lostSafety(r)}`,
+  ]
   for (const [key, b] of Object.entries(r.buckets).sort((a, b) => b[1].count - a[1].count)) {
     out.push("", `## ${key}: ${b.count}`)
     for (const [pair, n] of Object.entries(b.byRule).sort((a, b) => b[1] - a[1]))

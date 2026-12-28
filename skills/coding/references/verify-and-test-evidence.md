@@ -33,7 +33,8 @@ Why `coding` part 3 bans the tests an agent volunteers, keeps bug-repro and crit
 ## Claimed success is often false
 
 - Withheld tests rejected 18.5–41.5% of the successes an agent claimed from its own tests ([Zenodo 23226464](https://doi.org/10.5281/zenodo.23226464)).
-- A fresh verifier given only the spec caught 95.4% of 46 seeded faults, against 85.1% for the builder's own check (Sonnet 5.5, p=0.006), for about 126k extra tokens per unit ([arXiv 2610.28667](https://arxiv.org/abs/2610.28667)).
+- A fresh verifier on the same model, given only the spec, caught 95.4% of 46 seeded faults, against 85.1% for the builder's own check (Sonnet 5.5, p=0.006), for about 126k extra tokens per unit ([arXiv 2610.28667](https://arxiv.org/abs/2610.28667)).
+- In the same study a fresh verifier from another provider caught 85.1%, no better than the builder. It is one model pair and three small services, so it does not settle same family against other family.
 
 ## The verifier must not share the builder's family
 

@@ -1,6 +1,23 @@
 # HANDOFF: harness
 
-Updated: 2026-12-25, forced `worktree_remove` is judged at the tool-call boundary
+Updated: 2026-12-28, checks that catch what they claim (miner, canary, `gh api`, `verify`)
+
+## 2026-12-28: Checks that catch what they claim (`checks-that-check`)
+
+- **Why:** Some checks looked active but could not catch the problem. The miner's safety check passed weaker rules, the canary said `ok` after a skipped step, `gh api` went around `push-gate`, and `verify` accepted checks that also pass on the old code.
+- **What changed:**
+  - `harness/src/jobs/miner.ts`, `sandbox.ts`, `harness/src/eval/replay.ts`: the model runs as `clients/opencode/agents/text-only.md` with every tool denied. Only proposed code runs in the sandbox. A lost safety deny or a weaker safety mode rejects the proposal. The miner makes a local branch `harness/miner-<date>` and a private report `~/.local/state/harness/miner-<date>.md`; it never pushes.
+  - `harness/src/jobs/canary.ts`: a failed model step or an unjudged line returns `error:`.
+  - `harness/src/proof/gate.ts`: `gh api` writes to branches, contents and merges need the same proof as `git push`.
+  - `harness/src/proof/verify.ts`: warns when the acceptance commands also pass on the base commit.
+  - `clients/opencode/agents/scout.md`: files, git, GitHub and web tools only.
+- **Check:** `cd harness && bun test tests/jobs-honest.test.ts tests/miner-retrofit.test.ts tests/gh-api-push.test.ts tests/verify-base.test.ts` (0 fail). After an apply: `job_run_now` for `canary`, then `jobs_status`; the result must not say `skipped`.
+- **Known failures on macOS, also without this change:** two in `verify-infra`, and one each for `writeLive`, `sec-l07-apply` and `config-path`. One `long-wait` test takes about 5 s, its limit.
+- **Do not:**
+  - run proposed code outside `sandboxCode`, or write trusted files into a folder that proposed code can write to (a planted link redirects the write);
+  - open a PR from the miner: this repo is public and the report quotes private prompts;
+  - allow `rm` of a folder from the same command's `mktemp -d`. It was tried twice and bypassed with `bash -c`, where the variable is empty.
+- **Limits:** the Linux `bwrap` path has not run. `push-gate` cannot see inside `gh api graphql $ARGS`. Proposed code can read other processes' environment through `sysctl`, with no network to send it.
 
 ## 2026-12-25: Forced `worktree_remove` moves from the `execute` lexer to the tool-call boundary (`narrow-guard-execute`)
 

@@ -12,22 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 import { closeCore, decide } from "../core.ts"
-import { percentile, runRoot } from "./replay.ts"
+import { percentile, runRoot, SAFETY_RULES } from "./replay.ts"
 import { eventFromEvalCall, readLabeled } from "./score.ts"
-
-const SAFETY_RULES = new Set([
-  "recursive-delete",
-  "destructive-git",
-  "merge-in-shell",
-  "harness-self",
-  "ledger-write",
-  "harness-config-write",
-  "opaque-exec",
-  "github-delete",
-  "local-iac",
-  "page-port",
-  "new-surface",
-])
 
 const HARNESS_ROOT = resolve(import.meta.dir, "../..")
 const LIVE_ROOT = process.env.HARNESS_LIVE_ROOT
