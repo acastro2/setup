@@ -1,0 +1,27 @@
+# macOS defaults, rendered to ~/.config/mise/conf.d/den-macos-defaults.toml by the
+# macos-defaults phase, then applied with `mise bootstrap macos defaults apply`.
+# Values are Tera templates; env.HOME is the user's home folder.
+# Dock, Finder and keyboard use the named mise sections; the rest go by domain.
+
+[bootstrap.macos.keyboard]
+key_repeat = 2
+initial_key_repeat = 15
+press_and_hold = false
+
+[bootstrap.macos.finder]
+show_all_files = true
+
+[bootstrap.macos.dock]
+orientation = "left"
+autohide = true
+autohide_delay = 0.0
+autohide_time_modifier = 0.3
+
+[bootstrap.macos.defaults]
+"com.apple.screencapture" = { location = "{{ env.HOME }}/Screenshots" }
+"com.apple.desktopservices" = { DSDontWriteNetworkStores = true }
+
+[bootstrap.macos.defaults.NSGlobalDomain]
+AppleShowAllExtensions = true
+AppleAccentColor = 1
+AppleHighlightColor = "1.000000 0.874510 0.701961 Orange"

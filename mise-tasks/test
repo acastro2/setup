@@ -1,0 +1,11 @@
+#!/usr/bin/env bun
+//MISE description="Run the harness tests"
+import { spawnSync } from "node:child_process";
+
+const harness = `${new URL("..", import.meta.url).pathname.replace(/\/$/, "")}/harness`;
+const result = spawnSync("bun", ["test"], { cwd: harness, stdio: "inherit" });
+if (result.error) {
+  console.error(result.error.message);
+  process.exit(1);
+}
+process.exit(result.status ?? 1);

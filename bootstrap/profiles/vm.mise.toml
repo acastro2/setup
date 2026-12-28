@@ -1,0 +1,23 @@
+# VM toolchains, copied to ~/.config/mise/config.toml by the mise phase.
+# LTS where a release line has one, latest stable elsewhere.
+# Per-project overrides go in .mise.toml or .tool-versions.
+# Verified selectors (mise docs, docs/lang/dotnet.md and tool scopes):
+#   node lts, dotnet lts (mise >= 2026.10.15), everything else latest.
+[tools]
+go         = "latest"
+node       = "lts"
+pnpm       = "latest"
+python     = "latest"
+dotnet     = "lts"
+opentofu   = "latest"
+bun        = "1.5.0"    # pinned: the harness runtime (alex-skills docs/specs/harness-evolution.md D11)
+"npm:@playwright/test" = "latest"   # Node CLI for codegen, trace viewer, ad-hoc
+"npm:@playwright/mcp"  = "latest"   # Microsoft's official Playwright MCP server
+"npm:ctx7"             = "latest"   # Context7 documentation CLI
+"npm:cf"               = "latest"   # Cloudflare unified CLI (replaces wrangler)
+"aqua:terraform-linters/tflint" = "latest"
+"pypi:git+https://github.com/databricks/unity-gateway" = "latest"   # Unity Gateway (ug, ucode)
+
+[settings]
+experimental = true
+python.github_attestations = false
