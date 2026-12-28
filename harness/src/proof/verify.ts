@@ -254,7 +254,11 @@ async function inWorktree<T>(
   cwd: string,
   rev: string,
   setup: (wt: string) => void,
-  body: (wt: string, runEnv: Record<string, string | undefined> | undefined, local: (c: string) => string) => Promise<T>,
+  body: (
+    wt: string,
+    runEnv: Record<string, string | undefined> | undefined,
+    local: (c: string) => string,
+  ) => Promise<T>,
 ): Promise<T> {
   const tmp = mkdtempSync(join(tmpdir(), "harness-verify-"))
   const wt = join(tmp, "wt")
