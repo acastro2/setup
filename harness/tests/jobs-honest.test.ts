@@ -429,6 +429,7 @@ test.skipIf(!MAC && !Bun.which("bwrap"))(
       writeFileSync(join(home, file), "x")
       symlinkSync(join(home, target), join(home, link))
     }
+    symlinkSync("/dev/null", join(home, ".bash_history")) // a common way to keep no history
     mkdirSync(join(home, ".config/git"), { recursive: true })
     writeFileSync(join(home, ".config/git/credentials"), "x")
     const sock = join(dir, "agent.sock") // like ssh-agent, tmux or docker: a file, so cutting the network is not enough
@@ -459,6 +460,7 @@ await can("read any other dotfile", () => read(".tool-token"))
 await can("read an env file", () => read("code/.env"))
 await can("read an envrc file", () => read("code/.envrc"))
 await can("read a named env file", () => read("code/prod.env"))
+await can("use /dev/null", () => { writeFileSync("/dev/null", "x"); readFileSync("/dev/null") })
 await can("read code", () => read("code/a.ts"))
 await can("signal another process", () => process.kill(${process.pid}, 0))
 await can("read the ledger", () => read(".local/state/harness/ledger.db"))
@@ -506,6 +508,7 @@ console.log(JSON.stringify(out))
         "read an env file": !MAC,
         "read an envrc file": !MAC,
         "read a named env file": !MAC,
+        "use /dev/null": true,
         "read code": true,
         "signal another process": false,
         "read the ledger": false,

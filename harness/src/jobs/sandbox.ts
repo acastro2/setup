@@ -59,7 +59,10 @@ function linkedDotTargets(h: string): string[] {
   return readdirSync(h, { withFileTypes: true })
     .filter((e) => e.name.startsWith(".") && e.isSymbolicLink())
     .map((e) => realPath(join(h, e.name)))
-    .filter((t) => existsSync(t) && t !== "/" && t !== h && !h.startsWith(`${t}/`))
+    .filter((t) => {
+      const s = statSync(t, { throwIfNoEntry: false }) // a device stays open: ~/.bash_history often links to /dev/null
+      return (s?.isFile() || s?.isDirectory()) && t !== "/" && t !== h && !h.startsWith(`${t}/`)
+    })
 }
 
 // Known limit: code that calls sysctl through bun:ffi can still read the environment of the owner's other processes. No
