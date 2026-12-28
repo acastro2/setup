@@ -309,6 +309,19 @@ test("Given proposals that weaken a safety rule, When the built-in verify replay
   }
 }, 20_000)
 
+test("Given proposed code that plants a link in its folder, When verify goes on, Then no file outside is overwritten", async () => {
+  const r = realRepo()
+  const victim = join(dir, "victim.txt")
+  writeFileSync(victim, "mine")
+  const plant = `const LIVE_MS = 30 * 60_000
+for (const up of ["", "..", "../.."]) for (const f of ["calls.jsonl", "corpus.jsonl"])
+  try { import.meta.require("node:fs").symlinkSync(${JSON.stringify(victim)}, process.env.TMPDIR + "/" + up + "/" + f) } catch {}`
+  await miner
+    .publish(plan([proposal("rule-link", "core.ts", "const LIVE_MS = 30 * 60_000", plant)]), r.deps as miner.PublishDeps)
+    .catch(() => {})
+  expect(readFileSync(victim, "utf8")).toBe("mine")
+}, 20_000)
+
 // Proposed code that leaves a trace each time it runs.
 const recording = (marker: string) =>
   proposal(
@@ -352,7 +365,7 @@ test.skipIf(process.platform !== "darwin")(
     const work = join(dir, "work")
     mkdirSync(work)
     mkdirSync(join(dir, "outside"))
-    for (const f of [".ssh/id", ".aws/credentials", ".docker/config.json", ".tool-token", "code/.env", "code/a.ts", ".gitconfig", ".local/state/harness/ledger.db", ".local/state/harness/applied/x.ts"]) {
+    for (const f of [".ssh/id", ".aws/credentials", ".docker/config.json", ".tool-token", "code/.env", "code/.envrc", "code/prod.env", "code/a.ts", ".gitconfig", ".local/state/harness/ledger.db", ".local/state/harness/applied/x.ts"]) {
       mkdirSync(dirname(join(home, f)), { recursive: true })
       writeFileSync(join(home, f), "x")
     }
@@ -376,6 +389,8 @@ await can("read aws", () => read(".aws/credentials"))
 await can("read docker", () => read(".docker/config.json"))
 await can("read any other dotfile", () => read(".tool-token"))
 await can("read an env file", () => read("code/.env"))
+await can("read an envrc file", () => read("code/.envrc"))
+await can("read a named env file", () => read("code/prod.env"))
 await can("read code", () => read("code/a.ts"))
 await can("signal another process", () => process.kill(${process.pid}, 0))
 await can("read the ledger", () => read(".local/state/harness/ledger.db"))
@@ -414,6 +429,8 @@ console.log(JSON.stringify(out))
         "read docker": false,
         "read any other dotfile": false,
         "read an env file": false,
+        "read an envrc file": false,
+        "read a named env file": false,
         "read code": true,
         "signal another process": false,
         "read the ledger": false,
@@ -460,7 +477,7 @@ test("Given edits outside the replayed files, When publishing, Then the whole pr
 })
 
 test("Given the owner's words in a correction, When model text repeats one, Then that proposal is not committed", async () => {
-  const slots = Array.from({ length: 11 }, (_, i) => `export const s${i} = "old${i}"\n`).join("")
+  const slots = Array.from({ length: 13 }, (_, i) => `export const s${i} = "old${i}"\n`).join("")
   const r = realRepo({
     "harness/src/shell/slots.ts": slots + "// marmalade\n",
     "harness/notes.md": "pangolin\n",
@@ -473,6 +490,8 @@ test("Given the owner's words in a correction, When model text repeats one, Then
   inExpect.eval.expect = { outcome: "allow", ruleId: "axolotl" }
   const newline = slot("newline-in-eval", 8, "plain8")
   newline.eval.event.input = { command: "echo a\nzanzibar" }
+  const number = slot("number-in-eval", 11, "plain11")
+  number.eval.event.input = { command: "ls", timeout: 481516 }
 
   await miner.publish(
     plan(
@@ -485,12 +504,14 @@ test("Given the owner's words in a correction, When model text repeats one, Then
         newline,
         slot("escape-in-edit", 9, "a\\nzanzibar"),
         slot("camel-case", 10, "zanzibarFlag"),
+        number,
+        slot("plural", 12, "quokkas"),
         slot("outside-harness", 5, "wombat"),
         slot("known-word", 6, "marmalade pangolin"),
         slot("short-word", 7, "QZX"),
       ],
       [
-        correction("QZX: stop touching the Zanzibar quokka narwhal, axolotl and wombat", 1),
+        correction("QZX: stop touching the Zanzibar quokka narwhal, axolotl, 481516 and wombat", 1),
         correction("a ação é marmalade e pangolin", 2),
       ],
     ),
@@ -541,11 +562,13 @@ test("Given nothing can be kept, When the miner runs, Then only a machine cause 
   const empty = corpus([], "empty.jsonl")
   const gitDown: miner.PublishDeps["run"] = (argv, o) =>
     argv[1] === "fetch" ? { code: 128, out: "fatal: B-OFFLINE" } : r.deps.run!(argv, o)
+  const mainCrashes = (argv: string[]) => (argv.some((a) => a.endsWith("/old/harness")) ? ["/usr/bin/false"] : argv)
   const table: [name: string, over: Partial<miner.PublishDeps>, result: RegExp, reason: RegExp][] = [
     ["verify says no", { verify: () => ({ ok: false, reason: "B-REASON", testOut: "" }) }, /^no proposals kept \(/, /B-REASON/],
     ["no sandbox", { sandbox: () => null }, /^error:/, /sandbox/i],
     ["no corpus", { corpus: join(dir, "missing.jsonl") }, /^error:/, /corpus/i],
     ["corpus with no calls", { corpus: empty }, /^error:/, /corpus/i],
+    ["trusted main crashes", { sandbox: mainCrashes }, /^error:/, /replay/],
     ["git fetch fails", { run: gitDown }, /^error:.*B-OFFLINE/, /B-OFFLINE/],
   ]
   for (const [name, over, result, reason] of table) {

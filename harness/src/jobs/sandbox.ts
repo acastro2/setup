@@ -53,6 +53,8 @@ function execAllowlist(): string[] {
   return [...paths]
 }
 
+// Known limit: code that calls sysctl through bun:ffi can still read the environment of the owner's other processes. No
+// profile rule stops it on macOS without stopping bun. It has no network, so the private report is the only way out.
 function macArgv(argv: string[], writable: string[]): string[] {
   const h = realPath(home())
   const writableReal = writable.map(realPath)
@@ -78,7 +80,7 @@ function macArgv(argv: string[], writable: string[]): string[] {
     `(allow file-write* ${[...writableReal.map(sub), lit("/dev/null"), lit("/dev/tty")].join(" ")})`,
     `(deny file-read-data (regex ${JSON.stringify(`^${h.replace(/[.+*?^$()[\]{}|\\]/g, "\\$&")}/\\.`)}) ${sub(`${h}/Library`)})`,
     `(allow file-read-data ${readable.map(sub).join(" ")})`,
-    '(deny file-read-data (regex "/\\\\.env($|\\\\.)"))',
+    '(deny file-read-data (regex "\\\\.env(rc)?($|\\\\.)"))',
     "(deny signal)",
     "(allow signal (target same-sandbox))",
     "(deny process-exec)",

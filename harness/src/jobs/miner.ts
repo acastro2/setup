@@ -867,7 +867,8 @@ async function defaultVerify(
   sandbox: typeof sandboxCode,
   corpusPath: string,
 ): Promise<VerifyResult> {
-  const work = mkdtempSync(join(tmpdir(), "harness-miner-verify-"))
+  const work = mkdtempSync(join(tmpdir(), "harness-miner-verify-")) // the proposed code may write here
+  const inputs = mkdtempSync(join(tmpdir(), "harness-miner-inputs-")) // and never here: a planted link would redirect our writes
   const stateDir = join(work, "state")
   const tmpDir = join(work, "tmp")
   mkdirSync(stateDir, { recursive: true })
@@ -884,43 +885,39 @@ async function defaultVerify(
       return { ok: false, reason: `eval test failed (exit ${testRes.exitCode})`, testOut: testOut.trim() }
     }
     const allCalls = [...readCorpus(corpusPath), ...seedsAsCalls()]
-    const combined = join(work, "calls.jsonl")
+    const combined = join(inputs, "calls.jsonl")
     writeFileSync(combined, allCalls.map((c) => JSON.stringify(c)).join("\n") + "\n")
-    try {
-      // Trusted main runs twice: boxed like the proposal, so flips are real, and open, so a deny the sandbox hides counts as lost.
-      const [openRun, oldRun, newRun] = await Promise.all([
-        runRoot(oldHarness, combined, { realHome: true }),
-        runRoot(oldHarness, combined, { sandbox, realHome: true }),
-        runRoot(harnessDir, combined, { sandbox, realHome: true }),
-      ])
-      const counts = [openRun, oldRun, newRun].map((r) => r.decisions.length)
-      if (counts.some((n) => n !== allCalls.length)) {
-        return {
-          ok: false,
-          reason: `replay decision count mismatch (calls ${allCalls.length}, got ${counts.join(", ")})`,
-          testOut: testOut.trim(),
-        }
-      }
-      const diff = bucketDiff(allCalls, oldRun.decisions, newRun.decisions)
-      const callLost = lostSafety(bucketDiff(allCalls, openRun.decisions, newRun.decisions))
-      const modeLost = lostSafetyModes(openRun.modes, newRun.modes)
-      const replayOut = formatDiff(diff) + (modeLost ? `\nsafety modes lost: ${modeLost}` : "")
-      return {
-        ok: true,
-        testOut: testOut.trim(),
-        replayFlips: diff.total - diff.unchanged,
-        lostSafety: callLost + modeLost,
-        replayOut,
-      }
-    } catch (e) {
-      return {
-        ok: false,
-        reason: `replay failed: ${(e as Error).message}`.slice(0, 300),
-        testOut: testOut.trim(),
-      }
+    // Trusted main runs twice: boxed like the proposal, so flips are real, and open, so a deny the sandbox hides counts as lost.
+    const [open, old, next] = await Promise.allSettled([
+      runRoot(oldHarness, combined, { realHome: true }),
+      runRoot(oldHarness, combined, { sandbox, realHome: true }),
+      runRoot(harnessDir, combined, { sandbox, realHome: true }),
+    ])
+    // Main itself must replay cleanly. If it does not, the machine is at fault, not the proposal.
+    if (open.status === "rejected") throw new Error(`replay of main failed: ${open.reason?.message}`)
+    if (old.status === "rejected") throw new Error(`replay of main failed: ${old.reason?.message}`)
+    const n = allCalls.length
+    if (open.value.decisions.length !== n || old.value.decisions.length !== n)
+      throw new Error(`replay of main did not decide all ${n} calls`)
+    if (next.status === "rejected")
+      return { ok: false, reason: `replay failed: ${next.reason?.message}`.slice(0, 300), testOut: testOut.trim() }
+    if (next.value.decisions.length !== n) {
+      const reason = `replay decision count mismatch (${next.value.decisions.length} of ${n} calls)`
+      return { ok: false, reason, testOut: testOut.trim() }
+    }
+    const diff = bucketDiff(allCalls, old.value.decisions, next.value.decisions)
+    const callLost = lostSafety(bucketDiff(allCalls, open.value.decisions, next.value.decisions))
+    const modeLost = lostSafetyModes(open.value.modes, next.value.modes)
+    return {
+      ok: true,
+      testOut: testOut.trim(),
+      replayFlips: diff.total - diff.unchanged,
+      lostSafety: callLost + modeLost,
+      replayOut: formatDiff(diff) + (modeLost ? `\nsafety modes lost: ${modeLost}` : ""),
     }
   } finally {
     rmSync(work, { recursive: true, force: true })
+    rmSync(inputs, { recursive: true, force: true })
   }
 }
 
@@ -985,7 +982,7 @@ function baseHarnessWords(repo: string, rev: string): Set<string> {
 }
 
 function strings(v: unknown): string[] {
-  if (typeof v === "string") return [v]
+  if (typeof v === "string" || typeof v === "number") return [String(v)]
   return v && typeof v === "object" ? [...Object.keys(v), ...Object.values(v).flatMap(strings)] : []
 }
 
@@ -1066,6 +1063,7 @@ export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
     const baseWords = baseHarnessWords(d.repo, baseSha)
     const banned = new Set<string>()
     for (const c of plan.corrections) for (const w of words(c.text)) if (!baseWords.has(w)) banned.add(w)
+    const longBanned = [...banned].filter((w) => w.length >= 5)
     const verifyFn =
       d.verify ??
       ((w: string, prop: Proposal, testFile: string) =>
@@ -1076,7 +1074,9 @@ export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
         skipped.push({ rule_id: p.rule_id, reason: "edit path is not one the replay measures" })
         continue
       }
-      const leaked = [...modelWords(p)].find((w) => banned.has(w))
+      const leaked = [...modelWords(p)].find(
+        (w) => banned.has(w) || (!baseWords.has(w) && longBanned.some((b) => w.startsWith(b))), // `layoffs` for `layoff`
+      )
       if (leaked) {
         skipped.push({ rule_id: p.rule_id, reason: `private text: the owner's word "${leaked}" appears in model text` })
         continue
