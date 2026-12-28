@@ -135,3 +135,62 @@ describe("the OpenCode path denies the same shapes", () => {
     }
   })
 })
+
+// The permission event has no top-level id: the tool call is `source.id`. Reading `id` judged the pieces again, without
+// the workdir, so a commit in a worktree was denied as a main-checkout write (OpenCode 2.6.7).
+describe("a shell call is judged once, with its workdir", () => {
+  const pieces = ["git add -A", "git commit -m fix"]
+  const source = (id: string) => ({ type: "tool", messageID: "m1", id })
+  const scratchRoots = process.env.HARNESS_SCRATCH_ROOTS
+  let main: string
+  let worktree: string
+
+  beforeEach(() => {
+    process.env.HARNESS_SCRATCH_ROOTS = join(dir, "scratch") // else the temp repo counts as scratch, never a main checkout
+    main = join(dir, "main")
+    worktree = join(dir, "wt")
+    mkdirSync(main)
+    const git = (...args: string[]) => {
+      const c = ["user.name=t", "user.email=t@t", "commit.gpgsign=false", "core.hooksPath=/dev/null"]
+      const r = Bun.spawnSync(["git", ...c.flatMap((v) => ["-c", v]), ...args], { cwd: main })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+    }
+    git("init", "-b", "main")
+    git("commit", "--allow-empty", "-m", "init")
+    git("worktree", "add", "-b", "feat", worktree)
+  })
+
+  afterEach(() => {
+    if (scratchRoots === undefined) delete process.env.HARNESS_SCRATCH_ROOTS
+    else process.env.HARNESS_SCRATCH_ROOTS = scratchRoots
+  })
+
+  // One plugin instance for both hooks, as in OpenCode: execute.before allows call c1 in the worktree.
+  async function allowedInWorktree() {
+    const { hooks, dispose } = await load(main)
+    const input = { command: pieces.join(" && "), workdir: worktree }
+    await hooks["execute.before"]({ tool: "shell", sessionID: "oc-guard", id: "c1", input })
+    const evaluate = async (resources: string[], from?: ReturnType<typeof source>) => {
+      const e: any = { sessionID: "oc-guard", action: "shell", resources, source: from }
+      await hooks.evaluate(e)
+      return { effect: e.effect, message: e.message }
+    }
+    return { evaluate, dispose }
+  }
+
+  test("Given an allowed worktree commit, when evaluate asks about that call, then it is not denied", async () => {
+    const { evaluate, dispose } = await allowedInWorktree()
+    expect(await evaluate(pieces, source("c1"))).toEqual({ effect: undefined, message: undefined })
+    dispose()
+  })
+
+  test("Given an allowed call, when evaluate asks about another call or none, then the pieces are judged", async () => {
+    const { evaluate, dispose } = await allowedInWorktree()
+    const denied = (why: string) => ({ effect: "deny", message: expect.stringContaining(why) })
+    expect(await evaluate([pieces[0]!, RM], source("c2"))).toEqual(denied("Recursive delete"))
+    expect(await evaluate([pieces[0]!, RM])).toEqual(denied("Recursive delete"))
+    // The same pieces under another call are judged in the main checkout, so the skip above is what allows them.
+    expect(await evaluate(pieces, source("c2"))).toEqual(denied("worktree_new"))
+    dispose()
+  })
+})
