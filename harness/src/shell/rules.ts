@@ -1,6 +1,5 @@
 // Shell guard rules (spec: Phase 1 Guard rules, D5, D31, D36, D37, D72). Pure functions.
 // The guard stops agent mistakes, not a hostile agent (D72).
-import { realpathSync } from "node:fs"
 import { posix as path } from "node:path"
 import {
   GH_API_WRITE_METHODS,
@@ -21,7 +20,15 @@ import {
   prReviewApproves,
 } from "./gh"
 import { AGENT_CLIS, INLINE_FLAG, INTERP_CODE, parse, unresolvedExec, type Dirs, type Parsed } from "./parse"
-import { CONFIG_MSG, LEDGER_MSG, inside, isHarnessConfigPath, isLedgerPath } from "./paths"
+import {
+  CONFIG_MSG,
+  LEDGER_MSG,
+  inside,
+  isHarnessConfigPath,
+  isLedgerPath,
+  realpathOrNull,
+  withPathMemo,
+} from "./paths"
 
 export interface ShellCtx {
   cwd: string
@@ -124,14 +131,12 @@ function realOf(p: string, follow = true): string {
   let cur = follow ? p : path.dirname(p)
   if (!follow) tail.push(path.basename(p))
   for (let i = 0; i < 64; i++) {
-    try {
-      return path.join(realpathSync(cur), ...tail.reverse())
-    } catch {
-      const up = path.dirname(cur)
-      if (up === cur) return p
-      tail.push(path.basename(cur))
-      cur = up
-    }
+    const real = realpathOrNull(cur)
+    if (real !== null) return path.join(real, ...tail.reverse())
+    const up = path.dirname(cur)
+    if (up === cur) return p
+    tail.push(path.basename(cur))
+    cur = up
   }
   return p
 }
@@ -2333,6 +2338,10 @@ function localIac(P: Parsed): boolean {
 // ---- entry ----
 
 export function checkShell(line: string, ctx: ShellCtx): ShellHit | null {
+  return withPathMemo(() => checkLine(line, ctx))
+}
+
+function checkLine(line: string, ctx: ShellCtx): ShellHit | null {
   const P = parse(line)
   let W: Writes | null = null
   const writesOf = () => (W ??= writes(P))

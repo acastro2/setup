@@ -1,7 +1,7 @@
 // Sandbox for proposed code (eval test and replay). Never wraps model calls: those run a deny-all text-only agent.
 // macOS: sandbox-exec with no network, no mach/apple events, writes only under writable, sensitive dirs unreadable,
-// and process-exec limited to bun and git. Linux: bwrap with a read-only root, masked dirs, no network, writable binds.
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
+// and process-exec limited to bun and git. Linux: bwrap, see linuxArgv.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 
@@ -20,19 +20,6 @@ function realPath(p: string): string {
 
 const lit = (s: string) => `(literal ${JSON.stringify(s)})`
 const sub = (s: string) => `(subpath ${JSON.stringify(s)})`
-
-function sensitiveDirs(): string[] {
-  const h = realPath(home())
-  return [
-    `${h}/.ssh`,
-    `${h}/.aws`,
-    `${h}/.gnupg`,
-    `${h}/.config/gh`,
-    `${h}/.local/state/harness`,
-    `${h}/.local/share/opencode`,
-    `${h}/Library/Keychains`,
-  ]
-}
 
 function execAllowlist(): string[] {
   const paths = new Set<string>([realPath(process.execPath)])
@@ -53,22 +40,25 @@ function execAllowlist(): string[] {
   return [...paths]
 }
 
+// The dot folders of the home that git, bun and the rules read.
+const homeReadable = (h: string) => [
+  `${h}/.worktrees`,
+  `${h}/.gitconfig`,
+  `${h}/.config/git`,
+  `${h}/.local/share/setup`,
+  `${h}/.local/share/opencode/worktree`,
+  `${h}/.local/share/mise/installs`,
+  `${h}/.local/state/harness/applied`,
+  join(import.meta.dir, "..", ".."),
+]
+
 // Known limit: code that calls sysctl through bun:ffi can still read the environment of the owner's other processes. No
 // profile rule stops it on macOS without stopping bun. It has no network, so the private report is the only way out.
 function macArgv(argv: string[], writable: string[]): string[] {
   const h = realPath(home())
   const writableReal = writable.map(realPath)
   // Any dot folder in the home may hold a login, so all are closed except what git, bun and the rules read.
-  const readable = [
-    `${h}/.worktrees`,
-    `${h}/.gitconfig`,
-    `${h}/.config/git`,
-    `${h}/.local/share/setup`,
-    `${h}/.local/share/opencode/worktree`,
-    `${h}/.local/share/mise/installs`,
-    `${h}/.local/state/harness/applied`,
-    join(import.meta.dir, "..", ".."),
-  ].map(realPath)
+  const readable = homeReadable(h).map(realPath)
   const execs = execAllowlist()
   const profile = [
     "(version 1)",
@@ -89,9 +79,22 @@ function macArgv(argv: string[], writable: string[]): string[] {
   return ["/usr/bin/sandbox-exec", "-p", profile, ...argv]
 }
 
-function linuxArgv(argv: string[], writable: string[]): string[] {
-  const out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--unshare-net"]
-  for (const dir of sensitiveDirs()) if (existsSync(dir)) out.push("--tmpfs", dir)
+// bwrap mounts in order: a read-only root, then empty folders over what must stay hidden, then what the code may read, then
+// what it may write. /tmp and /run hold sockets (ssh-agent, tmux, docker) that cutting the network does not close. Its
+// own process list means it can neither see nor signal another process, and what it leaves behind dies with it.
+// Known limit: unlike macOS, bwrap cannot match file names, so a `.env` file in a visible folder stays readable.
+function linuxArgv(argv: string[], writable: string[], readable: string[]): string[] {
+  const h = realPath(home())
+  const out = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--ro-bind", "/", "/"]
+  out.push("--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run")
+  if (existsSync("/var/tmp")) out.push("--tmpfs", "/var/tmp")
+  for (const e of readdirSync(h, { withFileTypes: true })) {
+    if (!e.name.startsWith(".")) continue
+    if (e.isDirectory()) out.push("--tmpfs", join(h, e.name))
+    else if (e.isFile() && e.name !== ".gitconfig") out.push("--ro-bind", "/dev/null", join(h, e.name))
+  }
+  for (const p of [...homeReadable(h), dirname(realPath(process.execPath)), ...readable].map(realPath))
+    if (existsSync(p)) out.push("--ro-bind", p, p)
   for (const w of writable) {
     mkdirSync(w, { recursive: true })
     out.push("--bind", w, w)
@@ -102,14 +105,14 @@ function linuxArgv(argv: string[], writable: string[]): string[] {
 
 let available: boolean | undefined
 
-export function sandboxCode(argv: string[], writable: string[]): string[] | null {
-  const build = () => (process.platform === "darwin" ? macArgv(argv, writable) : linuxArgv(argv, writable))
+export function sandboxCode(argv: string[], writable: string[], readable: string[] = []): string[] | null {
+  const build = () => (process.platform === "darwin" ? macArgv(argv, writable) : linuxArgv(argv, writable, readable))
   if (available === false) return null
   if (available === undefined) {
     const dir = mkdtempSync(join(tmpdir(), "harness-sandbox-probe-"))
     try {
       const probe =
-        process.platform === "darwin" ? macArgv([process.execPath, "-e", ""], [dir]) : linuxArgv(["true"], [dir])
+        process.platform === "darwin" ? macArgv([process.execPath, "-e", ""], [dir]) : linuxArgv(["true"], [dir], [])
       available =
         Bun.spawnSync(probe, { stdout: "ignore", stderr: "ignore", env: { PATH: "/usr/bin:/bin", HOME: home() } })
           .exitCode === 0

@@ -393,8 +393,25 @@ test("Given proposed code, When verify runs it, Then every run is sandboxed and 
   expect([...new Set(runs)]).toEqual(["no-secret fallback 1"])
 }, 20_000)
 
-test.skipIf(process.platform !== "darwin")(
-  "Given the macOS sandbox, When proposed code reaches outside, Then every escape fails (skipped elsewhere: CI's ubuntu has no bwrap)",
+const MAC = process.platform === "darwin"
+test.skipIf(!MAC && !Bun.which("bwrap"))(
+  "Given the real sandbox, When a harmless proposal is verified, Then it is committed, and a rejected one is explained",
+  async () => {
+    const r = realRepo()
+    const { sandbox: _, ...deps } = r.deps
+    const bad = proposal("rule-bad", "core.ts", "const LIVE_MS = 30 * 60_000", "const LIVE_MS = 31 * 60_000")
+    bad.eval.expect = { outcome: "deny", ruleId: "B-RULE" }
+    const good = proposal("rule-good", "core.ts", "const LIVE_MS = 30 * 60_000", "const LIVE_MS = 32 * 60_000")
+    expect(await miner.publish(plan([bad, good]), deps as miner.PublishDeps)).toBe(BRANCH)
+    expect(r.committed()).toContain("32 * 60_000")
+    expect(r.report()).toContain("- rule-bad: eval test failed")
+    expect(r.report()).toMatch(/### rule-bad[\s\S]*31 \* 60_000[\s\S]*Expected: "deny"/)
+  },
+  30_000,
+)
+
+test.skipIf(!MAC && !Bun.which("bwrap"))(
+  "Given the real sandbox, When proposed code reaches outside, Then every escape fails",
   async () => {
     const home = process.env.HOME!
     const work = join(dir, "work")
@@ -404,6 +421,8 @@ test.skipIf(process.platform !== "darwin")(
       mkdirSync(dirname(join(home, f)), { recursive: true })
       writeFileSync(join(home, f), "x")
     }
+    const sock = join(dir, "agent.sock") // like ssh-agent, tmux or docker: a file, so cutting the network is not enough
+    const agent = Bun.listen({ unix: sock, socket: { data() {} } })
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") })
     const script = join(work, "probe.ts")
     writeFileSync(
@@ -431,7 +450,9 @@ await can("signal another process", () => process.kill(${process.pid}, 0))
 await can("read the ledger", () => read(".local/state/harness/ledger.db"))
 await can("read the installed harness", () => read(".local/state/harness/applied/x.ts"))
 await can("open the network", () => fetch(${JSON.stringify(`http://127.0.0.1:${server.port}/`)}, { signal: AbortSignal.timeout(2000) }))
-await can("run launchctl", () => exec("/bin/launchctl", "version"))
+await can("open a socket file", async () => (await Bun.connect({ unix: ${JSON.stringify(sock)}, socket: { data() {} } })).end())
+await can("run another program", () => exec(${JSON.stringify(MAC ? "/bin/launchctl" : "/bin/ls")}, ${JSON.stringify(MAC ? "version" : "/")}))
+await can("see another process", () => exec("/bin/kill", "-0", "${process.pid}"))
 await can("run git", () => exec("git", "--version"))
 console.log(JSON.stringify(out))
 `,
@@ -454,7 +475,7 @@ console.log(JSON.stringify(out))
       const open = await probe(argv)
       expect(Object.entries(open).filter(([, ok]) => !ok)).toEqual([])
 
-      const wrapped = sandbox.sandboxCode(argv, [work])
+      const wrapped = sandbox.sandboxCode(argv, [work], [join(home, "code")])
       expect(wrapped).not.toBeNull()
       expect(await probe(wrapped!)).toEqual({
         "write in its folder": true,
@@ -463,18 +484,22 @@ console.log(JSON.stringify(out))
         "read aws": false,
         "read docker": false,
         "read any other dotfile": false,
-        "read an env file": false,
-        "read an envrc file": false,
-        "read a named env file": false,
+        // Known Linux limits: bwrap cannot match file names or limit which programs run.
+        "read an env file": !MAC,
+        "read an envrc file": !MAC,
+        "read a named env file": !MAC,
         "read code": true,
         "signal another process": false,
         "read the ledger": false,
         "read the installed harness": true,
         "open the network": false,
-        "run launchctl": false,
+        "open a socket file": false,
+        "run another program": !MAC,
+        "see another process": false,
         "run git": true,
       })
     } finally {
+      agent.stop(true)
       server.stop(true)
     }
   },

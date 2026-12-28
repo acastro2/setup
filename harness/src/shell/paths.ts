@@ -12,6 +12,40 @@ export interface PathHit {
   message: string
 }
 
+// One guard check resolves the same paths many times. On macOS a missing path under /home (an automount) costs about
+// 11 ms per lookup, which added up to 4 s for one command. Lookups are remembered for one synchronous check only.
+let memo: Map<string, string | null> | null = null
+export function withPathMemo<T>(fn: () => T): T {
+  if (memo) return fn()
+  memo = new Map()
+  try {
+    return fn()
+  } finally {
+    memo = null
+  }
+}
+function remember(key: string, look: () => string | null): string | null {
+  const hit = memo?.get(key)
+  if (hit !== undefined) return hit
+  // Nothing exists below a path that does not resolve.
+  if (memo) {
+    const kind = key.slice(0, key.indexOf(":") + 1)
+    for (let up = path.dirname(key.slice(kind.length)); up !== path.dirname(up); up = path.dirname(up))
+      if (memo.get(`real:${up}`) === null) return null
+  }
+  let v: string | null
+  try {
+    v = look()
+  } catch {
+    v = null
+  }
+  memo?.set(key, v)
+  return v
+}
+// The path with every symlink followed, or null when it does not exist.
+export const realpathOrNull = (p: string) => remember(`real:${p}`, () => realpathSync(p))
+const linkTarget = (p: string) => remember(`link:${p}`, () => (lstatSync(p).isSymbolicLink() ? readlinkSync(p) : null))
+
 export function inside(p: string, root: string): boolean {
   return p === root || p.startsWith(root === "/" ? "/" : root + "/")
 }
@@ -35,21 +69,18 @@ function resolveSymlinks(p: string): string {
   let cur = p
   let hops = 0
   for (let i = 0; i < 64; i++) {
-    try {
-      return path.join(realpathSync(cur), ...tail.reverse())
-    } catch {
-      try {
-        if (lstatSync(cur).isSymbolicLink() && hops < 16) {
-          hops++
-          cur = path.resolve(path.dirname(cur), readlinkSync(cur))
-          continue
-        }
-      } catch {}
-      const up = path.dirname(cur)
-      if (up === cur) return p
-      tail.push(path.basename(cur))
-      cur = up
+    const real = realpathOrNull(cur)
+    if (real !== null) return path.join(real, ...tail.reverse())
+    const target = linkTarget(cur)
+    if (target !== null && hops < 16) {
+      hops++
+      cur = path.resolve(path.dirname(cur), target)
+      continue
     }
+    const up = path.dirname(cur)
+    if (up === cur) return p
+    tail.push(path.basename(cur))
+    cur = up
   }
   return p
 }
