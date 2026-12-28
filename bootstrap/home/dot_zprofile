@@ -1,4 +1,4 @@
-# Zsh login-shell config, managed by chezmoi.
+# Zsh login-shell config, managed by mise dot.
 # Loaded once per new shell by login shells (Rex starts one per tab).
 
 # Kiro CLI pre block. Keep at the top of this file.

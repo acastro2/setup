@@ -43,5 +43,5 @@ Agent conversation state that must survive a move to a new machine.
 _Avoid_: history, state
 
 **Dotfiles**:
-The home-directory files that chezmoi renders from `home/`.
+The home-directory files that `mise dot` copies from `home/`, as listed in `home/mise.toml`.
 _Avoid_: config, shell config

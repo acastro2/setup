@@ -7,7 +7,6 @@ brew "git"
 brew "gh"
 brew "carapace"
 brew "starship"        # cross-shell prompt
-brew "chezmoi"         # dotfiles
 brew "fzf"
 brew "jq"
 brew "yq"
@@ -29,7 +28,7 @@ brew "lima"            # VM for coding agents; sized by the vm phase from this M
 brew "restic"          # encrypted copy of the VM (den vm backup)
 brew "shellcheck"
 brew "mkcert"           # one local CA for the harness page (https://localhost:4317)
-brew "mise"             # pins Bun 1.5.0 for the harness (mise in the VM, host-mise on the Mac)
+brew "mise"             # dotfiles (mise dot), and pins Bun 1.5.0 for the harness (mise in the VM, host-mise on the Mac)
 tap "openclaw/tap"
 brew "peekaboo"        # screenshots and screen inspection
 brew "pam-reattach"    # Touch ID for sudo inside tmux and ssh

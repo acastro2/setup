@@ -9,7 +9,6 @@ brew "gh"
 brew "zsh"             # Linux distros may not ship zsh
 brew "carapace"
 brew "starship"        # cross-shell prompt
-brew "chezmoi"         # dotfiles
 brew "fzf"
 brew "jq"
 brew "yq"
@@ -26,7 +25,7 @@ brew "asdf"
 brew "mkcert"           # harness page cert, from the CA the Mac copies in
 
 # ── Toolchains and platform ────────────────────────────────────────────
-brew "mise"            # toolchain manager (Go, Node, Python, tflint, ...)
+brew "mise"            # dotfiles (mise dot) and toolchains (Go, Node, Python, tflint, ...)
 brew "llhttp"          # mise Node dep — prevent brew cleanup from breaking node
 brew "kubectl"
 brew "k9s"

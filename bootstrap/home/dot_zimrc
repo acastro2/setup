@@ -1,4 +1,4 @@
-# Zim module configuration managed by chezmoi.
+# Zim module configuration managed by mise dot.
 # Docs: https://zimfw.sh/docs/modules/
 
 # Sets sane Zsh built-in environment options.

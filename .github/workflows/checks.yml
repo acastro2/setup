@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -63,14 +68,25 @@ jobs:
           shellcheck bin/* clients/claude/hooks/run scripts/*.sh
           shellcheck -S warning bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Zsh syntax check (zsh -n)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+          for f in bootstrap/home/dot_*; do zsh -n "$f"; done
 
-      - name: Workflow security scan (zizmor)
-        run: uvx zizmor@1.33.1 --no-progress --offline .github
+      - name: Workflow lint and security scan (arbitre)
+        run: |
+          ARBITRE_VERSION=3.1.0
+          # SHA-256 of the linux_amd64 asset, from the digest in
+          # `gh api repos/jdx/arbitre/releases/tags/v3.1.0`.
+          ARBITRE_SHA256=158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9
+          curl -sSfL -o /tmp/arbitre.tar.gz "https://github.com/jdx/arbitre/releases/download/v${ARBITRE_VERSION}/arbitre_${ARBITRE_VERSION}_linux_amd64.tar.gz"
+          echo "${ARBITRE_SHA256}  /tmp/arbitre.tar.gz" | sha256sum -c -
+          tar -xz -C /tmp -f /tmp/arbitre.tar.gz arbitre
+          /tmp/arbitre --no-online
 
   harness:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GIT_AUTHOR_NAME: CI
       GIT_AUTHOR_EMAIL: ci@example.com
@@ -112,6 +128,7 @@ jobs:
 
   skills:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: skills
@@ -150,6 +167,7 @@ jobs:
 
   skill-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
