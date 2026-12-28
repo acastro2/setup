@@ -22,6 +22,11 @@ import { digestOf, type Bundle, type Rerun, type Verdict, type Verified } from "
 
 const TIMEOUT_MS = 10 * 60 * 1000
 const TAIL_LINES = 40
+const BASE_CHECK_TIMEOUT_MS = 120 * 1000
+const baseCheckTimeoutMs = () => {
+  const n = Number(process.env.HARNESS_BASE_CHECK_TIMEOUT_MS)
+  return Number.isFinite(n) && n > 0 ? n : BASE_CHECK_TIMEOUT_MS
+}
 
 // Keep in sync with the `general` deny list in ~/.config/opencode/opencode.jsonc.
 export const TEST_GLOBS = [
@@ -41,6 +46,8 @@ export const TEST_GLOBS = [
   "**/*.tftest.hcl",
 ]
 
+const TEST_MATCHERS = TEST_GLOBS.map((g) => new Bun.Glob(g))
+
 export interface VerifyOpts {
   session: string
   cwd: string
@@ -58,7 +65,8 @@ export interface VerifyOpts {
 }
 
 export function git(cwd: string, ...args: string[]): { code: number; out: string; err: string } {
-  const p = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" })
+  // Without quotepath=false git escapes non-ASCII paths (`"caf\303\251.md"`), and no doc or test glob matches them.
+  const p = Bun.spawnSync(["git", "-c", "core.quotepath=false", ...args], { cwd, stdout: "pipe", stderr: "pipe" })
   return { code: p.exitCode ?? 1, out: p.stdout.toString(), err: p.stderr.toString() }
 }
 
@@ -203,7 +211,12 @@ function repoVerify(root: string): string | null {
   return null
 }
 
-async function runCommand(command: string, cwd: string, env?: Record<string, string | undefined>): Promise<Rerun> {
+async function runCommand(
+  command: string,
+  cwd: string,
+  env?: Record<string, string | undefined>,
+  timeoutMs = TIMEOUT_MS,
+): Promise<{ rerun: Rerun; timedOut: boolean }> {
   const dir = mkdtempSync(join(tmpdir(), "harness-run-"))
   const file = join(dir, "out")
   // Output goes to a file, not a pipe: a child that outlives a timeout cannot hold the read open.
@@ -215,20 +228,52 @@ async function runCommand(command: string, cwd: string, env?: Record<string, str
       stdin: "ignore",
       stdout: fd,
       stderr: fd,
-      timeout: TIMEOUT_MS,
+      timeout: timeoutMs,
       killSignal: "SIGKILL",
     })
     const code = await p.exited
     const timedOut = p.signalCode === "SIGKILL"
     closeSync(fd)
     const tail = lines(readFileSync(file, "utf8")).slice(-TAIL_LINES).join("\n")
+    const mins = timeoutMs / 60000
+    const label = Number.isInteger(mins) && mins >= 1 ? `${mins} minutes` : `${Math.round(timeoutMs)} ms`
     return {
-      command,
-      exit: timedOut ? 124 : (code ?? 1),
-      tail: timedOut ? `${tail}\n[timed out after 10 minutes]`.trim() : tail,
+      rerun: {
+        command,
+        exit: timedOut ? 124 : (code ?? 1),
+        tail: timedOut ? `${tail}\n[timed out after ${label}]`.trim() : tail,
+      },
+      timedOut,
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function inWorktree<T>(
+  cwd: string,
+  rev: string,
+  setup: (wt: string) => void,
+  body: (wt: string, runEnv: Record<string, string | undefined> | undefined, local: (c: string) => string) => Promise<T>,
+): Promise<T> {
+  const tmp = mkdtempSync(join(tmpdir(), "harness-verify-"))
+  const wt = join(tmp, "wt")
+  try {
+    gitOk(cwd, "worktree", "add", "--detach", wt, rev)
+    setup(wt)
+    const binDirs = linkDeps(cwd, wt)
+    const runEnv = binDirs.length
+      ? { ...process.env, PATH: [...binDirs, process.env.PATH ?? ""].filter(Boolean).join(":") }
+      : undefined
+    // A command that names the source folder (`cd <worktree> && bun test`) must run in this copy of the recorded sha,
+    // not in the live folder, which may change while it runs (seen live 2026-11-28). Longest path first.
+    const top = git(cwd, "rev-parse", "--show-toplevel").out.trim() || cwd
+    const homes = [...new Set([top, realOr(top)])].sort((a, b) => b.length - a.length)
+    const local = (c: string) => homes.reduce((s, h) => s.split(h).join(wt), c)
+    return await body(wt, runEnv, local)
+  } finally {
+    git(cwd, "worktree", "remove", "--force", wt)
+    rmSync(tmp, { recursive: true, force: true })
   }
 }
 
@@ -423,7 +468,7 @@ export async function verify(db: Database, opts: VerifyOpts): Promise<Bundle> {
   // No sha, so push-gate never matches this bundle; stop-proof accepts it.
   if (git(o.cwd, "rev-parse", "--is-inside-work-tree").code !== 0) {
     const reruns: Rerun[] = []
-    for (const c of o.commands) reruns.push({ ...(await runCommand(c, o.cwd)), command: c })
+    for (const c of o.commands) reruns.push({ ...(await runCommand(c, o.cwd)).rerun, command: c })
     const verified = verdictOf(true, reruns, o.commands)
     return store(db, o, "", verified.verdict, { base_sha: null, head_sha: null, no_git: true, cwd: o.cwd }, verified)
   }
@@ -505,34 +550,77 @@ export async function verify(db: Database, opts: VerifyOpts): Promise<Bundle> {
     }
   }
 
-  const tmp = mkdtempSync(join(tmpdir(), "harness-verify-"))
-  const wt = join(tmp, "wt")
   const reruns: Rerun[] = []
-  try {
-    gitOk(o.cwd, "worktree", "add", "--detach", wt, head)
-    if (base && restore.length) gitOk(wt, "checkout", base, "--", ...restore)
-    if (base && hasBaseExecVerify(o.cwd, base) && !intended.has("verify")) gitOk(wt, "checkout", base, "--", "verify")
-    for (const f of drop) rmSync(join(wt, f), { force: true })
-    const binDirs = linkDeps(o.cwd, wt)
-    const runEnv = binDirs.length
-      ? { ...process.env, PATH: [...binDirs, process.env.PATH ?? ""].filter(Boolean).join(":") }
-      : undefined
-    const commands = [...o.commands]
-    const committed = base ? repoVerifyAtRev(o.cwd, base) : repoVerify(wt)
-    if (committed && !commands.includes(committed)) commands.push(committed)
-    // A command that names the source folder (`cd <worktree> && bun test`) must run in this copy of the recorded sha,
-    // not in the live folder, which may change while it runs (seen live 2026-11-28). Longest path first.
-    const top = git(o.cwd, "rev-parse", "--show-toplevel").out.trim() || o.cwd
-    const homes = [...new Set([top, realOr(top)])].sort((a, b) => b.length - a.length)
-    const local = (c: string) => homes.reduce((s, h) => s.split(h).join(wt), c)
-    for (const c of commands) reruns.push({ ...(await runCommand(local(c), wt, runEnv)), command: c })
-  } finally {
-    git(o.cwd, "worktree", "remove", "--force", wt)
-    rmSync(tmp, { recursive: true, force: true })
-  }
+  const commands = [...o.commands]
+  await inWorktree(
+    o.cwd,
+    head,
+    (wt) => {
+      if (base && restore.length) gitOk(wt, "checkout", base, "--", ...restore)
+      if (base && hasBaseExecVerify(o.cwd, base) && !intended.has("verify")) gitOk(wt, "checkout", base, "--", "verify")
+      for (const f of drop) rmSync(join(wt, f), { force: true })
+    },
+    async (wt, runEnv, local) => {
+      const committed = base ? repoVerifyAtRev(o.cwd, base) : repoVerify(wt)
+      if (committed && !commands.includes(committed)) commands.push(committed)
+      for (const c of commands) reruns.push({ ...(await runCommand(local(c), wt, runEnv)).rerun, command: c })
+    },
+  )
 
   const configChanged = base ? changedRunnerConfigs(o.cwd, base, head) : []
   const verified = verdictOf(clean, reruns, o.commands, configChanged)
+
+  if (verified.verdict === "green" && base && base !== head) {
+    let status: "passes" | "discriminates" | "timeout" | "error" | "skipped" = "skipped"
+    let n = 0
+    const baseCommands = o.commands.filter((c) => !isTrivial(c))
+    const hasCodeChange = changed.some((f) => !isDocPath(f) && !TEST_MATCHERS.some((m) => m.match(f)))
+    if (hasCodeChange && baseCommands.length) {
+      n = baseCommands.length
+      try {
+        const copies: string[] = o.testGlobs?.length
+          ? did.tests_changed.filter((f: string) => intended.has(f))
+          : did.tests_changed
+        const present = copies.filter((f) => did.test_hashes[f]?.head !== null)
+        const removed = copies.filter((f) => did.test_hashes[f]?.head === null)
+        const deadline = Date.now() + baseCheckTimeoutMs()
+        status = "passes"
+        await inWorktree(
+          o.cwd,
+          base,
+          (wt) => {
+            if (present.length) gitOk(wt, "checkout", head, "--", ...present)
+            for (const f of removed) rmSync(join(wt, f), { force: true })
+          },
+          async (wt, runEnv, local) => {
+            for (const c of baseCommands) {
+              const remaining = deadline - Date.now()
+              if (remaining <= 0) {
+                status = "timeout"
+                return
+              }
+              const r = await runCommand(local(c), wt, runEnv, remaining)
+              if (r.timedOut) {
+                status = "timeout"
+                return
+              }
+              if (r.rerun.exit !== 0) {
+                status = "discriminates"
+                return
+              }
+            }
+          },
+        )
+      } catch {
+        status = "error"
+      }
+    }
+    did.base_check = { status, commands: n }
+    if (status === "passes") {
+      const line = `old-code check: all ${n} acceptance command(s) also pass without this change, so green does not show the change works (expected for a refactor)`
+      o = { ...o, knownGaps: [o.knownGaps, line].filter(Boolean).join("\n") }
+    }
+  }
   return store(db, o, head, verified.verdict, did, verified)
 }
 
