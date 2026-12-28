@@ -331,7 +331,7 @@ trusts the config, sets `GITHUB_TOKEN` from `gh` when empty, and runs
 profile pins host runtimes; the work profile pins only Bun 1.5.0. The VM list
 includes Unity Gateway as a pypi git tool. It follows GitHub release tags (the
 old uv install followed the default branch), and each `mise` phase run upgrades
-it. The first run removes the old uv unity-gateway copy. `den doctor` host drift reads the active profile
+it, or warns and keeps the installed one when it cannot check for releases. The first run removes the old uv unity-gateway copy. `den doctor` host drift reads the active profile
 mise file and treats its declared tools as declared.
 
 ## macOS defaults (lib/phases/26-macos-defaults.sh)

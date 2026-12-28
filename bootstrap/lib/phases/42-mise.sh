@@ -47,9 +47,10 @@ den_mise_apply() {
   mise trust "$dotfiles/mise.toml" >/dev/null 2>&1 || ui_warn "mise trust failed; a shell may ask to trust the config"
   mise trust "$dotfiles/mise.$env.toml" >/dev/null 2>&1 || ui_warn "mise trust failed; a shell may ask to trust the config"
   # Name the target: a bare apply also writes the [dotfiles] of the global mise
-  # config, which have no backup here. Load the new file as the global config: a
-  # broken old one would stop mise from replacing it.
-  if ! out=$(MISE_GLOBAL_CONFIG_FILE="$src" mise -E "$env" -C "$dotfiles" dot apply --yes "$cfg" 2>&1); then
+  # config, which have no backup here. Load the new file as the global config and
+  # ignore the old one, which mise also finds as a parent of the repo: a broken
+  # one would stop mise from replacing it.
+  if ! out=$(MISE_GLOBAL_CONFIG_FILE="$src" MISE_IGNORED_CONFIG_PATHS="$cfg" mise -E "$env" -C "$dotfiles" dot apply --yes "$cfg" 2>&1); then
     ui_err "mise dot apply failed"
     printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /' >&2 || true
     den_fail "mise dot apply failed" "resolve the file mise names, then run den up --only=$phase"
@@ -79,6 +80,7 @@ den_mise_apply() {
 }
 
 phase_mise() {
+  local out=""
   den_mise_apply vm "${DEN_ROOT:-}/profiles/vm.mise.toml" mise \
     "no mise pins for the VM" \
     "restore profiles/vm.mise.toml in the den repo, then run den up --only=mise"
@@ -86,8 +88,13 @@ phase_mise() {
   # mise install keeps an installed version that satisfies "latest", so ask for
   # the newest release here.
   ui_step "updating Unity Gateway"
-  mise upgrade "pypi:git+https://github.com/databricks/unity-gateway" >/dev/null 2>&1 ||
+  out=$(mise upgrade "pypi:git+https://github.com/databricks/unity-gateway" 2>&1) ||
     den_fail "the Unity Gateway update failed" "mise upgrade 'pypi:git+https://github.com/databricks/unity-gateway'"
+
+  # mise exits 0 when it cannot reach the release list; the installed one stays.
+  case $out in
+    *"Could not check"*) ui_warn "could not check for a new Unity Gateway release; kept the installed one (the next run tries again)" ;;
+  esac
 
   # Old uv tool installs linked ug/ucode into ~/.local/bin; remove that copy so
   # it cannot shadow the mise tool.
