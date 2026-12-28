@@ -32,4 +32,4 @@ unset _den_bin
 
 # Rust toolchain, when rustup is installed. rustup appends this line to
 # ~/.zshenv, where mise dot would wipe it.
-[[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
+if [[ -r $HOME/.cargo/env ]]; then . "$HOME/.cargo/env"; fi

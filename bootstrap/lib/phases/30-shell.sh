@@ -28,9 +28,10 @@ phase_shell() {
   fi
   # The repo is the source of truth; per-machine edits go in local.zsh. Back up
   # every file mise would overwrite: it keeps no copy of a replaced `copy` target.
-  local backup="" src f
+  local backup="" src f targets=()
   for src in "$dotfiles"/dot_*; do
     f=.${src##*/dot_}
+    targets+=("$HOME/$f")
     if [ ! -e "$HOME/$f" ] || cmp -s "$src" "$HOME/$f"; then
       continue
     fi
@@ -46,7 +47,9 @@ phase_shell() {
     ui_info "backed up the dotfiles mise replaces to $backup"
   fi
   mise trust "$dotfiles/mise.toml" >/dev/null 2>&1 || ui_warn "mise trust failed for $dotfiles/mise.toml"
-  if ! mise -C "$dotfiles" dot apply --force --yes; then
+  # Name the targets: a bare apply also writes the [dotfiles] of the global mise
+  # config, which have no backup here.
+  if ! mise -C "$dotfiles" dot apply --yes "${targets[@]}"; then
     den_fail "mise dot apply failed" "resolve the file mise names, then run den up --only=shell"
   fi
   ui_ok "dotfiles applied from $dotfiles"
