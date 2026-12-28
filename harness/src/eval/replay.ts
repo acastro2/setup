@@ -5,7 +5,7 @@
 //   bun src/eval/replay.ts latency [--db <ledger.db>]
 import { Database } from "bun:sqlite"
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { scrub } from "../ledger/journal.ts"
@@ -103,6 +103,8 @@ async function child(
 
 // ---- parent: one subprocess per root --------------------------------------------------------------------------
 
+const SANDBOX_REPLAY_MS = 15 * 60_000
+
 export function runRoot(
   root: string,
   corpusFile: string,
@@ -154,11 +156,15 @@ export function runRoot(
     rmSync(dir, { recursive: true, force: true })
     return Promise.reject(new Error("sandbox unavailable for replay"))
   }
+  // Hold the result file open and read it back through this handle: the child may swap the path for a link.
+  const outFd = openSync(out, "w+")
   return new Promise((res, rej) => {
     const p = spawn(wrapped[0]!, wrapped.slice(1), {
       cwd: root,
       env: childEnv,
       stdio: ["ignore", "pipe", "inherit"],
+      timeout: o.sandbox ? SANDBOX_REPLAY_MS : undefined, // proposed code may never end
+      killSignal: "SIGKILL",
     })
     let stdout = ""
     p.stdout.on("data", (b) => (stdout += b))
@@ -170,7 +176,7 @@ export function runRoot(
           modes?: Record<string, string>
         }
         const { modes, ...stats } = parsed
-        const decisions = readFileSync(out, "utf8")
+        const decisions = readFileSync(outFd, "utf8")
           .split("\n")
           .filter(Boolean)
           .map((l) => JSON.parse(l) as Decided)
@@ -178,6 +184,7 @@ export function runRoot(
       } catch (e) {
         rej(e)
       } finally {
+        closeSync(outFd)
         rmSync(dir, { recursive: true, force: true })
       }
     })

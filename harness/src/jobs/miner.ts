@@ -879,7 +879,14 @@ async function defaultVerify(
     const evalArgv = [process.execPath, "test", `tests/miner/${basename(testFile)}`]
     const evalWrapped = sandbox(evalArgv, [work])
     if (!evalWrapped) return { ok: false, reason: "sandbox is unavailable", testOut: "" }
-    const testRes = Bun.spawnSync(evalWrapped, { cwd: harnessDir, env, stdout: "pipe", stderr: "pipe" })
+    const testRes = Bun.spawnSync(evalWrapped, {
+      cwd: harnessDir,
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 60_000,
+      killSignal: "SIGKILL",
+    })
     const testOut = testRes.stdout.toString() + testRes.stderr.toString()
     if ((testRes.exitCode ?? 1) !== 0) {
       return { ok: false, reason: `eval test failed (exit ${testRes.exitCode})`, testOut: testOut.trim() }
@@ -1123,7 +1130,10 @@ export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
       throw new Error(`${NONE_KEPT} (${detail})`)
     }
     must(["git", "add", "harness"], { cwd: wt })
-    must(["git", "commit", "-qm", `feat(harness): miner proposals ${plan.date}`], { cwd: wt })
+    // No hooks: a hook that runs tests would run proposed code outside the sandbox.
+    must(["git", "-c", "core.hooksPath=/dev/null", "commit", "-qm", `feat(harness): miner proposals ${plan.date}`], {
+      cwd: wt,
+    })
     committed = true
     return branch
   } catch (e) {

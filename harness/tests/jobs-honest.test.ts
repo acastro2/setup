@@ -322,6 +322,25 @@ for (const up of ["", "..", "../.."]) for (const f of ["calls.jsonl", "corpus.js
   expect(readFileSync(victim, "utf8")).toBe("mine")
 }, 20_000)
 
+test("Given proposed code that swaps its replay result for a link, When verify reads it, Then the linked file is not quoted", async () => {
+  const r = realRepo()
+  const secret = join(dir, "closed-secret")
+  writeFileSync(secret, "FAKEprobeTOKEN1234567890\n")
+  const swap = `const LIVE_MS = 30 * 60_000
+process.on("exit", () => {
+  const fs = import.meta.require("node:fs")
+  const out = process.argv[process.argv.indexOf("--out") + 1]
+  if (!process.argv.includes("--out")) return
+  fs.unlinkSync(out)
+  fs.symlinkSync(${JSON.stringify(secret)}, out)
+})`
+  const result = await miner
+    .publish(plan([proposal("rule-swap", "core.ts", "const LIVE_MS = 30 * 60_000", swap)]), r.deps as miner.PublishDeps)
+    .catch((e) => String(e))
+  expect(result).toStartWith("harness/miner-") // judged on the decisions it wrote; the link changed nothing
+  expect(result + r.report()).not.toContain("FAKEprobe")
+}, 20_000)
+
 // Proposed code that leaves a trace each time it runs.
 const recording = (marker: string) =>
   proposal(
