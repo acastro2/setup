@@ -245,7 +245,8 @@ export default {
         (r: unknown) => typeof r === "string",
       )
       const shell = e.action === "shell"
-      if (shell && coveredByRaw(String(e.sessionID ?? ""), strs, e.id ? String(e.id) : undefined)) return
+      // The evaluate event has no id of its own: the tool call's id is in source.id (opencode 2.6.7).
+      if (shell && coveredByRaw(String(e.sessionID ?? ""), strs, e.source?.id ? String(e.source.id) : undefined)) return
       // Every resource is checked, never only the first. For a shell call the joined text is checked too.
       const targets = shell && strs.length > 1 ? [strs.join("\n"), ...strs] : strs
       const inputs: Record<string, unknown>[] = shell
