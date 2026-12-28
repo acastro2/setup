@@ -154,7 +154,7 @@ bun cli/setup.ts lang-check
 bun cli/config-audit.ts
 bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
 shellcheck bin/* scripts/*.sh
-uvx zizmor@1.33.1 --no-progress --offline .github
+mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online
 bun cli/skill-scan.ts
 cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test
 cd skills && ./scripts/check.sh
@@ -166,7 +166,7 @@ Expected results:
 - `bun cli/config-audit.ts` prints a summary with `0 new` findings and exits `0`.
 - `bash -n ...` exits `0`.
 - `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
-- `uvx zizmor@1.33.1 --no-progress --offline .github` prints `No findings to report.` and exits `0`.
+- `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` prints no findings and exits `0`.
 - `bun cli/skill-scan.ts` prints `OK: no new HIGH/CRITICAL skill findings` and exits `0`.
 - `harness` job exits `0` (`bun check`, `bun lint`, `bun fmt --check`, `bun test`).
 - `skills` job prints `PASS:` and exits `0`.

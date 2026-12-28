@@ -2,7 +2,7 @@
 # lib/phases/54-rex-restore.sh — Rex Agent Restore: resume Claude Code,
 # OpenCode and Cursor chats after a Rex restart.
 # Its installer only wires agents whose config dirs exist, so this runs after
-# the config repos. The zsh part belongs to chezmoi, hence --no-shell.
+# the config repos. The zsh part belongs to mise dot, hence --no-shell.
 # Contract: docs/den/CONTRACT.md ("Host vs VM").
 
 den_phase rex-restore \

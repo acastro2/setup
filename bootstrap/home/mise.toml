@@ -1,0 +1,7 @@
+# The dotfiles den manages, applied by `den up --only=shell` (mise dot).
+# copy, not symlink: an installer that appends to ~/.zshrc must not edit the repo.
+[dotfiles]
+"~/.zshenv"   = { source = "dot_zshenv", mode = "copy" }
+"~/.zprofile" = { source = "dot_zprofile", mode = "copy" }
+"~/.zshrc"    = { source = "dot_zshrc", mode = "copy" }
+"~/.zimrc"    = { source = "dot_zimrc", mode = "copy" }

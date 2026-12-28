@@ -1,4 +1,4 @@
-# Zsh environment, managed by chezmoi. Every zsh reads this first, interactive
+# Zsh environment, managed by mise dot. Every zsh reads this first, interactive
 # or not, so keep it cheap: no prompts, no aliases.
 
 # The den repo, so the helper functions in .zshrc work from any directory.
@@ -29,3 +29,7 @@ for _den_bin in "$HOME/.opencode/bin" "$HOME/.local/bin"; do
   [[ -d $_den_bin ]] && path=($_den_bin $path)
 done
 unset _den_bin
+
+# Rust toolchain, when rustup is installed. rustup appends this line to
+# ~/.zshenv, where mise dot would wipe it.
+[[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"

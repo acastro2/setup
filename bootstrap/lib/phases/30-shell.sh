@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# 30-shell.sh — zsh, Zim, the login shell and the chezmoi dotfiles, in one phase.
+# 30-shell.sh — zsh, Zim, the login shell and the mise dotfiles, in one phase.
 
 den_phase shell \
   --title "Shell" \
-  --about "zsh, Zim, the login shell, and the chezmoi dotfiles" \
+  --about "zsh, Zim, the login shell, and the mise dotfiles" \
   --os any \
   --needs "brew"
 
 phase_shell() {
-  local zsh_bin dotfiles config wanted current file smoke oc_bin oc_file oc_tmp
+  local zsh_bin dotfiles file smoke oc_bin oc_file oc_tmp
   local expected actual
 
   zsh_bin=$(command -v zsh 2>/dev/null) || zsh_bin=""
@@ -18,47 +18,36 @@ phase_shell() {
   if [ ! -x "$zsh_bin" ]; then
     den_fail "zsh is not installed" "brew install zsh, then run den up --only=shell"
   fi
-  if ! command -v chezmoi >/dev/null 2>&1; then
-    den_skip "chezmoi is not installed" "brew install chezmoi, then run den up --only=shell"
+  if ! mise dot --help >/dev/null 2>&1; then
+    den_skip "mise is missing or too old for mise dot" "brew install mise || brew upgrade mise, then run den up --only=shell"
   fi
 
   dotfiles=${DEN_ROOT:-}/home
   if [ ! -d "$dotfiles" ]; then
     den_fail "no dotfiles at $dotfiles" "restore home/ in the den repo, then run den up --only=shell"
   fi
-  config=$HOME/.config/chezmoi/chezmoi.toml
-  wanted="sourceDir = \"$dotfiles\""
-  current=""
-  if [ -f "$config" ]; then
-    current=$(cat "$config")
-  fi
-  if [ "$current" != "$wanted" ]; then
-    mkdir -p "$HOME/.config/chezmoi"
-    if [ -f "$config" ]; then
-      cp -p "$config" "$config.bak"
-    fi
-    printf '%s\n' "$wanted" > "$config"
-    ui_step "chezmoi sourceDir -> $dotfiles"
-  fi
   # The repo is the source of truth; per-machine edits go in local.zsh. Back up
-  # every file chezmoi would overwrite, then apply without its prompt (a prompt
-  # mid-run would break "ask first, then run unattended").
-  local changed backup f
-  changed=$(chezmoi status 2>/dev/null | awk '{print $NF}') || changed=""
-  if [ -n "$changed" ]; then
-    backup="$HOME/.local/state/den/snapshots/dotfiles-$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$backup"
-    chmod 700 "$HOME/.local/state/den/snapshots" "$backup" 2>/dev/null || true
-    for f in $changed; do
-      if [ -e "$HOME/$f" ]; then
-        mkdir -p "$backup/$(dirname "$f")"
-        cp -p "$HOME/$f" "$backup/$f"
-      fi
-    done
-    ui_info "backed up the dotfiles chezmoi replaces to $backup"
+  # every file mise would overwrite: it keeps no copy of a replaced `copy` target.
+  local backup="" src f
+  for src in "$dotfiles"/dot_*; do
+    f=.${src##*/dot_}
+    if [ ! -e "$HOME/$f" ] || cmp -s "$src" "$HOME/$f"; then
+      continue
+    fi
+    if [ -z "$backup" ]; then
+      backup="$HOME/.local/state/den/snapshots/dotfiles-$(date +%Y%m%d-%H%M%S)"
+      mkdir -p "$backup"
+      chmod 700 "$HOME/.local/state/den/snapshots" "$backup" 2>/dev/null || true
+    fi
+    cp -p "$HOME/$f" "$backup/$f" ||
+      den_fail "could not back up ~/$f" "check $backup, then run den up --only=shell"
+  done
+  if [ -n "$backup" ]; then
+    ui_info "backed up the dotfiles mise replaces to $backup"
   fi
-  if ! chezmoi apply --force; then
-    den_fail "chezmoi apply failed" "resolve the file chezmoi names, then run den up --only=shell"
+  mise trust "$dotfiles/mise.toml" >/dev/null 2>&1 || ui_warn "mise trust failed for $dotfiles/mise.toml"
+  if ! mise -C "$dotfiles" dot apply --force --yes; then
+    den_fail "mise dot apply failed" "resolve the file mise names, then run den up --only=shell"
   fi
   ui_ok "dotfiles applied from $dotfiles"
 

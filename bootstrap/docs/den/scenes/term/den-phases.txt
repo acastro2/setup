@@ -6,7 +6,7 @@ appdir                 -                  brew                   macos  Move eve
 app-clis               -                  net                    macos  The browse CLI and the VS Code CLI, in ~/.local/bin
 macos-defaults         DEN_MACOS_DEFAULTS -                      macos  Key repeat, Finder, Dock, screenshots and dark mode
 sudo-touchid           DEN_TOUCHID_SUDO   brew                   macos  pam_tid plus pam_reattach, so a finger works inside tmux and ssh
-shell                  -                  brew                   any    zsh, Zim, the login shell, and the chezmoi dotfiles
+shell                  -                  brew                   any    zsh, Zim, the login shell, and the mise dotfiles
 git                    -                  -                      any    Global git defaults: branch, rebase, rerere, and your identity
 ssh                    -                  -                      any    Trust github.com once and use the 1Password SSH agent
 agents                 DEN_AGENTS         net                    any    Claude Code and OpenCode here and in the VM; cortex and tgrep in the VM

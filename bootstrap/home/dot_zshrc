@@ -1,4 +1,4 @@
-# Zsh configuration managed by chezmoi.
+# Zsh configuration managed by mise dot.
 # Framework: Zim (https://github.com/zimfw/zimfw). Modules live in ~/.zimrc.
 
 # ── History ───────────────────────────────────────────────────────────
@@ -435,7 +435,7 @@ alias awswho='aws sts get-caller-identity'
 
 # ── Lima guest ────────────────────────────────────────────────────────
 # Lima's boot script (20-rootless-base.sh) appends a PATH block to ~/.zshrc on
-# every boot unless it finds the "Lima BEGIN" marker. chezmoi then removes it
+# every boot unless it finds the "Lima BEGIN" marker. mise dot then removes it
 # and stops at a prompt on the next apply. Keeping the marker here stops both.
 # Lima BEGIN
 # Make sure iptables and mount.fuse3 are available (rootless containerd)
@@ -456,7 +456,7 @@ vm-up() {
 
 # ── Rex Agent Restore ─────────────────────────────────────────────────
 # Resumes each Rex pane's agent chat after a Rex server restart. Its own
-# installer would append this to ~/.zshrc, where chezmoi would wipe it, so it
+# installer would append this to ~/.zshrc, where mise dot would wipe it, so it
 # lives here and bootstrap runs `rex-agent-restore install --no-shell`.
 # HOMEBREW_PREFIX comes from brew shellenv in .zprofile (macOS and Linux).
 [[ -r ${HOMEBREW_PREFIX:-/opt/homebrew}/share/rex-agent-restore/rex-agent-restore.zsh ]] \
