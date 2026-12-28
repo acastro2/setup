@@ -1097,6 +1097,91 @@ EOF
   fi
 }
 
+# Nightly's bounded `den up`: run the command in its own process group with a
+# hard limit. At the limit the whole group gets TERM, then KILL after a short
+# grace. Returns the command's own exit code, and sets
+# DEN_NIGHTLY_UP_TIMED_OUT=1 when the limit fired. Wait is only on the direct
+# child, so a root-owned or orphaned grandchild cannot keep nightly waiting.
+DEN_NIGHTLY_UP_PGID=""
+DEN_NIGHTLY_UP_WATCH=""
+DEN_NIGHTLY_UP_TIMED_OUT=0
+
+# DEN_NIGHTLY_MAX_SECS, default 7200. Empty, invalid or 0 falls back to 7200.
+den_nightly_max_secs() {
+  local secs=${DEN_NIGHTLY_MAX_SECS:-7200}
+  case $secs in
+    ''|*[!0-9]*) secs=7200 ;;
+  esac
+  secs=$((10#$secs))
+  if [ "$secs" -le 0 ]; then
+    secs=7200
+  fi
+  printf '%s' "$secs"
+}
+
+den_nightly_up_stop() {
+  if [ -n "${DEN_NIGHTLY_UP_WATCH:-}" ]; then
+    kill "$DEN_NIGHTLY_UP_WATCH" 2>/dev/null || true
+    DEN_NIGHTLY_UP_WATCH=""
+  fi
+  if [ -n "${DEN_NIGHTLY_UP_PGID:-}" ]; then
+    kill -TERM "-$DEN_NIGHTLY_UP_PGID" 2>/dev/null || true
+    sleep 1
+    kill -KILL "-$DEN_NIGHTLY_UP_PGID" 2>/dev/null || true
+    DEN_NIGHTLY_UP_PGID=""
+  fi
+}
+
+den_nightly_up() { # secs cmd...
+  local secs=${1:-}
+  if [ $# -gt 0 ]; then
+    shift
+  fi
+  local rc=0 pid="" watch="" marker=""
+  DEN_NIGHTLY_UP_TIMED_OUT=0
+  marker=$(mktemp "${TMPDIR:-/tmp}/den-nightly-up.XXXXXX") || marker=""
+  if [ -n "$marker" ]; then
+    rm -f "$marker"
+  fi
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'setpgrp(0,0); exec @ARGV or exit 127' "$@" &
+  else
+    set -m
+    "$@" &
+    set +m
+  fi
+  pid=$!
+  DEN_NIGHTLY_UP_PGID=$pid
+  if [ -n "$marker" ] && command -v perl >/dev/null 2>&1; then
+    perl -e '
+      my ($secs, $pgid, $marker) = @ARGV;
+      sleep $secs;
+      open my $fh, ">", $marker;
+      close $fh;
+      kill "TERM", -$pgid;
+      sleep 5;
+      kill "KILL", -$pgid;
+    ' "$secs" "$pid" "$marker" >/dev/null 2>&1 &
+    watch=$!
+    DEN_NIGHTLY_UP_WATCH=$watch
+  fi
+  wait "$pid" || rc=$?
+  if [ -n "$marker" ] && [ -f "$marker" ]; then
+    DEN_NIGHTLY_UP_TIMED_OUT=1
+    if [ -n "$watch" ]; then
+      wait "$watch" 2>/dev/null || true
+    fi
+    rm -f "$marker"
+  elif [ -n "$watch" ]; then
+    kill "$watch" 2>/dev/null || true
+    wait "$watch" 2>/dev/null || true
+  fi
+  watch=""
+  DEN_NIGHTLY_UP_WATCH=""
+  DEN_NIGHTLY_UP_PGID=""
+  return "$rc"
+}
+
 den_cmd_nightly() {
   if [ $# -gt 0 ]; then
     den_die "den nightly takes no arguments"
@@ -1122,17 +1207,18 @@ den_cmd_nightly() {
     printf '[%s] skipped: lock held by %s\n' "$(den_now)" "$DEN_LOCK_HOLDER" >>"$log"
     exit 0
   fi
-  trap den_lock_release EXIT
-  trap 'den_lock_release; trap - EXIT; exit 130' INT
-  trap 'den_lock_release; trap - EXIT; exit 143' TERM
-  trap 'den_lock_release; trap - EXIT; exit 129' HUP
+  trap 'den_nightly_up_stop; den_lock_release' EXIT
+  trap 'den_nightly_up_stop; den_lock_release; trap - EXIT; exit 130' INT
+  trap 'den_nightly_up_stop; den_lock_release; trap - EXIT; exit 143' TERM
+  trap 'den_nightly_up_stop; den_lock_release; trap - EXIT; exit 129' HUP
 
   local started t0 t1 seconds pulled="" rex_status="skipped" vm_status="ok"
-  local failed_list="" step_fail="" rc=0
+  local failed_list="" step_fail="" rc=0 max_secs=""
   local branch="" base="" default_branch="" repo="" sync_out="" sync_rc=0
   local vm=${AGENT_VM:-} rex_out="" rex_rc=0 vm_rc=0
   local rex_script="${DEN_REX_IDLE_SCRIPT:-$DEN_ROOT/vm/rex-idle-restart.sh}"
   local notify_parts="" p="" msg="" esc_msg=""
+  local casks_file="" casks_note="" cask_token="" cask_fix=""
 
   started=$(den_now)
   t0=$(date +%s)
@@ -1174,19 +1260,38 @@ den_cmd_nightly() {
   fi
   printf '[%s] pull: %s\n' "$(den_now)" "$pulled" >>"$log"
 
-  # (b) DEN_BREW_UPGRADE=1 den up (non-tty, plain UI).
+  # (b) DEN_BREW_UPGRADE=1 DEN_UNATTENDED=1 den up (non-tty, plain UI),
+  # bounded by DEN_NIGHTLY_MAX_SECS (default 7200).
+  max_secs=$(den_nightly_max_secs)
+  casks_file="$DEN_STATE_DIR/unattended-casks.txt"
+  rm -f "$casks_file"
   rc=0
-  DEN_BREW_UPGRADE=1 DEN_UI=plain DEN_STATE_DIR="$DEN_STATE_DIR" \
+  DEN_BREW_UPGRADE=1 DEN_UNATTENDED=1 DEN_UI=plain DEN_STATE_DIR="$DEN_STATE_DIR" \
     DEN_PHASE_DIR="$DEN_PHASE_DIR" DEN_CONFIG="$DEN_CONFIG" \
-    "$DEN_ROOT/bin/den" up </dev/null >>"$log" 2>&1 || rc=$?
+    den_nightly_up "$max_secs" "$DEN_ROOT/bin/den" up </dev/null >>"$log" 2>&1 || rc=$?
   if [ -f "$DEN_STATE_DIR/last-run.json" ]; then
     failed_list=$(grep -o '"phase":"[^"]*","status":"failed"' "$DEN_STATE_DIR/last-run.json" 2>/dev/null |
       sed -e 's/^"phase":"//' -e 's/","status".*$//') || failed_list=""
   fi
-  if [ "$rc" -ne 0 ] && [ -z "$failed_list" ]; then
+  if [ "$DEN_NIGHTLY_UP_TIMED_OUT" = 1 ]; then
+    step_fail="${step_fail:+$step_fail, }den up (timed out after ${max_secs}s)"
+    printf '[%s] den up timed out after %ss\n' "$(den_now)" "$max_secs" >>"$log"
+  elif [ "$rc" -ne 0 ] && [ -z "$failed_list" ]; then
     step_fail="${step_fail:+$step_fail, }den up (exit $rc)"
   fi
   printf '[%s] den up: exit=%s\n' "$(den_now)" "$rc" >>"$log"
+  if [ -f "$casks_file" ]; then
+    while IFS='|' read -r cask_token cask_fix; do
+      if [ -z "$cask_token" ]; then
+        continue
+      fi
+      casks_note="${casks_note:+$casks_note; }$cask_token (fix: $cask_fix)"
+    done <"$casks_file"
+    rm -f "$casks_file"
+  fi
+  if [ -n "$casks_note" ]; then
+    printf '[%s] casks skipped (need a password): %s\n' "$(den_now)" "$casks_note" >>"$log"
+  fi
 
   # (c) Rex idle check / restart, and VM or host reboot when idle.
   # When both rex restart and reboot are pending and idle, vm/rex-idle-restart.sh
@@ -1283,13 +1388,24 @@ EOF
   fi
   if [ -n "$notify_parts" ]; then
     msg="Failed: $notify_parts. See ~/.local/state/den/nightly.log"
+    if [ -n "$casks_note" ]; then
+      msg="$msg Casks waiting for a password: $casks_note"
+    fi
+  elif [ -n "$casks_note" ]; then
+    msg="Casks skipped, they need a password: $casks_note. See ~/.local/state/den/nightly.log"
+  fi
+  if [ -n "$msg" ]; then
     if [ "$host_os" = macos ] && command -v osascript >/dev/null 2>&1; then
       esc_msg=$(printf '%s' "$msg" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
       osascript -e "display notification \"$esc_msg\" with title \"den nightly\"" >/dev/null 2>&1 || true
       printf '[%s] notified: %s\n' "$(den_now)" "$msg" >>"$log"
-    else
+    elif [ -n "$notify_parts" ]; then
       printf '[%s] nightly failed: %s\n' "$(den_now)" "$msg" >>"$log"
+    else
+      printf '[%s] nightly note: %s\n' "$(den_now)" "$msg" >>"$log"
     fi
+  fi
+  if [ -n "$notify_parts" ]; then
     exit 1
   fi
   exit 0

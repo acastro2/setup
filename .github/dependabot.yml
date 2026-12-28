@@ -6,3 +6,16 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+  - package-ecosystem: "bun"
+    directories:
+      - "/cli"
+      - "/harness"
+      - "/harness/cloud"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      bun:
+        patterns:
+          - "*"

@@ -186,6 +186,40 @@ den_registry_cask_apps() {
   done < <(den_brewfile_files "$base")
 }
 
+# den_registry_root_casks [file]: print "token|missing" or "token|outdated" for
+# each Brewfile cask whose artifacts include a pkg or installer (root password)
+# and that is not installed or has a newer version. Unattended runs leave them
+# out (lib/phases/20-packages.sh).
+den_registry_root_casks() {
+  local base=${1:-${DEN_ROOT:-}/Brewfile} file token state
+  if [ ! -r "$base" ] || ! command -v brew >/dev/null 2>&1 ||
+    ! command -v jq >/dev/null 2>&1; then
+    return 0
+  fi
+  while IFS= read -r file; do
+    if [ -z "$file" ] || [ ! -r "$file" ]; then
+      continue
+    fi
+    while IFS= read -r token; do
+      if [ -z "$token" ]; then
+        continue
+      fi
+      state=$(brew info --cask --json=v2 "$token" </dev/null 2>/dev/null |
+        jq -r '
+          .casks[0] as $c
+          | select(([$c.artifacts[]? | select(type == "object") | select(has("pkg") or has("installer"))] | length) > 0)
+          | ($c.installed | if type == "array" then .[0] else . end) as $inst
+          | if $inst == null or $inst == "" then "missing"
+            elif $inst != $c.version then "outdated"
+            else empty end
+        ' 2>/dev/null) || state=""
+      if [ -n "$state" ]; then
+        printf '%s|%s\n' "$token" "$state"
+      fi
+    done < <(sed -n 's/^[[:space:]]*cask "\([^"]*\)".*$/\1/p' "$file")
+  done < <(den_brewfile_files "$base")
+}
+
 den_registry_system_appdir() {
   printf '%s' "${SYSTEM_APPDIR:-/Applications}"
 }
