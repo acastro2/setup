@@ -341,6 +341,22 @@ process.on("exit", () => {
   expect(result + r.report()).not.toContain("FAKEprobe")
 }, 20_000)
 
+test("Given proposed code that leaves a process holding its output open, When verify replays it, Then the job still ends", async () => {
+  const r = realRepo()
+  const linger = `const LIVE_MS = 30 * 60_000
+if (process.argv.includes("--out"))
+  import.meta.require("node:child_process")
+    .spawn(process.execPath, ["-e", "await Bun.sleep(17000)"], { detached: true, stdio: ["ignore", "inherit", "ignore"] })
+    .unref()`
+  const start = Date.now()
+  const result = await miner.publish(
+    plan([proposal("rule-linger", "core.ts", "const LIVE_MS = 30 * 60_000", linger)]),
+    r.deps as miner.PublishDeps,
+  )
+  expect(result).toStartWith("harness/miner-")
+  expect(Date.now() - start).toBeLessThan(12_000)
+}, 30_000)
+
 // Proposed code that leaves a trace each time it runs.
 const recording = (marker: string) =>
   proposal(

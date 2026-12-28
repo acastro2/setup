@@ -169,6 +169,8 @@ export function runRoot(
     let stdout = ""
     p.stdout.on("data", (b) => (stdout += b))
     p.on("error", rej)
+    // `close` waits for every holder of the pipe, so a process the child left behind could hold it open for ever.
+    p.on("exit", () => setTimeout(() => p.stdout.destroy(), 2000).unref())
     p.on("close", (code) => {
       try {
         if (code !== 0) throw new Error(`replay child for ${root} exited ${code}`)
