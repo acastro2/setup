@@ -37,7 +37,8 @@ phase_macos_defaults() {
   ui_step "screenshots land in ~/Screenshots"
   mkdir -p "$HOME/Screenshots" 2>/dev/null || ui_warn "could not create ~/Screenshots"
 
-  if out=$(mise bootstrap macos defaults apply --yes 2>&1); then
+  # From $HOME, so a mise.toml in the caller's folder cannot add settings.
+  if out=$(mise -C "$HOME" bootstrap macos defaults apply --yes 2>&1); then
     rc=0
   else
     rc=$?
@@ -46,12 +47,14 @@ phase_macos_defaults() {
   fi
 
   # A locked key still differs after apply; name it and fail like a failed write.
-  status_json=$(mise bootstrap macos defaults status --json 2>/dev/null) || status_json=""
+  status_json=$(mise -C "$HOME" bootstrap macos defaults status --json 2>/dev/null) || status_json=""
   if [ -n "$status_json" ] && command -v jq >/dev/null 2>&1; then
     failed=$(printf '%s\n' "$status_json" |
       jq -r '.macos_defaults.entries[]? | select(.state != "set") | " \(.domain):\(.key)"' 2>/dev/null |
       tr '\n' ' ') || failed=""
     failed=${failed% }
+  else
+    failed=" (no status from mise, so nothing is confirmed)"
   fi
 
   # System Events saves the setting AND repaints every app, but it skips the
