@@ -430,6 +430,7 @@ test.skipIf(!MAC && !Bun.which("bwrap"))(
       symlinkSync(join(home, target), join(home, link))
     }
     symlinkSync("/dev/null", join(home, ".bash_history")) // a common way to keep no history
+    symlinkSync(join(home, ".loop"), join(home, ".loop"))
     mkdirSync(join(home, ".config/git"), { recursive: true })
     writeFileSync(join(home, ".config/git/credentials"), "x")
     const sock = join(dir, "agent.sock") // like ssh-agent, tmux or docker: a file, so cutting the network is not enough

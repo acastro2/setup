@@ -60,8 +60,9 @@ function linkedDotTargets(h: string): string[] {
     .filter((e) => e.name.startsWith(".") && e.isSymbolicLink())
     .map((e) => realPath(join(h, e.name)))
     .filter((t) => {
-      const s = statSync(t, { throwIfNoEntry: false }) // a device stays open: ~/.bash_history often links to /dev/null
-      return (s?.isFile() || s?.isDirectory()) && t !== "/" && t !== h && !h.startsWith(`${t}/`)
+      if (!existsSync(t) || t === "/" || t === h || h.startsWith(`${t}/`)) return false
+      const s = statSync(t)
+      return s.isFile() || s.isDirectory() // a device stays open: ~/.bash_history often links to /dev/null
     })
 }
 
