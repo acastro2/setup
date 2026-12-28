@@ -48,7 +48,7 @@ phase_macos_defaults() {
 
   # A locked key still differs after apply; name it and fail like a failed write.
   status_json=$(mise -C "$HOME" bootstrap macos defaults status --json 2>/dev/null) || status_json=""
-  if [ -n "$status_json" ] && command -v jq >/dev/null 2>&1; then
+  if printf '%s\n' "$status_json" | jq -e '.macos_defaults.entries | length > 0' >/dev/null 2>&1; then
     failed=$(printf '%s\n' "$status_json" |
       jq -r '.macos_defaults.entries[]? | select(.state != "set") | " \(.domain):\(.key)"' 2>/dev/null |
       tr '\n' ' ') || failed=""

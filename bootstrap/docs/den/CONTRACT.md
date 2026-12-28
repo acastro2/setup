@@ -329,8 +329,9 @@ share one helper. It runs `mise dot` with `home/mise.vm.toml` or
 trusts the config, sets `GITHUB_TOKEN` from `gh` when empty, and runs
 `mise install`. Both phases skip when `mise dot` is missing. The personal
 profile pins host runtimes; the work profile pins only Bun 1.5.0. The VM list
-includes Unity Gateway as a pypi git tool; the first `mise` run removes the
-old uv unity-gateway copy. `den doctor` host drift reads the active profile
+includes Unity Gateway as a pypi git tool. It follows GitHub release tags (the
+old uv install followed the default branch), and each `mise` phase run upgrades
+it. The first run removes the old uv unity-gateway copy. `den doctor` host drift reads the active profile
 mise file and treats its declared tools as declared.
 
 ## macOS defaults (lib/phases/26-macos-defaults.sh)
