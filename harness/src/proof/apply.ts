@@ -88,7 +88,7 @@ function gitCommonDir(path: string): string {
   }
 }
 
-function pinnedHarnessRepo(db: Database, installedRequestId: string | null): string | null {
+export function pinnedHarnessRepo(db: Database, installedRequestId: string | null): string | null {
   const envRepo = process.env.HARNESS_REPO?.trim()
   if (envRepo) return mainRepo(envRepo)
   for (const candidate of [

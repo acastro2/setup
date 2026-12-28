@@ -1,8 +1,20 @@
-// Spec tests for the miner retrofit (Harness² offline loop): anomaly trigger, offline verify gate, experience memory.
+// Spec tests for the miner retrofit (Harness² offline loop): anomaly trigger, experience memory, the model call and
+// the replay corpus. HOME is a temp folder in every test.
 // Rules come from the task spec, not from the code. Namespace import so a missing export fails on the call, not on import.
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { Database } from "bun:sqlite"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 import { openLedger } from "../src/ledger/db.ts"
 import { append, upsertSession } from "../src/ledger/journal.ts"
@@ -13,19 +25,25 @@ const NOW = Date.UTC(2026, 11, 18, 12)
 const DAY = 86_400_000
 const day = (ago: number) => new Date(NOW - ago * DAY).toISOString().slice(0, 10)
 
+const realHome = process.env.HOME
+
 let dir: string
 let db: Database
 
 beforeEach(() => {
   mkdirSync("/tmp/opencode", { recursive: true })
   dir = mkdtempSync("/tmp/opencode/miner-retrofit-")
+  process.env.HOME = join(dir, "home")
+  mkdirSync(process.env.HOME)
   process.env.HARNESS_STATE_DIR = dir
   delete process.env.HARNESS_DISABLE
+  delete process.env.HARNESS_EVAL_CORPUS
   db = openLedger()
   seed(db)
 })
 afterEach(() => {
   db.close()
+  process.env.HOME = realHome
   delete process.env.HARNESS_STATE_DIR
   delete process.env.HARNESS_OPENCODE_DB
   rmSync(dir, { recursive: true, force: true })
@@ -38,7 +56,7 @@ const spawns = (session: string, n: number) => {
   for (let i = 0; i < n; i++) append(db, { session_id: session, event: "tool.before", rule_id: "workstream-cap", outcome: "allow", data: { workstream_cap_spawn: 1 }, time: NOW - DAY + i })
 }
 
-const PROPOSAL = (rule: string, file = "harness/src/x.ts") =>
+const PROPOSAL = (rule: string, file = "harness/src/shell/x.ts") =>
   JSON.stringify({
     kind: "message",
     summary: `fix ${rule}`,
@@ -87,75 +105,6 @@ test("runMiner proposes for session-anomaly when only an anomaly exists and ther
   expect(prompts.length).toBe(1)
   expect(res).toBe("ok: dry run, 1 proposals")
   expect(printed.join("\n")).toContain("session-anomaly")
-})
-
-// Fake only the out-of-process seam (git and gh); the files, edits, verify gate and PR body are real.
-function fakeRepo() {
-  const calls: string[][] = []
-  const seen = { src: {} as Record<string, string>, evals: [] as string[], body: "" }
-  const files: Record<string, string> = { "a.ts": "old A", "b.ts": "old B", "c.ts": "old C" }
-  const run = (argv: string[]) => {
-    calls.push(argv)
-    const [a, b] = argv
-    if (a === "git" && b === "worktree" && argv[2] === "add") {
-      const wt = argv[5]
-      mkdirSync(join(wt, "harness", "src"), { recursive: true })
-      for (const [f, t] of Object.entries(files)) writeFileSync(join(wt, "harness", "src", f), t)
-    } else if (a === "git" && b === "add") {
-      const wt = (calls.find((c) => c[2] === "add")!)[5]
-      for (const f of Object.keys(files)) seen.src[f] = readFileSync(join(wt, "harness", "src", f), "utf8")
-      const td = join(wt, "harness", "tests", "miner")
-      seen.evals = existsSync(td) ? readdirSync(td) : []
-    } else if (a === "gh" && b === "pr") {
-      seen.body = readFileSync(argv[argv.indexOf("--body-file") + 1], "utf8")
-      return { code: 0, out: "https://github.com/acastro2/alex-skills/pull/1" }
-    } else if (a === "gh") return { code: 0, out: "tok" }
-    return { code: 0, out: "" }
-  }
-  const proposal = (rule: string, file: string): miner.Proposal => ({
-    rule_id: rule,
-    kind: "message",
-    summary: `fix ${rule}`,
-    edits: [{ file: `harness/src/${file}`, find: "old", replace: "new" }],
-    eval: { event: { event: "tool.before", toolName: "shell", input: { command: "ls" } }, expect: { outcome: "allow" } },
-  })
-  return { calls, seen, run, proposal }
-}
-
-test("publish keeps only proposals that verify: a failed check or more than 5 replay flips is reverted, skipped and not in the PR", () => {
-  const r = fakeRepo()
-  const plan: miner.Plan = {
-    date: "2026-12-18",
-    corrections: [],
-    skipped: [],
-    proposals: [r.proposal("rule-pass", "a.ts"), r.proposal("rule-fail", "b.ts"), r.proposal("rule-flip", "c.ts")],
-  }
-  const verify = (_wt: string, p: miner.Proposal) =>
-    p.rule_id === "rule-pass"
-      ? { ok: true, testOut: "A-TEST-OUT 1 pass", replayFlips: 5, replayOut: "A-REPLAY-OUT 5 flips" } // 5 = the limit, allowed
-      : p.rule_id === "rule-fail"
-        ? { ok: false, reason: "B-REASON", testOut: "B-OUT" }
-        : { ok: true, testOut: "C-OUT", replayFlips: 6, replayOut: "C-REPLAY" }
-
-  miner.publish(plan, { repo: "/tmp/none", run: r.run, verify } as miner.PublishDeps)
-
-  expect(r.seen.src["a.ts"]).toBe("new A")
-  expect(r.seen.src["b.ts"]).toBe("old B")
-  expect(r.seen.src["c.ts"]).toBe("old C")
-  expect(r.seen.evals.length).toBe(1)
-  expect(r.seen.body).toContain("A-TEST-OUT 1 pass")
-  expect(r.seen.body).toContain("A-REPLAY-OUT 5 flips")
-  expect(r.seen.body).not.toContain("not yet run by the miner")
-  expect(r.seen.body).toContain("rule-fail")
-  expect(r.seen.body).toContain("B-REASON")
-  expect(r.seen.body).toContain("rule-flip")
-
-  // When nothing verifies, it throws and never pushes.
-  const r2 = fakeRepo()
-  const bad: miner.Plan = { date: "2026-12-18", corrections: [], skipped: [], proposals: [r2.proposal("rule-fail", "b.ts")] }
-  expect(() => miner.publish(bad, { repo: "/tmp/none", run: r2.run, verify: () => ({ ok: false, reason: "no", testOut: "" }) } as miner.PublishDeps)).toThrow()
-  expect(r2.calls.some((c) => c[0] === "git" && c[1] === "push")).toBe(false)
-  expect(r2.calls.some((c) => c[0] === "gh" && c[1] === "pr")).toBe(false)
 })
 
 const EXP = [
@@ -254,4 +203,101 @@ test("collectAnomalies with an unreadable OpenCode DB does not throw and logs on
   expect(notes.length).toBe(1)
   expect(notes[0]!.reason).toBe("opencode-db-unavailable")
   expect(notes[0]!.data_json).toContain('"job":"correction-miner"')
+})
+
+// ---- the model call ----
+
+test("Given a model call, When opencode runs, Then it uses the deny-all text-only agent and any tool event throws", async () => {
+  const bin = join(dir, "bin")
+  mkdirSync(bin)
+  const argvLog = join(dir, "argv.txt")
+  const stream = join(dir, "stream.jsonl")
+  writeFileSync(join(bin, "opencode"), `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat '${stream}'\n`)
+  chmodSync(join(bin, "opencode"), 0o755)
+  const text = { type: "text", part: { type: "text", text: "hi" } }
+  const tool = (state: object) => ({ type: "tool_use", part: { type: "tool", tool: "shell", state } })
+  const table: [name: string, events: object[], answered: boolean][] = [
+    ["text only", [text], true],
+    ["a tool ran", [tool({ status: "completed", input: {}, output: "x" }), text], false],
+    ["a tool was denied", [tool({ status: "error", input: {}, error: "denied" }), text], false],
+  ]
+  // A child process: PATH is read at start, and this test must never reach the installed opencode.
+  const code = `const m = await import(${JSON.stringify(join(import.meta.dir, "..", "src", "jobs", "miner.ts"))})
+try { console.log(JSON.stringify({ text: (await m.opencodeRunner({ prompt: "hi" })).text })) }
+catch { console.log(JSON.stringify({ threw: true })) }`
+  for (const [name, events, answered] of table) {
+    writeFileSync(stream, events.map((e) => JSON.stringify(e)).join("\n") + "\n")
+    const p = Bun.spawnSync([process.execPath, "-e", code], {
+      cwd: dir,
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: process.env.HOME!, HARNESS_STATE_DIR: dir, TMPDIR: dir },
+    })
+    expect([name, JSON.parse(p.stdout.toString())]).toEqual([name, answered ? { text: "hi" } : { threw: true }])
+    const argv = readFileSync(argvLog, "utf8").split("\n")
+    expect(argv[0]).toBe("run")
+    expect(argv[argv.indexOf("--agent") + 1]).toBe("text-only")
+    expect(argv[argv.indexOf("--format") + 1]).toBe("json")
+  }
+
+  const agent = readFileSync(join(import.meta.dir, "../../clients/opencode/agents/text-only.md"), "utf8")
+  const meta = Bun.YAML.parse(agent.split(/^---$/m)[1]!) as { mode: string; permissions: unknown }
+  expect(meta.mode).toBe("primary")
+  expect(meta.permissions).toEqual([{ action: "*", resource: "*", effect: "deny" }])
+})
+
+// ---- the replay corpus ----
+
+// A repo whose corpus builder writes one line to --out and then exits as told. The builder is the process boundary.
+function corpusRepo(exit: number) {
+  const repo = join(dir, `corpus-repo-${exit}`)
+  const outs = join(dir, `outs-${exit}.txt`)
+  mkdirSync(join(repo, "harness", "src", "eval"), { recursive: true })
+  writeFileSync(
+    join(repo, "harness", "src", "eval", "corpus.ts"),
+    `import { appendFileSync, writeFileSync } from "node:fs"
+const out = process.argv[process.argv.indexOf("--out") + 1]!
+writeFileSync(out, '{"built":true}\\n')
+appendFileSync(${JSON.stringify(outs)}, out + "\\n")
+process.exit(${exit})
+`,
+  )
+  return { repo, outs }
+}
+
+// Files in $HARNESS_STATE_DIR/replay, each with its modification time `ago` days before NOW.
+function replayDir(files: Record<string, number>) {
+  const at = join(dir, "replay")
+  rmSync(at, { recursive: true, force: true })
+  mkdirSync(at)
+  for (const [name, ago] of Object.entries(files)) {
+    writeFileSync(join(at, name), `kept ${name}\n`)
+    utimesSync(join(at, name), new Date(NOW - ago * DAY), new Date(NOW - ago * DAY))
+  }
+  return { at, list: () => readdirSync(at).sort() }
+}
+
+test("Given only corpus files dated or modified in the future, When choosing a corpus, Then none is fresh", () => {
+  const table: Record<string, number>[] = [{ [`corpus-${day(-1)}.jsonl`]: 30 }, { "corpus-baseline.jsonl": -1 }]
+  for (const files of table) {
+    replayDir(files)
+    expect(miner.defaultCorpusPath(join(dir, "no-builder"), NOW)).toBeUndefined()
+  }
+})
+
+test("Given only stale corpus files, When a new one is built, Then a failure keeps every file and success prunes only old dated ones", () => {
+  const stale = { [`corpus-${day(10)}.jsonl`]: 10, "corpus-baseline.jsonl": 30, "baseline.jsonl": 30 }
+  const names = Object.keys(stale).sort()
+
+  const failed = replayDir(stale)
+  expect(miner.defaultCorpusPath(corpusRepo(1).repo, NOW)).toBeUndefined()
+  expect(failed.list()).toEqual(names)
+  expect(names.map((n) => readFileSync(join(failed.at, n), "utf8"))).toEqual(names.map((n) => `kept ${n}\n`))
+
+  const built = replayDir(stale)
+  const { repo, outs } = corpusRepo(0)
+  const path = miner.defaultCorpusPath(repo, NOW)!
+  expect(path).toBe(join(built.at, `corpus-${day(0)}.jsonl`))
+  expect(readFileSync(path, "utf8")).toBe('{"built":true}\n')
+  expect(statSync(path).mode & 0o777).toBe(0o600)
+  expect(readFileSync(outs, "utf8").trim()).not.toBe(path) // built aside, then renamed
+  expect(built.list()).toEqual(["baseline.jsonl", "corpus-baseline.jsonl", `corpus-${day(0)}.jsonl`].sort())
 })

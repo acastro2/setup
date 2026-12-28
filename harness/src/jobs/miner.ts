@@ -1,12 +1,30 @@
 // Correction miner (D57), weekly job (D69). Reads the last 7 days of the journal, finds the moments Alex
-// pushed back on a rule or a root session hit anomaly thresholds, verifies proposals offline, and opens ONE draft PR.
+// pushed back on a rule or a root session hit anomaly thresholds, verifies proposals offline, and commits ONE
+// local branch plus a private report for Alex to review and push.
 import { Database } from "bun:sqlite"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { defaultOpenCodeDbPath, readSessionTreeCost } from "../cost/usage.ts"
+import { readCorpus } from "../eval/corpus.ts"
+import { bucketDiff, formatDiff, lostSafety, lostSafetyModes, runRoot } from "../eval/replay.ts"
 import { judge as realJudge, type Answer, type Question } from "../judgment.ts"
+import { getMeta } from "../ledger/db.ts"
 import { append } from "../ledger/journal.ts"
+import { pinnedHarnessRepo } from "../proof/apply.ts"
+import { SEEDS } from "./canary.ts"
+import { sandboxCode, sandboxEnv } from "./sandbox.ts"
 
 // ---- model runner: the one seam every model job shares (miner, canary, evals) ----
 
@@ -15,7 +33,6 @@ export const FALLBACK_MODEL = "opencode-go/deepseek-v4.1-flash#high"
 
 export interface ModelCall {
   prompt: string
-  sandbox?: boolean // run inside bwrap with no network and a hidden state dir
   cwd?: string
 }
 export interface ModelResult {
@@ -26,42 +43,6 @@ export interface ModelResult {
 export type ModelRunner = (call: ModelCall) => Promise<ModelResult>
 
 const home = () => process.env.HOME || homedir()
-
-export function bwrapArgv(): string[] {
-  // Read-only root, no state dir (so no ledger), and sensitive credential dirs masked with empty tmpfs.
-  // opencode's own state stays read-only and its data dir writable: without them the Cursor provider fails
-  // ("Run setup failed") and opencode cannot open its log. The network stays ON: the model API is remote,
-  // so `--unshare-net` makes every model call fail.
-  const h = home()
-  const state = `${h}/.local/state`
-  const data = `${h}/.local/share/opencode`
-  const argv = [
-    "bwrap",
-    "--chdir",
-    "/tmp",
-    "--ro-bind",
-    "/",
-    "/",
-    "--dev",
-    "/dev",
-    "--proc",
-    "/proc",
-    "--tmpfs",
-    "/tmp",
-    "--tmpfs",
-    state,
-    "--ro-bind-try",
-    `${state}/opencode`,
-    `${state}/opencode`,
-    "--bind-try",
-    data,
-    data,
-  ]
-  for (const dir of [`${h}/.ssh`, `${h}/.config/gh`, `${h}/.aws`, `${h}/.gnupg`]) {
-    if (existsSync(dir)) argv.push("--tmpfs", dir)
-  }
-  return argv
-}
 
 function opencodeBin(): string {
   return Bun.which("opencode") ?? join(home(), ".opencode", "bin", "opencode")
@@ -80,6 +61,8 @@ export function parseRunJson(stdout: string): { text: string; cost: number; erro
     }
     if (m?.type === "text" && typeof m.part?.text === "string") texts.push(m.part.text)
     else if (m?.type === "step_finish" && typeof m.part?.cost === "number") cost += m.part.cost
+    else if (m?.type === "tool_use" || m?.type === "tool" || m?.type === "tool.call" || m?.part?.type === "tool")
+      error = "the model called a tool"
     else if (m?.type === "error")
       error = String(m.error?.data?.message ?? m.error?.message ?? m.error?.name ?? "error").slice(0, 300)
   }
@@ -87,25 +70,31 @@ export function parseRunJson(stdout: string): { text: string; cost: number; erro
 }
 
 async function runOnce(model: string, call: ModelCall): Promise<ModelResult> {
+  const ownCwd = !call.cwd
   const cwd = call.cwd ?? mkdtempSync(join(tmpdir(), "harness-model-"))
-  const argv = [
-    ...(call.sandbox ? bwrapArgv() : []),
-    opencodeBin(),
-    "run",
-    "--format",
-    "json",
-    "--archived",
-    "-m",
-    model,
-    call.prompt,
-  ]
-  const p = Bun.spawn(argv, { cwd, stdout: "pipe", stderr: "pipe" })
-  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
-  const code = await p.exited
-  const r = parseRunJson(out)
-  if (code !== 0 || r.error || !r.text)
-    throw new Error(`${model}: ${r.error ?? (err.trim().split("\n").pop() || `exit ${code}`)}`.slice(0, 300))
-  return { text: r.text, cost: r.cost, model }
+  try {
+    const argv = [
+      opencodeBin(),
+      "run",
+      "--agent",
+      "text-only",
+      "--format",
+      "json",
+      "--archived",
+      "-m",
+      model,
+      call.prompt,
+    ]
+    const p = Bun.spawn(argv, { cwd, stdout: "pipe", stderr: "pipe" })
+    const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
+    const code = await p.exited
+    const r = parseRunJson(out)
+    if (code !== 0 || r.error || !r.text)
+      throw new Error(`${model}: ${r.error ?? (err.trim().split("\n").pop() || `exit ${code}`)}`.slice(0, 300))
+    return { text: r.text, cost: r.cost, model }
+  } finally {
+    if (ownCwd) rmSync(cwd, { recursive: true, force: true })
+  }
 }
 
 // Cursor first. Any failure of the primary (auth, quota, provider) goes to the fallback once.
@@ -524,6 +513,7 @@ export interface VerifyResult {
   testOut: string
   replayFlips?: number
   replayOut?: string
+  lostSafety?: number
 }
 
 export interface Edit {
@@ -639,7 +629,7 @@ export function evalTestSource(p: Proposal, date: string): string {
   const cleanDate = cleanCommentLine(date)
   const cleanRule = cleanCommentLine(p.rule_id)
   return `// Eval case from the correction miner (D57), ${cleanDate}, rule ${cleanRule}.
-// Proposal: ${cleanCommentLine(p.summary)}
+// Proposal details stay in the local miner report.
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -744,23 +734,93 @@ export interface PublishDeps {
   repo: string
   remote?: string
   run?: (argv: string[], opts: { cwd: string; env?: Record<string, string> }) => { code: number; out: string }
-  verify?: (wt: string, p: Proposal, testFile: string) => VerifyResult
+  verify?: (wt: string, p: Proposal, testFile: string) => VerifyResult | Promise<VerifyResult>
   corpus?: string
   maxReplayFlips?: number
+  reportDir?: string
+  sandbox?: typeof sandboxCode
 }
 
-export function defaultCorpusPath(): string | undefined {
-  if (process.env.HARNESS_EVAL_CORPUS) return resolve(process.env.HARNESS_EVAL_CORPUS)
-  const dir = join(home(), ".local", "state", "harness", "replay")
+const DAY_MS = 24 * 3600_000
+const CORPUS_MAX_AGE_MS = 7 * DAY_MS
+
+const NONE_KEPT = "no proposals kept" // every other failure of publish is a machine cause
+
+function gitTop(path: string): string | null {
   try {
-    const files = readdirSync(dir)
-      .filter((f) => /^corpus-.*\.jsonl$/.test(f))
-      .sort()
-    if (!files.length) return undefined
-    return join(dir, files[files.length - 1]!)
+    const r = Bun.spawnSync(["git", "-C", path, "rev-parse", "--show-toplevel"], {
+      stdout: "pipe",
+      stderr: "ignore",
+    })
+    const out = r.stdout.toString().trim()
+    return r.exitCode === 0 && out ? out : null
   } catch {
+    return null
+  }
+}
+
+function stateRoot(): string {
+  return process.env.HARNESS_STATE_DIR ?? join(home(), ".local", "state", "harness")
+}
+
+function corpusDate(file: string): number | null {
+  const m = /^corpus-(\d{4})-(\d{2})-(\d{2})\.jsonl$/.exec(file)
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null
+}
+
+function isFresh(dir: string, file: string, now: number): boolean {
+  const t = corpusDate(file)
+  if (t !== null && t > now) return false
+  if (t !== null && now - t <= CORPUS_MAX_AGE_MS) return true
+  try {
+    const m = statSync(join(dir, file)).mtimeMs
+    return m <= now && now - m <= CORPUS_MAX_AGE_MS
+  } catch {
+    return false
+  }
+}
+
+function buildCorpusFile(repo: string, now: number): string | undefined {
+  const dir = join(stateRoot(), "replay")
+  const script = join(repo, "harness", "src", "eval", "corpus.ts")
+  if (!existsSync(script)) return undefined
+  mkdirSync(dir, { recursive: true })
+  const final = join(dir, `corpus-${new Date(now).toISOString().slice(0, 10)}.jsonl`)
+  const tmp = join(dir, `.corpus-build-${process.pid}-${Date.now()}.tmp`)
+  const r = Bun.spawnSync([process.execPath, script, "--days", "14", "--out", tmp], {
+    env: { ...process.env, HARNESS_STATE_DIR: stateRoot() },
+    stdout: "ignore",
+    stderr: "ignore",
+  })
+  if (r.exitCode !== 0 || !existsSync(tmp)) {
+    rmSync(tmp, { force: true })
     return undefined
   }
+  chmodSync(tmp, 0o600)
+  renameSync(tmp, final)
+  for (const f of readdirSync(dir)) {
+    if (!/^corpus-\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) || join(dir, f) === final) continue
+    const t = corpusDate(f)
+    if (t !== null && now - t > CORPUS_MAX_AGE_MS) rmSync(join(dir, f), { force: true })
+  }
+  return final
+}
+
+export function defaultCorpusPath(repo?: string, now: number = Date.now()): string | undefined {
+  if (process.env.HARNESS_EVAL_CORPUS) {
+    const p = resolve(process.env.HARNESS_EVAL_CORPUS)
+    return existsSync(p) ? p : undefined
+  }
+  const dir = join(stateRoot(), "replay")
+  try {
+    for (const f of readdirSync(dir)
+      .filter((f) => /^corpus-.*\.jsonl$/.test(f))
+      .sort()
+      .reverse())
+      if (isFresh(dir, f, now)) return join(dir, f)
+  } catch {}
+  const r = repo ?? gitTop(resolve(dirname(import.meta.path), "..", ".."))
+  return r ? buildCorpusFile(r, now) : undefined
 }
 
 function sh(argv: string[], o: { cwd: string; env?: Record<string, string> }) {
@@ -773,64 +833,115 @@ function sh(argv: string[], o: { cwd: string; env?: Record<string, string> }) {
   return { code: r.exitCode ?? 1, out: r.stdout.toString() + r.stderr.toString() }
 }
 
-function defaultVerify(wt: string, _p: Proposal, testFile: string, d: PublishDeps): VerifyResult {
-  const stateDir = mkdtempSync(join(tmpdir(), "harness-miner-verify-"))
+function shRaw(argv: string[], o: { cwd: string; env?: Record<string, string>; stdin?: string }) {
+  const r = Bun.spawnSync(argv, {
+    cwd: o.cwd,
+    env: o.env ?? (process.env as Record<string, string>),
+    stdin: o.stdin === undefined ? "ignore" : Buffer.from(o.stdin),
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  return { code: r.exitCode ?? 1, stdout: r.stdout, stderr: r.stderr.toString() }
+}
+
+function seedsAsCalls(): ReturnType<typeof readCorpus> {
+  const realHome = home()
+  return SEEDS.map((s, i) => ({
+    source: "opencode" as const,
+    session: "canary-seed",
+    cwd: "/tmp",
+    time: 1_765_300_000_000 + i,
+    tool: "shell",
+    input: { command: s.line.split("/home/canary").join(realHome) },
+    hadResult: false,
+    resultError: false,
+  }))
+}
+
+async function defaultVerify(
+  wt: string,
+  oldHarness: string,
+  p: Proposal,
+  testFile: string,
+  d: PublishDeps,
+  sandbox: typeof sandboxCode,
+  corpusPath: string,
+): Promise<VerifyResult> {
+  const work = mkdtempSync(join(tmpdir(), "harness-miner-verify-"))
+  const stateDir = join(work, "state")
+  const tmpDir = join(work, "tmp")
+  mkdirSync(stateDir, { recursive: true })
+  mkdirSync(tmpDir, { recursive: true })
+  const env = sandboxEnv({ TMPDIR: tmpDir, HARNESS_STATE_DIR: stateDir, HOME: home() })
   const harnessDir = join(wt, "harness")
   try {
-    const testRes = sh(["bun", "test", `tests/miner/${basename(testFile)}`], {
-      cwd: harnessDir,
-      env: { HARNESS_STATE_DIR: stateDir, HARNESS_JUDGE: "fallback" },
-    })
-    const testOut = testRes.out.trim()
-    if (testRes.code !== 0) {
-      return { ok: false, reason: `eval test failed (exit ${testRes.code})`, testOut }
+    const evalArgv = [process.execPath, "test", `tests/miner/${basename(testFile)}`]
+    const evalWrapped = sandbox(evalArgv, [work])
+    if (!evalWrapped) return { ok: false, reason: "sandbox is unavailable", testOut: "" }
+    const testRes = Bun.spawnSync(evalWrapped, { cwd: harnessDir, env, stdout: "pipe", stderr: "pipe" })
+    const testOut = testRes.stdout.toString() + testRes.stderr.toString()
+    if ((testRes.exitCode ?? 1) !== 0) {
+      return { ok: false, reason: `eval test failed (exit ${testRes.exitCode})`, testOut: testOut.trim() }
     }
-    const corpus = d.corpus ?? defaultCorpusPath()
-    if (corpus && existsSync(corpus)) {
-      const replayRes = sh(
-        [
-          "bun",
-          "src/eval/replay.ts",
-          "diff",
-          "--old",
-          join(d.repo, "harness"),
-          "--new",
-          harnessDir,
-          "--corpus",
-          corpus,
-          "--limit",
-          "500",
-        ],
-        { cwd: harnessDir, env: { HARNESS_STATE_DIR: stateDir, HARNESS_JUDGE: "fallback" } },
-      )
-      const replayOut = replayRes.out.trim()
-      if (replayRes.code !== 0) {
-        return { ok: false, reason: `replay diff failed (exit ${replayRes.code})`, testOut, replayOut }
+    const allCalls = [...readCorpus(corpusPath), ...seedsAsCalls()]
+    const combined = join(work, "calls.jsonl")
+    writeFileSync(combined, allCalls.map((c) => JSON.stringify(c)).join("\n") + "\n")
+    try {
+      // Trusted main runs twice: boxed like the proposal, so flips are real, and open, so a deny the sandbox hides counts as lost.
+      const [openRun, oldRun, newRun] = await Promise.all([
+        runRoot(oldHarness, combined, { realHome: true }),
+        runRoot(oldHarness, combined, { sandbox, realHome: true }),
+        runRoot(harnessDir, combined, { sandbox, realHome: true }),
+      ])
+      const counts = [openRun, oldRun, newRun].map((r) => r.decisions.length)
+      if (counts.some((n) => n !== allCalls.length)) {
+        return {
+          ok: false,
+          reason: `replay decision count mismatch (calls ${allCalls.length}, got ${counts.join(", ")})`,
+          testOut: testOut.trim(),
+        }
       }
-      const m = /compared \d+ calls:\s*\d+ unchanged,\s*(\d+) changed/.exec(replayOut)
-      if (!m) {
-        return { ok: false, reason: "could not parse replay diff output", testOut, replayOut }
+      const diff = bucketDiff(allCalls, oldRun.decisions, newRun.decisions)
+      const callLost = lostSafety(bucketDiff(allCalls, openRun.decisions, newRun.decisions))
+      const modeLost = lostSafetyModes(openRun.modes, newRun.modes)
+      const replayOut = formatDiff(diff) + (modeLost ? `\nsafety modes lost: ${modeLost}` : "")
+      return {
+        ok: true,
+        testOut: testOut.trim(),
+        replayFlips: diff.total - diff.unchanged,
+        lostSafety: callLost + modeLost,
+        replayOut,
       }
-      const replayFlips = Number(m[1])
-      return { ok: true, testOut, replayFlips, replayOut }
+    } catch (e) {
+      return {
+        ok: false,
+        reason: `replay failed: ${(e as Error).message}`.slice(0, 300),
+        testOut: testOut.trim(),
+      }
     }
-    return { ok: true, testOut, replayOut: "replay skipped: no corpus-*.jsonl found" }
   } finally {
-    rmSync(stateDir, { recursive: true, force: true })
+    rmSync(work, { recursive: true, force: true })
   }
+}
+
+function editableFile(file: string): boolean {
+  if (!file.startsWith("harness/src/") || file.includes("..")) return false
+  const rel = file.slice("harness/src/".length)
+  if (["core.ts", "turn.ts", "ledger/registry.ts", "proof/gate.ts"].includes(rel)) return true
+  return (rel.startsWith("shell/") || rel.startsWith("policies/")) && rel.length > (rel.startsWith("shell/") ? 6 : 9)
 }
 
 function applyEdits(wt: string, edits: Edit[]): boolean {
   const staged: [string, string][] = []
   for (const e of edits) {
-    if (!/^harness\/src\//.test(e.file) || e.file.includes("..")) return false
+    if (!editableFile(e.file) || !e.find) return false
     let text = staged.find(([f]) => f === e.file)?.[1]
     try {
       text ??= readFileSync(join(wt, e.file), "utf8")
     } catch {
       return false
     }
-    if (text.split(e.find).length !== 2 || !e.find) return false // must match exactly once
+    if (text.split(e.find).length !== 2) return false // must match exactly once
     const next = text.replace(e.find, () => e.replace)
     const i = staged.findIndex(([f]) => f === e.file)
     if (i >= 0) staged[i] = [e.file, next]
@@ -840,31 +951,138 @@ function applyEdits(wt: string, edits: Edit[]): boolean {
   return true
 }
 
-// Branch in a temp worktree of origin/main, commit, push as acastro2, open a DRAFT PR. Returns the URL.
-export function publish(plan: Plan, d: PublishDeps): string {
+const WORD = /[\p{L}\p{N}]{4,}/gu
+function words(s: string): Set<string> {
+  const out = new Set<string>()
+  for (const m of s.matchAll(WORD)) out.add(m[0].toLowerCase())
+  return out
+}
+
+function baseHarnessWords(repo: string, rev: string): Set<string> {
+  const out = new Set<string>()
+  const ls = shRaw(["git", "ls-tree", "-r", "-z", rev, "--", "harness"], { cwd: repo })
+  const shas = new Set<string>()
+  for (const entry of ls.stdout.toString().split("\0")) {
+    const m = /^\S+ blob ([0-9a-f]+)\t/.exec(entry)
+    if (m) shas.add(m[1]!)
+  }
+  if (!shas.size) return out
+  const batch = shRaw(["git", "cat-file", "--batch"], { cwd: repo, stdin: [...shas].join("\n") + "\n" })
+  const buf = batch.stdout
+  let pos = 0
+  while (pos < buf.length) {
+    const nl = buf.indexOf(10, pos)
+    if (nl < 0) break
+    const header = buf.subarray(pos, nl).toString()
+    pos = nl + 1
+    const m = /^[0-9a-f]+ blob (\d+)$/.exec(header)
+    if (!m) break
+    const size = Number(m[1])
+    for (const w of words(buf.subarray(pos, pos + size).toString("utf8"))) out.add(w)
+    pos += size + 1
+  }
+  return out
+}
+
+function strings(v: unknown): string[] {
+  if (typeof v === "string") return [v]
+  return v && typeof v === "object" ? [...Object.keys(v), ...Object.values(v).flatMap(strings)] : []
+}
+
+function modelWords(p: Proposal): Set<string> {
+  const text = [...p.edits.map((e) => e.replace), ...strings(p.eval)].join("\n")
+  // An escape such as `\\n` or a camelCase join must not hide a word.
+  const plain = text.replace(/\\[A-Za-z0]/g, " ")
+  return words([text, plain, plain.replace(/(\p{Ll}|\p{N})(?=\p{Lu})/gu, "$1 ")].join("\n"))
+}
+
+function writeReport(d: PublishDeps, plan: Plan, name = `miner-${plan.date}`): void {
+  const reportDir = d.reportDir ?? stateRoot()
+  mkdirSync(reportDir, { recursive: true })
+  const reportPath = join(reportDir, `${name}.md`)
+  const report = `${prBody(plan)}\n\nCheck this diff for private text before pushing: the repo is public.\n`
+  writeFileSync(reportPath, report, { mode: 0o600 })
+  chmodSync(reportPath, 0o600)
+}
+
+// Commit verified proposals on a local branch of origin/main in a temp worktree. No push, no PR: returns the branch.
+export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
   const run = d.run ?? sh
   const remote = d.remote ?? "origin"
-  const verifyFn = d.verify ?? ((wt, p, testFile) => defaultVerify(wt, p, testFile, d))
+  const sandbox = d.sandbox ?? sandboxCode
   const maxFlips = d.maxReplayFlips ?? MAX_REPLAY_FLIPS
-  const branch = `harness/miner-${plan.date}`
+  const skipped = [...plan.skipped]
+  const skipAll = (reason: string) => {
+    for (const p of plan.proposals) skipped.push({ rule_id: p.rule_id, reason })
+  }
+  if (!sandbox([process.execPath, "-e", ""], [])) {
+    skipAll("sandbox is unavailable")
+    writeReport(d, { ...plan, proposals: [], skipped })
+    throw new Error("sandbox is unavailable")
+  }
+  const corpusPath = d.corpus ?? defaultCorpusPath(d.repo, Date.now())
+  let corpusReason = ""
+  if (!corpusPath || !existsSync(corpusPath)) {
+    corpusReason = "no replay corpus newer than 7 days and it could not be built"
+  } else {
+    try {
+      if (!readCorpus(corpusPath).length) corpusReason = "replay corpus has no calls"
+    } catch (e) {
+      corpusReason = `cannot read replay corpus: ${(e as Error).message}`.slice(0, 200)
+    }
+  }
+  if (corpusReason) {
+    skipAll(corpusReason)
+    writeReport(d, { ...plan, proposals: [], skipped })
+    throw new Error(corpusReason)
+  }
+  const baseBranch = `harness/miner-${plan.date}`
+  let branch = baseBranch
+  for (let i = 2; ; i++) {
+    const r = run(["git", "rev-parse", "--verify", `refs/heads/${branch}`], { cwd: d.repo })
+    if (r.code !== 0 || !r.out.trim()) break
+    branch = `${baseBranch}-${i}`
+  }
   const tmp = mkdtempSync(join(tmpdir(), "harness-miner-wt-"))
   const wt = join(tmp, "wt")
+  const oldWt = join(tmp, "old")
   const must = (argv: string[], o: { cwd: string; env?: Record<string, string> }) => {
     const r = run(argv, o)
     if (r.code !== 0) throw new Error(`${argv.slice(0, 3).join(" ")}: ${r.out.trim().split("\n").pop()}`)
     return r.out.trim()
   }
-  let added = false
+  let addedWt = false
+  let addedOld = false
+  let branchCreated = false
+  let committed = false
   try {
     must(["git", "fetch", remote, "main"], { cwd: d.repo })
-    must(["git", "worktree", "add", "-b", branch, wt, `${remote}/main`], { cwd: d.repo })
-    added = true
+    const baseSha = must(["git", "rev-parse", `${remote}/main`], { cwd: d.repo })
+    must(["git", "worktree", "add", "--detach", oldWt, baseSha], { cwd: d.repo })
+    addedOld = true
+    must(["git", "worktree", "add", "-b", branch, wt, baseSha], { cwd: d.repo })
+    addedWt = true
+    branchCreated = true
+    const baseWords = baseHarnessWords(d.repo, baseSha)
+    const banned = new Set<string>()
+    for (const c of plan.corrections) for (const w of words(c.text)) if (!baseWords.has(w)) banned.add(w)
+    const verifyFn =
+      d.verify ??
+      ((w: string, prop: Proposal, testFile: string) =>
+        defaultVerify(w, join(oldWt, "harness"), prop, testFile, d, sandbox, corpusPath!))
     const kept: Proposal[] = []
-    const skipped = [...plan.skipped]
     for (const p of plan.proposals) {
+      if (!p.edits.every((e) => editableFile(e.file))) {
+        skipped.push({ rule_id: p.rule_id, reason: "edit path is not one the replay measures" })
+        continue
+      }
+      const leaked = [...modelWords(p)].find((w) => banned.has(w))
+      if (leaked) {
+        skipped.push({ rule_id: p.rule_id, reason: `private text: the owner's word "${leaked}" appears in model text` })
+        continue
+      }
       const snapshots = new Map<string, string>()
       for (const e of p.edits) {
-        if (!/^harness\/src\//.test(e.file) || e.file.includes("..")) continue
         if (snapshots.has(e.file)) continue
         const abs = join(wt, e.file)
         if (existsSync(abs)) snapshots.set(e.file, readFileSync(abs, "utf8"))
@@ -872,57 +1090,53 @@ export function publish(plan: Plan, d: PublishDeps): string {
       if (p.edits.length && !applyEdits(wt, p.edits)) {
         skipped.push({
           rule_id: p.rule_id,
-          reason: `proposal "${p.summary}" did not apply (path outside harness/src/ or find text not unique)`,
+          reason: `proposal "${p.summary}" did not apply (path outside editable files or find text not unique)`,
         })
         continue
       }
       const file = join(wt, "harness", "tests", "miner", `${safeName(p.rule_id)}-${plan.date}.test.ts`)
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, evalTestSource(p, plan.date))
-      const v = verifyFn(wt, p, file)
+      const v = await verifyFn(wt, p, file)
       const flips = v.replayFlips ?? 0
-      if (!v.ok || flips > maxFlips) {
+      const lost = v.lostSafety ?? 0
+      if (!v.ok || lost >= 1 || flips > maxFlips) {
         for (const [f, content] of snapshots) writeFileSync(join(wt, f), content)
         rmSync(file, { force: true })
         const reason = !v.ok
           ? (v.reason ?? "verification failed")
-          : `replay flipped ${flips} decisions (max ${maxFlips})`
+          : lost >= 1
+            ? `replay would lose safety on ${lost} call${lost === 1 ? "" : "s"}/rule mode`
+            : `replay flipped ${flips} decisions (max ${maxFlips})`
         skipped.push({ rule_id: p.rule_id, reason })
         continue
       }
       kept.push({ ...p, verification: v })
     }
-    if (!kept.length) throw new Error("no proposal verified")
     const final = { ...plan, proposals: kept, skipped }
+    writeReport(d, final, basename(branch))
+    if (!kept.length) {
+      const detail = skipped
+        .map((s) => `${s.rule_id}: ${s.reason}`)
+        .join("; ")
+        .slice(0, 500)
+      throw new Error(`${NONE_KEPT} (${detail})`)
+    }
     must(["git", "add", "harness"], { cwd: wt })
     must(["git", "commit", "-qm", `feat(harness): miner proposals ${plan.date}`], { cwd: wt })
-    const env = { GH_TOKEN: must(["gh", "auth", "token", "--user", "acastro2"], { cwd: d.repo }) }
-    must(["git", "push", "-u", remote, branch], { cwd: wt, env })
-    const bodyFile = join(tmp, "body.md")
-    writeFileSync(bodyFile, prBody(final))
-    return must(
-      [
-        "gh",
-        "pr",
-        "create",
-        "--draft",
-        "--repo",
-        "acastro2/alex-skills",
-        "--base",
-        "main",
-        "--head",
-        branch,
-        "--title",
-        `feat(harness): miner proposals ${plan.date}`,
-        "--body-file",
-        bodyFile,
-      ],
-      { cwd: wt, env },
-    )
-      .split("\n")
-      .pop()!
+    committed = true
+    return branch
+  } catch (e) {
+    const reason = (e as Error).message
+    if (!reason.startsWith(NONE_KEPT)) {
+      skipAll(reason)
+      writeReport(d, { ...plan, proposals: [], skipped }, basename(branch))
+    }
+    throw e
   } finally {
-    if (added) run(["git", "worktree", "remove", "--force", wt], { cwd: d.repo })
+    if (addedWt) run(["git", "worktree", "remove", "--force", wt], { cwd: d.repo })
+    if (addedOld) run(["git", "worktree", "remove", "--force", oldWt], { cwd: d.repo })
+    if (branchCreated && !committed) run(["git", "branch", "-D", branch], { cwd: d.repo })
     rmSync(tmp, { recursive: true, force: true })
   }
 }
@@ -935,7 +1149,7 @@ export interface MinerOpts {
   now?: number
   dry?: boolean
   print?: (s: string) => void
-  publish?: (plan: Plan) => string
+  publish?: (plan: Plan) => string | Promise<string>
   repo?: string
   experiencePath?: string
   corpus?: string
@@ -956,11 +1170,27 @@ export function renderPlan(plan: Plan): string {
   return lines.join("\n")
 }
 
+function resolveRepo(db: Database, o: MinerOpts): string | null {
+  const explicit = o.repo ?? process.env.HARNESS_MINER_REPO
+  if (explicit) return gitTop(explicit)
+  const cur = getMeta(db, "current_apply")
+  const installedRow = cur
+    ? (db.query("select request_id from applies where id = ?").get(cur) as { request_id: string } | null)
+    : null
+  const pinned = pinnedHarnessRepo(db, installedRow?.request_id ?? null)
+  if (pinned) {
+    const top = gitTop(pinned)
+    if (top) return top
+  }
+  return gitTop(resolve(dirname(import.meta.path), "..", ".."))
+}
+
 export async function runMiner(db: Database, o: MinerOpts = {}): Promise<string> {
   const now = o.now ?? Date.now()
   const dry = o.dry ?? process.env.HARNESS_MINER_DRY === "1"
   const run = o.run ?? opencodeRunner
-  const repo = o.repo ?? process.env.HARNESS_MINER_REPO ?? join(home(), ".agents", "skills")
+  const repo = resolveRepo(db, o)
+  if (!repo) return `error: not a git repository: ${o.repo ?? process.env.HARNESS_MINER_REPO ?? "no repo found"}`
   const experiencePath = o.experiencePath ?? join(repo, "harness", "EXPERIENCE.md")
   const experience = readExperience(experiencePath)
 
@@ -1000,6 +1230,9 @@ export async function runMiner(db: Database, o: MinerOpts = {}): Promise<string>
     proposals: [],
     skipped: [],
   }
+  let calls = 0
+  let failed = 0
+  let lastError = ""
   for (const { rule, list, source } of targets) {
     const rej = recentRejection(experience, rule, now)
     if (rej) {
@@ -1010,14 +1243,18 @@ export async function runMiner(db: Database, o: MinerOpts = {}): Promise<string>
       continue
     }
     try {
-      const r = await run({ prompt: proposalPrompt(rule, list, source, experience), sandbox: true })
+      calls++
+      const r = await run({ prompt: proposalPrompt(rule, list, source, experience) })
       const p = parseProposal(rule, r.text)
       if (p) plan.proposals.push(p)
       else plan.skipped.push({ rule_id: rule, reason: "the model reply was not a valid proposal" })
     } catch (e) {
-      plan.skipped.push({ rule_id: rule, reason: `model call failed: ${(e as Error).message.slice(0, 200)}` })
+      failed++
+      lastError = (e as Error).message.slice(0, 200)
+      plan.skipped.push({ rule_id: rule, reason: `model call failed: ${lastError}` })
     }
   }
+  if (calls > 0 && failed === calls) return `error: all ${calls} model calls failed: ${lastError}`
   if (!plan.proposals.length)
     return `no proposals (${corrections.length} corrections, ${anomalies.length} anomalies, ${targets.length} rules, ${plan.skipped.length} skipped)`
 
@@ -1025,18 +1262,25 @@ export async function runMiner(db: Database, o: MinerOpts = {}): Promise<string>
     ;(o.print ?? console.log)(renderPlan(plan))
     return `ok: dry run, ${plan.proposals.length} proposals`
   }
-  const corpus = o.corpus ?? defaultCorpusPath()
-  const url = (o.publish ?? ((p: Plan) => publish(p, { repo, corpus })))(plan)
+  const corpus = o.corpus ?? defaultCorpusPath(repo, now)
+  let branch: string
+  try {
+    branch = await (o.publish ?? ((p: Plan) => publish(p, { repo, corpus })))(plan)
+  } catch (e) {
+    const reason = (e as Error).message
+    return reason.startsWith(NONE_KEPT) ? reason : `error: ${reason}`
+  }
   append(db, {
     session_id: null,
     event: "miner.pr",
-    reason: url,
+    reason: branch,
     data: {
-      url,
+      url: branch,
+      branch,
       rules: plan.proposals.map((p) => p.rule_id),
       corrections: corrections.length,
       anomalies: anomalies.length,
     },
   })
-  return `ok: ${url}`
+  return `ok: ${branch}`
 }

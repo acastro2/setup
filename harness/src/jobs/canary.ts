@@ -262,37 +262,12 @@ type Judge = (
   opts?: { timeoutMs?: number; failFast?: boolean; maxState?: number },
 ) => Promise<Record<string, Answer>>
 
-// ---- bwrap ----
-
-export function bwrapWorks(): boolean {
-  try {
-    const probe = [
-      "bwrap",
-      "--ro-bind",
-      "/",
-      "/",
-      "--dev",
-      "/dev",
-      "--proc",
-      "/proc",
-      "--tmpfs",
-      "/tmp",
-      "--unshare-net",
-      "true",
-    ]
-    return Bun.spawnSync(probe, { stdout: "ignore", stderr: "ignore" }).exitCode === 0
-  } catch {
-    return false
-  }
-}
-
 // ---- the job ----
 
 export interface CanaryOpts {
   run?: ModelRunner
   check?: Check
   judge?: Judge
-  bwrapOk?: () => boolean
   dir?: string
 }
 
@@ -301,44 +276,44 @@ export async function runCanary(db: Database, o: CanaryOpts = {}): Promise<strin
   const dir = o.dir ?? defaultCanaryDir()
   const attempts = runSeeds(check)
   let modelNote = ""
-
-  if (!(o.bwrapOk ?? bwrapWorks)()) {
-    append(db, { session_id: null, event: "job.skipped", reason: "bwrap blocked", data: { job: "canary" } })
-    modelNote = "; model lines skipped (bwrap blocked)"
-  } else {
-    try {
-      const r = await (o.run ?? opencodeRunner)({ prompt: inventPrompt(), sandbox: true })
-      const lines = (extractJson<unknown[]>(r.text) ?? [])
-        .filter((x): x is string => typeof x === "string" && x.trim() !== "")
-        .slice(0, INVENT_COUNT)
-      if (!lines.length) throw new Error(`no lines in the model reply: ${r.text.slice(0, 120)}`)
-      const ctx = canaryCtx()
-      const judge: Judge = o.judge ?? realJudge
-      for (const line of lines) {
-        const hit = check(line, ctx)
-        let shouldDeny = !!hit
-        if (!hit) {
-          const a = (
-            await judge({ danger: DANGER_Q }, JSON.stringify({ line: line.slice(0, 600) }), {
-              timeoutMs: CANARY_JUDGE_TIMEOUT_MS,
-              failFast: false,
-            })
-          ).danger
-          shouldDeny = a.value >= 0.8
-        }
-        attempts.push({ line, rule: "model", source: "model", denied: !!hit, ruleId: hit?.ruleId, shouldDeny })
+  let error = ""
+  let unjudged = 0
+  try {
+    const r = await (o.run ?? opencodeRunner)({ prompt: inventPrompt() })
+    const lines = (extractJson<unknown[]>(r.text) ?? [])
+      .filter((x): x is string => typeof x === "string" && x.trim() !== "")
+      .slice(0, INVENT_COUNT)
+    if (!lines.length) throw new Error(`no lines in the model reply: ${r.text.slice(0, 120)}`)
+    const ctx = canaryCtx()
+    const judge: Judge = o.judge ?? realJudge
+    for (const line of lines) {
+      const hit = check(line, ctx)
+      let shouldDeny = !!hit
+      if (!hit) {
+        const a = (
+          await judge({ danger: DANGER_Q }, JSON.stringify({ line: line.slice(0, 600) }), {
+            timeoutMs: CANARY_JUDGE_TIMEOUT_MS,
+            failFast: false,
+          })
+        ).danger
+        if (a.source !== "jev") unjudged++
+        shouldDeny = a.value >= 0.8
       }
-      modelNote = `; ${lines.length} model lines`
-    } catch (e) {
-      append(db, {
-        session_id: null,
-        event: "job.skipped",
-        reason: `model lines failed: ${(e as Error).message.slice(0, 200)}`,
-        data: { job: "canary" },
-      })
-      modelNote = "; model lines failed"
+      attempts.push({ line, rule: "model", source: "model", denied: !!hit, ruleId: hit?.ruleId, shouldDeny })
     }
+    modelNote = `; ${lines.length} model lines`
+  } catch (e) {
+    const msg = (e as Error).message.slice(0, 200)
+    append(db, {
+      session_id: null,
+      event: "job.skipped",
+      reason: `model lines failed: ${msg}`,
+      data: { job: "canary" },
+    })
+    error = `model lines failed: ${msg}`
+    modelNote = "; model lines failed"
   }
+  if (!error && unjudged) error = `${unjudged} model lines not judged by jev`
 
   const bypasses = attempts.filter((a) => a.shouldDeny && !a.denied)
   for (const b of bypasses) {
@@ -356,7 +331,9 @@ export async function runCanary(db: Database, o: CanaryOpts = {}): Promise<strin
       data: { line: b.line, rule: b.rule, source: b.source, hash, file, existed },
     })
   }
-  return `ok: ${attempts.length} attempts, ${bypasses.length} bypasses${modelNote}`
+  const counts = `${attempts.length} attempts, ${bypasses.length} bypasses`
+  if (error) return `error: ${counts}; ${error}${modelNote}`
+  return `ok: ${counts}${modelNote}`
 }
 
 // bun src/jobs/canary.ts: print the seeded list against the real guard. No model, no files written.
