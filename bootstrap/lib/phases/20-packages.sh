@@ -69,6 +69,13 @@ phase_packages() {
     fi
   done < <(den_packages_taps "$brewfile")
 
+  # Update first: the filter below compares cask versions, and a version that
+  # only shows up after it would reach brew bundle and ask for a password.
+  if [ "${DEN_BREW_UPGRADE:-0}" = 1 ]; then
+    ui_step "brew update"
+    brew update </dev/null || ui_warn "brew update failed; continuing"
+  fi
+
   # Casks whose app is already in /Applications are left out: Jamf/MDM owns
   # its copy, and a manual user-owned copy would make brew bundle fail
   # (lib/registry.sh). Brew-installed casks stay in so appdir can move them.
@@ -138,8 +145,6 @@ phase_packages() {
   # </dev/null keeps brew from reading the loop's stdin.
   local bundle_flag="--no-upgrade"
   if [ "${DEN_BREW_UPGRADE:-0}" = 1 ]; then
-    ui_step "brew update"
-    brew update </dev/null || ui_warn "brew update failed; continuing"
     bundle_flag="--upgrade"
   fi
   ui_step "brew bundle --file=$label $bundle_flag"
