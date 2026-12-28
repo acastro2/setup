@@ -1,32 +1,17 @@
 # shellcheck shell=bash
 # lib/phases/45-cli-tools.sh — VM command-line tools that are not in
-# Brewfile.linux: Unity Gateway (uv tool), Pants, the AWS Session Manager
-# plugin, and the helper scripts tracked under vm/. The bt CLI is installed on
+# Brewfile.linux: Pants, the AWS Session Manager plugin, and the helper
+# scripts tracked under vm/. Unity Gateway is a mise tool in
+# profiles/vm.mise.toml. The bt CLI is installed on
 # the Mac from the Builder Hub packages page because its download needs a
 # signed-in account; the VM gets it from `bt update` or a manual download.
 # Contract: docs/den/CONTRACT.md ("VM guest").
 
 den_phase cli-tools \
   --title "VM CLI tools" \
-  --about "Unity Gateway, Pants, Session Manager plugin and vm helper scripts in the VM" \
+  --about "Pants, Session Manager plugin and vm helper scripts in the VM" \
   --os linux \
   --needs "net"
-
-cli_tools_unity() {
-  local out=""
-  if ! command -v uv >/dev/null 2>&1; then
-    ui_warn "unity-gateway: uv is not installed; fix: den up --only=packages"
-    return 1
-  fi
-  ui_step "installing Unity Gateway (ug, ucode) as a uv tool"
-  if ! out=$(uv tool install --upgrade "git+https://github.com/databricks/unity-gateway" 2>&1); then
-    ui_warn "unity-gateway: uv tool install failed"
-    printf '%s\n' "$out" | tail -n 10 | sed 's/^/    /' >&2 || true
-    return 1
-  fi
-  ui_ok "unity-gateway: $("$HOME/.local/bin/ug" --version 2>/dev/null | head -n 1 || true)"
-  return 0
-}
 
 cli_tools_pants() {
   local dest="$HOME/.local/bin/pants" log=""
@@ -123,7 +108,6 @@ cli_tools_scripts() {
 
 phase_cli_tools() {
   local failed=""
-  cli_tools_unity || failed="$failed unity-gateway"
   cli_tools_pants || failed="$failed pants"
   cli_tools_session_manager || failed="$failed session-manager-plugin"
   cli_tools_scripts

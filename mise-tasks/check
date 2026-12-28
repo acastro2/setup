@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#MISE description="Run the fast local checks CI runs"
+# Usage: mise-tasks/check [step]
+# No step runs every fast check. CI calls one step per check.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+leak_check() { bun cli/setup.ts leak-check; }
+lang_check() { bun cli/setup.ts lang-check; }
+config_audit() { bun cli/config-audit.ts; }
+cli_typecheck() { (cd cli && bun install --frozen-lockfile && bun x tsc --noEmit -p .); }
+bash_n() { bash -n bin/* clients/claude/hooks/run scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh; }
+shellcheck_all() {
+  shellcheck bin/* clients/claude/hooks/run scripts/*.sh
+  shellcheck -S warning bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
+}
+zsh_n() { for f in bootstrap/home/dot_*; do zsh -n "$f"; done; }
+harness_install() { (cd harness && bun install --frozen-lockfile); }
+harness_check() { (cd harness && bun check); }
+harness_lint() { (cd harness && bun lint); }
+harness_fmt() { (cd harness && bun fmt --check); }
+
+if [ $# -eq 0 ]; then
+  leak_check
+  lang_check
+  config_audit
+  cli_typecheck
+  bash_n
+  shellcheck_all
+  zsh_n
+  harness_install
+  harness_check
+  harness_lint
+  harness_fmt
+  exit 0
+fi
+
+case "$1" in
+  leak-check) leak_check ;;
+  lang-check) lang_check ;;
+  config-audit) config_audit ;;
+  cli-typecheck) cli_typecheck ;;
+  bash-n) bash_n ;;
+  shellcheck) shellcheck_all ;;
+  zsh-n) zsh_n ;;
+  harness-install) harness_install ;;
+  harness-check) harness_check ;;
+  harness-lint) harness_lint ;;
+  harness-fmt) harness_fmt ;;
+  *)
+    echo "unknown step: $1" >&2
+    exit 2
+    ;;
+esac

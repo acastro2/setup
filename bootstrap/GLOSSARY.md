@@ -43,5 +43,8 @@ Agent conversation state that must survive a move to a new machine.
 _Avoid_: history, state
 
 **Dotfiles**:
-The home-directory files that `mise dot` copies from `home/`, as listed in `home/mise.toml`.
+The home-directory files that `mise dot` copies from `home/`, as listed in `home/mise.toml`. The `home/mise.<env>.toml` files point `mise dot` at the profile mise config (`profiles/vm.mise.toml`, `profiles/<profile>.mise.toml`), and `home/mise.macos-defaults.toml` is the template for the macOS defaults config.
 _Avoid_: config, shell config
+
+**Mise config**:
+The `mise dot` copy at `~/.config/mise/config.toml` (toolchains from `profiles/vm.mise.toml` on the VM, `profiles/<profile>.mise.toml` on the Mac) and the rendered macOS defaults at `~/.config/mise/conf.d/den-macos-defaults.toml`. Check the defaults with `mise bootstrap macos defaults status`.

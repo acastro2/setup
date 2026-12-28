@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Run the harness tests"
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cd harness
+bun test

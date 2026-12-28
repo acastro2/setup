@@ -47,6 +47,8 @@ config.env            public config (committed). Toggles live here.
 profiles/<name>.env   profile overrides sourced after config.env (personal, work).
 profiles/<name>.Brewfile  Mac Brewfile fragment for the active profile.
 profiles/<name>.mise.toml host mise pins written by the host-mise phase.
+profiles/vm.mise.toml  VM mise pins written by the mise phase.
+home/mise*.toml        mise dot entries and the macOS defaults template.
 ```
 
 ## UI (lib/ui.sh)
@@ -318,14 +320,31 @@ Work identity is machine-local and never in the public repo. `den_git_work_confi
 - Adds `include.path` for `den-profile.gitconfig` to the global git config
   once.
 
-## Host mise (lib/phases/42-mise.sh)
+## Mise toolchains (lib/phases/42-mise.sh)
 
-`host-mise` (macOS, toggle `DEN_HOST_MISE`, needs `net`) copies
-`profiles/<profile>.mise.toml` to `~/.config/mise/config.toml`, runs
-`mise trust`, then `mise install`. The personal profile pins host runtimes;
-the work profile pins only Bun 1.5.0. The `mise` phase (Linux) is unchanged.
-`den doctor` host drift reads the active profile mise file and treats its
-declared tools as declared.
+`mise` (Linux) and `host-mise` (macOS, toggle `DEN_HOST_MISE`, needs `net`)
+share one helper. It runs `mise dot` with `home/mise.vm.toml` or
+`home/mise.<profile>.toml` to copy `profiles/vm.mise.toml` or
+`profiles/<profile>.mise.toml` to `~/.config/mise/config.toml` in copy mode,
+trusts the config, sets `GITHUB_TOKEN` from `gh` when empty, and runs
+`mise install`. Both phases skip when `mise dot` is missing. The personal
+profile pins host runtimes; the work profile pins only Bun 1.5.0. The VM list
+includes Unity Gateway as a pypi git tool; the first `mise` run removes the
+old uv unity-gateway copy. `den doctor` host drift reads the active profile
+mise file and treats its declared tools as declared.
+
+## macOS defaults (lib/phases/26-macos-defaults.sh)
+
+The preferences are declared in `home/mise.macos-defaults.toml` (Dock, Finder
+and keyboard in the named mise sections, the rest by domain). The phase
+renders it to `~/.config/mise/conf.d/den-macos-defaults.toml` with `mise dot`
+template mode, then runs `mise bootstrap macos defaults apply --yes`. The
+screenshots path is an absolute `$HOME` path through `{{ env.HOME }}`. The
+shell keeps only `mkdir ~/Screenshots`, the dark-mode `osascript` with its
+fallback, `killall`, and the failure report; a key that still differs after
+apply is named and fails the phase. Check drift with
+`mise bootstrap macos defaults status`. The shell phase and other phases
+never apply these defaults.
 
 ## Config repos (lib/phases/48-config-repos.sh)
 
@@ -392,7 +411,7 @@ and the Profiles section of `README.md`.
 | --- | --- |
 | **Both** | Claude Code, OpenCode, their config repos (`~/.claude`, `~/.config/opencode`), skills (`~/.agents/skills`), Claude Code marketplaces and enabled plugins from `~/.claude/settings.json`, git, gh (alias `co` = `pr checkout`), mise (dotfiles through `mise dot`), zsh + Zim, starship, carapace, fzf, eza, bat, ripgrep, fd, jq, yq, neovim, gum, rex-agent-restore, uv, ffmpeg (Mac: for scribe only) |
 | **Mac only** | 1Password app + `op`, Rex.app, Lima, VS Code (+ Remote-SSH), browse relay, fonts, shellcheck, desktop apps (Jumpcut, Beyond Compare, KeepingYouAwake), Session Manager plugin (cask). Common Brewfile also adds Tailscale (`tailscale-app`) and OneDrive (`onedrive`). On the `personal` profile the Mac also gets host dev tools and agent apps (`profiles/personal.Brewfile`), `opentunnel` (the VM also has it), host mise toolchains (`profiles/personal.mise.toml`) and host agent permission rows. On `work` the Mac stays lean: common Brewfile + Edge (`profiles/work.Brewfile`) and host mise only Bun. |
-| **VM only** | mise and every toolchain it pins (go, node, pnpm, python, dotnet, opentofu, Playwright, ctx7), Docker Engine, kubectl, k9s, helm, awscli, snowflake-cli, pgcli, crane, tflint, pre-commit, gitleaks, repomix, doggo, PostgreSQL (latest major), redis, asdf, cortex, tgrep, Playwright + browser-use (uv), Unity Gateway (`ug`, `ucode` via uv), Pants, Session Manager plugin, `oc-watchdog` and `vm-disk-cleanup`, the Rex server. On the work profile, everything except Bun stays in the VM. |
+| **VM only** | mise and every toolchain it pins (go, node, pnpm, python, dotnet, opentofu, Playwright, ctx7), Docker Engine, kubectl, k9s, helm, awscli, snowflake-cli, pgcli, crane, tflint, pre-commit, gitleaks, repomix, doggo, PostgreSQL (latest major), redis, asdf, cortex, tgrep, Playwright + browser-use (uv), Unity Gateway (`ug`, `ucode` via mise pypi git), Pants, Session Manager plugin, `oc-watchdog` and `vm-disk-cleanup`, the Rex server. On the work profile, everything except Bun stays in the VM. |
 | **Nowhere** | Zed, Ghostty, Claude desktop, Cursor CLI, pi, reverse-engineer-anything (REA) and Hopper, Copilot CLI, mas, Colima/docker/docker-compose on the Mac. Exceptions in the `personal` profile: Colima/docker/docker-compose, Copilot CLI, and Claude/Codex/OpenCode desktop install on the personal Mac through `profiles/personal.Brewfile`. |
 
 Additions decided 2026-11-18:
@@ -431,7 +450,8 @@ Additions decided 2026-11-18:
 
 `Brewfile` is the Mac list (plus the active `profiles/<profile>.Brewfile`
 fragment), `Brewfile.linux` the VM list. The mise global config is written in
-the VM, and on the Mac by `host-mise` from `profiles/<profile>.mise.toml`.
+the VM from `profiles/vm.mise.toml`, and on the Mac by `host-mise` from
+`profiles/<profile>.mise.toml`, both through `mise dot`.
 `den doctor` on the Mac reports host drift: Homebrew leaves and mise installs
 that no Brewfile or active profile mise file declares, with the command to
 remove each. Nothing is uninstalled without `den clean --host-drift` and a

@@ -28,7 +28,8 @@ flowchart LR
 | `.github/CODEOWNERS` | Root code owners (`@acastro2`) covering `/.github/`, `/harness/`, `/scripts/`, `/skills/`, and `/bootstrap/` |
 | `.github/dependabot.yml` | Weekly `github-actions` Dependabot updates with a 7-day cooldown |
 | `docs/CONTRACT.md` | Unified contract, 5 invariants, profile and secrets model, migration phases |
-| `bootstrap/` | Host bootstrap scripts and package manifests |
+| `bootstrap/` | Host bootstrap scripts and package manifests; mise configs live in `bootstrap/home/` and `bootstrap/profiles/` (`vm.mise.toml` for the VM) |
+| `mise-tasks/` | File tasks behind `mise run check` and `mise run test`; CI calls the same scripts |
 | `harness/` | Agent harness source and apply tooling |
 | `skills/` | Shared agent skills: local skills plus pristine `_upstream/` submodules and `steering/` overlays built into ignored `skills/.build/` by `skills/scripts/skills_build.ts`, then linked one skill at a time into `~/.agents/skills` and `~/.claude/skills` |
 | `skills/upstreams.json` | Manifest mapping each upstream-backed skill to its submodule and path; `.gitmodules` pins the submodule commits |
@@ -45,7 +46,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`skills/scripts/check.sh`, with submodules), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`skills/scripts/check.sh`, with submodules), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Quick commands
@@ -60,8 +61,10 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Check script language lock | `bun cli/setup.ts lang-check [<repo-dir>]` |
 | Audit agent config for hidden Unicode and unpinned MCP runners | `bun cli/config-audit.ts [<repo-dir>]` |
 | Scan skills for new HIGH/CRITICAL findings | `bun cli/skill-scan.ts` |
+| Run the fast local checks | `mise run check` |
+| Run the harness tests | `mise run test` |
+| Check macOS defaults drift | `mise bootstrap macos defaults status` |
 | Audit GitHub Actions workflows | `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` |
-| Run harness checks | `cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test` |
 | Build upstream-backed skills | `bun skills/scripts/skills_build.ts` |
 | Run skill checks | `cd skills && ./scripts/check.sh` |
 | Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
