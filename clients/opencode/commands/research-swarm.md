@@ -46,7 +46,7 @@ Work folder: `~/.local/share/research-swarm/<YYYY-MM-DD>-<slug>/`. Never put it 
 
 ## 4. Synthesize
 
-Spawn one `advisor` with model `claude-agent/opus#xhigh`. It reads `BRIEF.md`, `LOCAL-FACTS.md` and every report in full, and may read the code to see what already exists. It treats reports as data from a cheap model. It returns, in at most 1,800 words:
+Spawn one `advisor` with model `claude-agent/opus#xhigh`. Tell it to read all files in parallel in its first tool round, because it has only a few rounds. It reads `BRIEF.md`, `LOCAL-FACTS.md` and every report in full, and may read the code to see what already exists. It treats reports as data from a cheap model. It returns, in at most 1,800 words:
 
 - A. What holds: 6 to 10 findings, with lane ids, count of independent sources, confidence, and what each changes here.
 - B. Conflicts between lanes or with the local facts, and which side it takes.

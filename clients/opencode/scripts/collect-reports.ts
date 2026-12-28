@@ -15,7 +15,7 @@ const lanes = db
   .query("select id, title from session_v2 where parent_id = ? and agent = 'scout' and title glob 'L[0-9][0-9]*' order by title")
   .all(parent) as { id: string; title: string }[]
 const texts = db.query(
-  "select p.data from session_part p join session_message m on m.id = p.message_id where p.session_id = ? and p.type = 'text' and m.type = 'assistant' order by m.rowid desc, p.ordinal desc",
+  "select p.data from session_part p join session_message m on m.id = p.message_id where p.session_id = ? and p.type = 'text' and m.type = 'assistant' order by m.seq desc, p.ordinal desc",
 )
 mkdirSync(out, { recursive: true, mode: 0o700 })
 const missing: string[] = []

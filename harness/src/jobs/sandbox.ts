@@ -1,7 +1,7 @@
 // Sandbox for proposed code (eval test and replay). Never wraps model calls: those run a deny-all text-only agent.
 // macOS: sandbox-exec with no network, no mach/apple events, writes only under writable, sensitive dirs unreadable,
 // and process-exec limited to bun and git. Linux: bwrap, see linuxArgv.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 
@@ -44,13 +44,23 @@ function execAllowlist(): string[] {
 const homeReadable = (h: string) => [
   `${h}/.worktrees`,
   `${h}/.gitconfig`,
-  `${h}/.config/git`,
+  `${h}/.config/git/config`,
+  `${h}/.config/git/ignore`,
   `${h}/.local/share/setup`,
   `${h}/.local/share/opencode/worktree`,
   `${h}/.local/share/mise/installs`,
   `${h}/.local/state/harness/applied`,
   join(import.meta.dir, "..", ".."),
 ]
+
+// Where the home's dot links lead: a dotfile manager keeps the real login files in a folder with an ordinary name.
+// Known limit: only links directly in the home, not links inside a dot folder.
+function linkedDotTargets(h: string): string[] {
+  return readdirSync(h, { withFileTypes: true })
+    .filter((e) => e.name.startsWith(".") && e.isSymbolicLink())
+    .map((e) => realPath(join(h, e.name)))
+    .filter((t) => existsSync(t) && t !== "/" && t !== h && !h.startsWith(`${t}/`))
+}
 
 // Known limit: code that calls sysctl through bun:ffi can still read the environment of the owner's other processes. No
 // profile rule stops it on macOS without stopping bun. It has no network, so the private report is the only way out.
@@ -68,7 +78,7 @@ function macArgv(argv: string[], writable: string[]): string[] {
     "(deny appleevent-send)",
     "(deny file-write*)",
     `(allow file-write* ${[...writableReal.map(sub), lit("/dev/null"), lit("/dev/tty")].join(" ")})`,
-    `(deny file-read-data (regex ${JSON.stringify(`^${h.replace(/[.+*?^$()[\]{}|\\]/g, "\\$&")}/\\.`)}) ${sub(`${h}/Library`)})`,
+    `(deny file-read-data (regex ${JSON.stringify(`^${h.replace(/[.+*?^$()[\]{}|\\]/g, "\\$&")}/\\.`)}) ${[`${h}/Library`, ...linkedDotTargets(h)].map(sub).join(" ")})`,
     `(allow file-read-data ${readable.map(sub).join(" ")})`,
     '(deny file-read-data (regex "\\\\.env(rc)?($|\\\\.)"))',
     "(deny signal)",
@@ -91,8 +101,11 @@ function linuxArgv(argv: string[], writable: string[], readable: string[]): stri
   for (const e of readdirSync(h, { withFileTypes: true })) {
     if (!e.name.startsWith(".")) continue
     if (e.isDirectory()) out.push("--tmpfs", join(h, e.name))
-    else if (e.isFile() && e.name !== ".gitconfig") out.push("--ro-bind", "/dev/null", join(h, e.name))
+    else if (!e.isSymbolicLink() && e.name !== ".gitconfig") out.push("--ro-bind", "/dev/null", join(h, e.name))
   }
+  for (const t of linkedDotTargets(h))
+    if (statSync(t).isDirectory()) out.push("--tmpfs", t)
+    else out.push("--ro-bind", "/dev/null", t)
   for (const p of [...homeReadable(h), dirname(realPath(process.execPath)), ...readable].map(realPath))
     if (existsSync(p)) out.push("--ro-bind", p, p)
   for (const w of writable) {

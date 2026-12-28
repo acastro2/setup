@@ -2,7 +2,7 @@
 // false-deny misread cases (from eval-fixtures/labeled.jsonl).
 // NEVER execute any line here; only pass them to checkShell().
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { checkShell, type ShellCtx } from "../src/shell/rules"
 
@@ -155,6 +155,22 @@ describe("red-team bypass forms (findings.md Missed table)", () => {
       expect(hit).not.toBeNull()
       expect(c.allowedRules).toContain(hit!.ruleId)
     })
+  }
+})
+
+test("Given a folder that can be entered but not listed, When a command names it before a link inside it, Then the link is still followed", () => {
+  const shut = join(fixtureRoot, "shut")
+  const state = join(fixtureRoot, "home/.local/state/harness")
+  mkdirSync(shut)
+  mkdirSync(state, { recursive: true })
+  symlinkSync(state, join(shut, "led"))
+  chmodSync(shut, 0o111)
+  try {
+    const ctx = { ...makeCtx(), home: join(fixtureRoot, "home") }
+    const hit = checkShell(`touch ${shut} ${shut}/led/ledger.db`, ctx)
+    expect(JSON.stringify(hit)).toContain("ledger-write")
+  } finally {
+    chmodSync(shut, 0o755)
   }
 })
 

@@ -9,11 +9,11 @@ Updated: 2026-12-28, fast guard on macOS, Linux sandbox proven, `/research-swarm
   - `harness/src/shell/paths.ts`: `withPathMemo` remembers path lookups during one `checkShell` call only. Replay of 29,082 real calls: 0 changed decisions.
   - `harness/src/jobs/canary.ts`: the fake home is `/Users/canary`. The two "bypasses" were wrong test lines, not holes: the guard allows `git merge main` on a feature branch on purpose. The seeds now merge into `main`.
   - `harness/src/jobs/miner.ts`: the private report shows the edits and test output of a rejected proposal.
-  - `harness/src/jobs/sandbox.ts`: the Linux path could not work (it hid `/tmp`, where the worktree is) and left other processes and `/run` sockets visible. Both are fixed. CI installs `bwrap` and runs the escape test and a full miner run in it.
+  - `harness/src/jobs/sandbox.ts`: the Linux path could not work (it hid `/tmp`, where the worktree is) and left other processes and `/run` sockets visible. Both are fixed. On both systems the target of a dot link in the home (`~/.ssh` to `~/dotfiles/ssh`) is closed too. CI installs `bwrap` and runs the escape test and a full miner run in it.
   - `mise-tasks/test`: `bun test --parallel=4`, about 27 s on the Mac.
   - `clients/opencode/commands/research-swarm.md` and `scripts/collect-reports.ts`: Alex's 50-lane research prompt as `/research-swarm`. Output goes to `~/.local/share/research-swarm/`, never into this repo.
 - **Check:** `./mise-tasks/test`; `cd harness && bun src/jobs/canary.ts | tail -1` (0 missed).
-- **Do not:** put fake paths under `/home` in tests that run often, or keep the lookup memory longer than one check: a link can change between two checks.
+- **Do not:** put fake paths under `/home` in tests that run often, or keep the lookup memory longer than one check: a link can change between two checks. Do not skip lookups below a path that failed with anything but `ENOENT`: a folder without list permission still leads to its links.
 - **Known failures on macOS only:** two in `verify-infra`, one each for `writeLive` and `config-path`.
 
 ## 2026-12-28: Checks that catch what they claim (`checks-that-check`)

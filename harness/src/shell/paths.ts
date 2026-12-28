@@ -15,6 +15,7 @@ export interface PathHit {
 // One guard check resolves the same paths many times. On macOS a missing path under /home (an automount) costs about
 // 11 ms per lookup, which added up to 4 s for one command. Lookups are remembered for one synchronous check only.
 let memo: Map<string, string | null> | null = null
+const gone = new Set<string>()
 export function withPathMemo<T>(fn: () => T): T {
   if (memo) return fn()
   memo = new Map()
@@ -22,22 +23,23 @@ export function withPathMemo<T>(fn: () => T): T {
     return fn()
   } finally {
     memo = null
+    gone.clear()
   }
 }
 function remember(key: string, look: () => string | null): string | null {
   const hit = memo?.get(key)
   if (hit !== undefined) return hit
-  // Nothing exists below a path that does not resolve.
+  // Nothing exists below a missing path. Any other error, such as no permission to list a folder, proves nothing.
   if (memo) {
-    const kind = key.slice(0, key.indexOf(":") + 1)
-    for (let up = path.dirname(key.slice(kind.length)); up !== path.dirname(up); up = path.dirname(up))
-      if (memo.get(`real:${up}`) === null) return null
+    for (let up = path.dirname(key.slice(5)); up !== path.dirname(up); up = path.dirname(up))
+      if (gone.has(up)) return null
   }
   let v: string | null
   try {
     v = look()
-  } catch {
+  } catch (e) {
     v = null
+    if (memo && key.startsWith("real:") && (e as NodeJS.ErrnoException).code === "ENOENT") gone.add(key.slice(5))
   }
   memo?.set(key, v)
   return v

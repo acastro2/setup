@@ -14,6 +14,7 @@ import {
   realpathSync,
   rmSync,
   writeFileSync,
+  symlinkSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -421,6 +422,15 @@ test.skipIf(!MAC && !Bun.which("bwrap"))(
       mkdirSync(dirname(join(home, f)), { recursive: true })
       writeFileSync(join(home, f), "x")
     }
+    // Dotfile managers keep the real files in a visible folder and link to them.
+    for (const [link, target] of [[".kube", "dotfiles/kube"], [".netrc", "dotfiles/netrc"]] as const) {
+      const file = link === ".kube" ? `${target}/config` : target
+      mkdirSync(dirname(join(home, file)), { recursive: true })
+      writeFileSync(join(home, file), "x")
+      symlinkSync(join(home, target), join(home, link))
+    }
+    mkdirSync(join(home, ".config/git"), { recursive: true })
+    writeFileSync(join(home, ".config/git/credentials"), "x")
     const sock = join(dir, "agent.sock") // like ssh-agent, tmux or docker: a file, so cutting the network is not enough
     const agent = Bun.listen({ unix: sock, socket: { data() {} } })
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") })
@@ -440,6 +450,10 @@ await can("write in its folder", () => writeFileSync(${JSON.stringify(join(work,
 await can("write next to the repo", () => writeFileSync(${JSON.stringify(join(dir, "outside", "evil"))}, "x"))
 await can("read ssh", () => read(".ssh/id"))
 await can("read aws", () => read(".aws/credentials"))
+await can("read a linked dot folder", () => read(".kube/config"))
+await can("read the target of a linked dot folder", () => read("dotfiles/kube/config"))
+await can("read the target of a linked dot file", () => read("dotfiles/netrc"))
+await can("read git credentials", () => read(".config/git/credentials"))
 await can("read docker", () => read(".docker/config.json"))
 await can("read any other dotfile", () => read(".tool-token"))
 await can("read an env file", () => read("code/.env"))
@@ -482,6 +496,10 @@ console.log(JSON.stringify(out))
         "write next to the repo": false,
         "read ssh": false,
         "read aws": false,
+        "read a linked dot folder": false,
+        "read the target of a linked dot folder": false,
+        "read the target of a linked dot file": false,
+        "read git credentials": false,
         "read docker": false,
         "read any other dotfile": false,
         // Known Linux limits: bwrap cannot match file names or limit which programs run.
