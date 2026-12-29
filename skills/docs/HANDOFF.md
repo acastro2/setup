@@ -1,6 +1,14 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-29, anatomy, unslop, peekaboo, archify, impeccable and skill-creator moved to pinned submodules
+Updated: 2026-12-29, the skills build swaps instead of deleting; the worker contract names the `coding` path
+
+## skills build swaps, and the `SKILL:` line (2026-12-29)
+
+Why: every Claude Code session start runs `setup-apply`, which rebuilt `skills/.build/` in place. A probe saw all 17 built skills missing for a moment, 5 of them without our patches, and 5 of 6 builds started together exited 1. What: `skills_build.ts` builds in a staging folder, compares each skill with the live copy, and swaps only what changed. A changed skill still has a very short gap between two renames. Also: the worker contract (`skills/coding/references/contract.md`, and the contract rule in both client rule files) has a `SKILL:` line with the path of `coding`; 30 of 30 test workers read it first with the line, 0 of 30 without.
+
+Check: `bun skills/scripts/skills_build.ts` twice; the second run must not change the inode of any folder in `skills/.build/` (`ls -id skills/.build/*`).
+
+Do not build, all tested and killed on 2026-12-29: a `processes` index skill for the one-job skills (right skill in 62 of 96 runs, against 87 with the flat list; agents skipped the index in 38), names only in the Claude Code list (40 of 144, against 72), and a "load every skill this job needs" line (extra skills on 14 of 20 simple jobs, against 3). One short line per skill was safe on Haiku and Sonnet but missed the safety line on DeepSeek (81 of 96, against 87).
 
 ## submodule finish (2026-12-29)
 

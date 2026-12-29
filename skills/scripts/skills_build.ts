@@ -5,6 +5,10 @@
  * skills/.build/<skill>/ (or its `into` subfolder), then each skill's local steering overlay
  * (add/ overrides first, then patch/*.patch in lexical order) is applied once. The build fails
  * loudly on any missing submodule, missing source, unmatched exclude or patch error.
+ *
+ * Live sessions read skills/.build/<skill> through ~/.agents/skills links while this script can
+ * run from several session starts at once. So everything builds and patches in a private staging
+ * folder first, and only a changed skill is swapped into place with two renames.
  */
 import {
   chmodSync,
@@ -12,9 +16,11 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   readlinkSync,
+  renameSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
@@ -38,6 +44,7 @@ function fail(message: string): never {
   process.stderr.write(`skills_build: ${message}\n`);
   process.exit(1);
 }
+process.on("uncaughtException", (error) => fail(error.message));
 
 function listFiles(dir: string, prefix = ""): string[] {
   const out: string[] = [];
@@ -70,6 +77,17 @@ function copyTree(src: string, dst: string, excludedFiles: ReadonlySet<string> =
 const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as UpstreamEntry[];
 if (!Array.isArray(entries)) fail(`${manifestPath} must be a JSON array`);
 
+const staleCutoff = Date.now() - 60 * 60 * 1000;
+for (const entry of readdirSync(skillsRoot, { withFileTypes: true })) {
+  if (!entry.name.startsWith(".build-")) continue;
+  const full = path.join(skillsRoot, entry.name);
+  try {
+    if (lstatSync(full).mtimeMs < staleCutoff) rmSync(full, { recursive: true, force: true });
+  } catch {
+    // another build may be removing it at the same time
+  }
+}
+
 function needsSubmoduleUpdate(): boolean {
   if (!existsSync(path.join(repoRoot, ".gitmodules"))) return false;
   if (entries.some((entry) => !existsSync(path.join(repoRoot, entry.submodule, entry.path, "SKILL.md")))) return true;
@@ -95,8 +113,41 @@ if (needsSubmoduleUpdate()) {
   }
 }
 
-if (existsSync(buildRoot)) rmSync(buildRoot, { recursive: true, force: true });
 mkdirSync(buildRoot, { recursive: true });
+const stagingRoot = mkdtempSync(path.join(skillsRoot, ".build-"));
+process.on("exit", () => rmSync(stagingRoot, { recursive: true, force: true }));
+// From here the script is synchronous, so a signal waits until the build ends: never between two renames.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
+
+function signature(dir: string): Map<string, string> | null {
+  try {
+    if (!existsSync(dir)) return null;
+    const out = new Map<string, string>();
+    const walk = (abs: string, prefix: string): void => {
+      for (const entry of readdirSync(abs, { withFileTypes: true })) {
+        if (entry.name === ".git") continue;
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const full = path.join(abs, entry.name);
+        if (entry.isDirectory()) walk(full, rel);
+        else if (entry.isSymbolicLink()) out.set(rel, `L${readlinkSync(full)}`);
+        else out.set(rel, `${lstatSync(full).mode & 0o777}:${readFileSync(full).toString("base64")}`);
+      }
+    };
+    walk(dir, "");
+    return out;
+  } catch {
+    // another build moved the live tree while we read it
+    return null;
+  }
+}
+
+function sameTree(a: string, b: string): boolean {
+  const left = signature(a);
+  const right = signature(b);
+  if (!left || !right || left.size !== right.size) return false;
+  for (const [rel, sig] of left) if (right.get(rel) !== sig) return false;
+  return true;
+}
 
 const skillOrder: string[] = [];
 
@@ -119,7 +170,7 @@ for (const entry of entries) {
     fail(`${entry.skill}: source skill not found at ${entry.submodule}/${entry.path}`);
   }
 
-  let targetDir = path.join(buildRoot, entry.skill);
+  let targetDir = path.join(stagingRoot, entry.skill);
   if (entry.into !== undefined) {
     if (typeof entry.into !== "string" || entry.into.length === 0) {
       fail(`${entry.skill}: "into" must be a non-empty relative path`);
@@ -150,7 +201,7 @@ for (const entry of entries) {
 }
 
 for (const skill of skillOrder) {
-  const targetDir = path.join(buildRoot, skill);
+  const targetDir = path.join(stagingRoot, skill);
   const steeringDir = path.join(skillsRoot, "steering", skill);
   const addDir = path.join(steeringDir, "add");
   if (existsSync(addDir)) {
@@ -176,6 +227,49 @@ for (const skill of skillOrder) {
     }
   }
   process.stdout.write(`built ${skill}\n`);
+}
+
+for (const skill of skillOrder) {
+  const staged = path.join(stagingRoot, skill);
+  const live = path.join(buildRoot, skill);
+  const old = path.join(stagingRoot, `.old-${skill}`);
+  let done = false;
+  let lastError = "";
+  for (let attempt = 0; attempt < 10 && !done; attempt++) {
+    if (sameTree(staged, live)) {
+      done = true;
+      break;
+    }
+    rmSync(old, { recursive: true, force: true });
+    let hadLive = true;
+    try {
+      renameSync(live, old);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        lastError = String(error);
+        continue;
+      }
+      hadLive = false;
+    }
+    try {
+      renameSync(staged, live);
+      done = true;
+    } catch (error) {
+      lastError = String(error);
+      if (hadLive) {
+        try {
+          renameSync(old, live);
+        } catch (restoreError) {
+          lastError = `${lastError}; restore failed: ${String(restoreError)}`;
+        }
+      }
+    }
+  }
+  if (!done) fail(`${skill}: could not swap staged skill into place: ${lastError}`);
+}
+
+for (const entry of readdirSync(buildRoot, { withFileTypes: true })) {
+  if (!skillOrder.includes(entry.name)) rmSync(path.join(buildRoot, entry.name), { recursive: true, force: true });
 }
 
 process.stdout.write(`skills_build: built ${skillOrder.length} skill(s) in ${path.relative(repoRoot, buildRoot)}\n`);
