@@ -1,6 +1,3 @@
-[submodule "skills/_upstream/threejs-skills"]
-	path = skills/_upstream/threejs-skills
-	url = https://github.com/CloudAI-X/threejs-skills
 [submodule "skills/_upstream/skills-vercel"]
 	path = skills/_upstream/skills-vercel
 	url = https://github.com/vercel-labs/skills

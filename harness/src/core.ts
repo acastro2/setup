@@ -6,7 +6,7 @@ import { isOff } from "./ledger/authority.ts"
 import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
 import { append, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
-import { compactState } from "./policies/compact.ts"
+import { compactState, isCompact } from "./policies/compact.ts"
 import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
@@ -368,6 +368,7 @@ async function route(env: Env, off: boolean): Promise<Out> {
       }
     }
     case "session.start": {
+      const compacted = isCompact(env)
       const restored = off ? null : compactState(env)
       const text = joinContext([
         takeInbox(ev.session),
@@ -376,11 +377,15 @@ async function route(env: Env, off: boolean): Promise<Out> {
         off ? null : keptProcessLine(db, ev.session, ev.time),
         restored?.text,
       ])
-      if (!text) return allow()
+      const compactData = compacted
+        ? { source: "compact", ...(restored ? { chars: restored.text.length } : {}) }
+        : undefined
+      if (!text) return allow(compactData ? { data: compactData } : {})
       const ruleId = restored?.ruleId
       return allow({
         decision: { outcome: "modify", context: text, ruleId },
-        ...(restored ? { ruleId, outcome: "inject", data: { source: "compact", chars: restored.text.length } } : {}),
+        ...(restored ? { ruleId, outcome: "inject" } : {}),
+        ...(compactData ? { data: compactData } : {}),
       })
     }
     case "session.end": {

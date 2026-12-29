@@ -19,10 +19,11 @@ const CODE_FILE =
 
 const UI_TEXT =
   "UI file: load the `coding` skill's web UI reference and check accessibility; take a browse screenshot after the change."
-const CODING_TEXT = "Code change: load the `coding` skill first (AGENTS.md)."
+const UNTIL_LOADED =
+  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only for money, auth, data writes or a bug-fix guard; never weaken or skip a test; read the skill's references/pr-description.md before any PR body."
+const CODING_TEXT = `Code change: load the \`coding\` skill first (AGENTS.md). ${UNTIL_LOADED}`
 // 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker is a full agent: tell it at once.
-const WORKER_TEXT =
-  "You are a worker with every skill and MCP tool the root has, harness included. Load the `coding` skill now, before you read or edit code."
+const WORKER_TEXT = `You are a worker with every skill and MCP tool the root has, harness included. Load the \`coding\` skill now, before you read or edit code. ${UNTIL_LOADED}`
 
 const isCodingWorker = (env: Env): boolean =>
   !!q1(
@@ -31,16 +32,31 @@ const isCodingWorker = (env: Env): boolean =>
     env.ev.session,
   )
 
-const fired = (env: Env, ruleId: string): boolean =>
-  !!q1(env.db, "select 1 as x from journal where session_id = ? and rule_id = ? limit 1", env.ev.session, ruleId)
+// A compaction drops the context that loaded `coding`, so inject-coding looks only after the session's last compaction.
+const lastCompaction = (env: Env): number =>
+  q1<{ seq: number | null }>(
+    env.db,
+    "select max(seq) as seq from journal where session_id = ? and event = 'session.start' and json_extract(data_json, '$.source') = 'compact'",
+    env.ev.session,
+  )?.seq ?? 0
+
+const fired = (env: Env, ruleId: string, afterSeq: number): boolean =>
+  !!q1(
+    env.db,
+    "select 1 as x from journal where session_id = ? and rule_id = ? and seq > ? limit 1",
+    env.ev.session,
+    ruleId,
+    afterSeq,
+  )
 
 // `coding` counts as loaded when a skill call named it, or its SKILL.md was read.
-function codingLoaded(env: Env): boolean {
+function codingLoaded(env: Env, afterSeq: number): boolean {
   return !!q1(
     env.db,
-    `select 1 as x from journal where session_id = ? and data_json is not null
+    `select 1 as x from journal where session_id = ? and seq > ? and data_json is not null
        and ((data_json like '%"tool":"skill"%' and data_json like '%coding%') or (data_json like '%"tool":"read"%' and data_json like '%coding/SKILL.md%')) limit 1`,
     env.ev.session,
+    afterSeq,
   )
 }
 
@@ -49,21 +65,23 @@ export function injections(env: Env): Injection[] {
   const { ev, db } = env
   if (!ev.session) return []
   const out: Injection[] = []
-  const want = (ruleId: string, text: string, guard?: () => boolean) => {
+  const want = (ruleId: string, text: string, guard?: (afterSeq: number) => boolean) => {
     const m = mode(db, ruleId)
-    if (m === "off" || out.some((x) => x.ruleId === ruleId) || fired(env, ruleId)) return
-    if (guard && !guard()) return
+    if (m === "off" || out.some((x) => x.ruleId === ruleId)) return
+    const afterSeq = ruleId === "inject-coding" ? lastCompaction(env) : 0
+    if (fired(env, ruleId, afterSeq)) return
+    if (guard && !guard(afterSeq)) return
     out.push({ ruleId, text, advise: m === "advise" })
   }
   const edits = toolKind(ev.toolName) === "edit"
   // Claude: before the edit. OpenCode: after it.
   const editNow = ev.tool === "claude" ? ev.event === "tool.before" : ev.event === "tool.after"
   if (editNow && ev.toolName !== "skill" && isCodingWorker(env))
-    want("inject-coding", WORKER_TEXT, () => !codingLoaded(env))
+    want("inject-coding", WORKER_TEXT, (afterSeq) => !codingLoaded(env, afterSeq))
   if (edits && editNow && !ev.failed) {
     const path = String(ev.input?.path ?? "")
     if (UI_FILE.test(path)) want("inject-ui", UI_TEXT)
-    if (CODE_FILE.test(path)) want("inject-coding", CODING_TEXT, () => !codingLoaded(env))
+    if (CODE_FILE.test(path)) want("inject-coding", CODING_TEXT, (afterSeq) => !codingLoaded(env, afterSeq))
   }
   return out
 }

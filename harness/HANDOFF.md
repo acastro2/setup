@@ -1,6 +1,17 @@
 # HANDOFF: harness
 
-Updated: 2026-12-28, fast guard on macOS, Linux sandbox proven, `/research-swarm`
+Updated: 2026-12-29, `coding` reminder comes back after a compaction
+
+## 2026-12-29: `coding` reminder comes back after a compaction (`coding-after-compaction`)
+
+- **Why:** A compaction drops the text of a loaded skill, but the harness still counted `coding` as loaded and never reminded again. In 14 measured cases, only 1 session loaded it again before the next code edit. Workers also ignored a reminder that only said "load the skill": 24 of 25 edited code first.
+- **What changed:**
+  - `harness/src/core.ts`: every compaction leaves a `session.start` row with `data.source = "compact"`, also when there was nothing to restore.
+  - `harness/src/policies/inject.ts`: `inject-coding` looks only at rows after the last compaction of that session. Both reminder texts now carry the must-do rules (`UNTIL_LOADED`).
+  - `clients/opencode/opencode.jsonc`: 14 skills that Claude Code syncs are hidden in OpenCode. `skills/`: the 13 `threejs-*` skills are gone, and the README groups the rest by category.
+- **Check:** `cd harness && bun test tests/inject-compaction.test.ts` (4 pass).
+- **Do not:** put rule id `compact-state` on a row that restored nothing: it changes the "compacted N times" count. Do not compare by `time`: two rows can share a millisecond; use `seq`.
+- **Limits:** the reminder does not block an edit. Whether workers follow the longer text is not measured yet.
 
 ## 2026-12-28: Fast guard on macOS, Linux sandbox proven, `/research-swarm` (`later-five`)
 

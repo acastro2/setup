@@ -16,16 +16,23 @@ The exceptions are the three skills that `improve-codebase-architecture` calls b
 
 ## Skills
 
-| Kind | Skills |
+Grouped by what you use them for. The groups are only for people: the model always sees one flat list, and a skill's description is what makes it load. *(m)* marks a manual-only skill.
+
+| Category | Skills |
 | --- | --- |
-| Tools | `search` (Context7, Exa, cited research files), `jev` (typed decisions), `m365`, `peekaboo`, `browser-control` (rules on top of the browse MCP), `browser-apple-events`, `archify`, `anatomy` (isometric SVG figures with a camera you can turn), `mesh-measure`, `printed-part-modeling`, `find-skills` (installs skills from the open ecosystem), `cf-cli`, `oreilly-answers`, `security-audit`, `unslop` |
-| Library guides | `threejs-*` (13: fundamentals, geometry, materials, textures, lighting, loaders, asset-pipeline, animation, interaction, shaders, postprocessing, performance, react-three-fiber), `mcp-builder` (build MCP servers in Python or TypeScript) |
-| Office files | `xlsx` (create, edit and analyze Excel workbooks with openpyxl and pandas; mandatory LibreOffice recalc and formula checks) |
-| Alex's systems | `desk` (one daily run for promises, project upkeep and lessons), `triage` (one PR, review, chat ask or Jira ticket driven to live in production), `scribe`, `archeologist`, `ticket-writer`, `browser-cookie-auth`, `agent-creator`, `autoresearch`, `skill-creator`, `git-pull-acastro2`, `forge`, `rex`, `aws-sso-login`, `builder-demo` (a Builder Hub demo written as one `demo.json` shot list, built from `bumper.mjs` series intro/outro bumpers and per-step Gemini Omni clips pinned with `browse` screenshots, rendered with `render.mjs`) |
-| Alex's taste and process | `alex-voice`, `coding`, `reviewer`, `improve-codebase-architecture`, `personal-finance-advisor`, `terminal-report`, `handoff`, `improve-cicd`, `ops-console-design` (one look for pages, slides, docs, charts and CLI output, with switchable brand color), `ops-console-scenes` (fast animated isometric scenes in that look, built from a script and checked by an audit) |
-| Upstream dependencies | `codebase-design`, `domain-modeling`, `grilling` |
-| Manual-only method | `untangle-codebase` (one-pass refactor of a whole codebase; generic method, kept because it never loads on its own) |
-| Manual-only shortcuts into `coding` | `pr-description`, `prune-tests`, `manual-test` (thin wrappers: the content stays in `coding/references/`, one copy, and `coding` still loads it on its own) |
+| Coding practice | `coding`, `reviewer`, `triage` (one PR, review, chat ask or Jira ticket driven to live in production), `security-audit`, `improve-cicd`, `git-pull-acastro2`, `codebase-design`, `domain-modeling`, `improve-codebase-architecture` *(m)*, `untangle-codebase` *(m)*, `manual-test` *(m)*, `pr-description` *(m)*, `prune-tests` *(m)* |
+| 3D and CAD | `cad`, `fea`, `mesh-measure`, `printed-part-modeling` |
+| Agent tooling | `jev` (typed decisions), `handoff`, `skill-creator`, `mcp-builder` (build MCP servers in Python or TypeScript), `autoresearch`, `find-skills` (installs skills from the open ecosystem), `agent-creator` *(m)* |
+| Writing | `alex-voice`, `scribe`, `forge`, `terminal-report`, `ticket-writer` |
+| Browser and desktop | `browser-control` (rules on top of the browse MCP), `browser-apple-events`, `browser-cookie-auth`, `peekaboo`, `rex` |
+| Diagrams and media | `archify`, `anatomy` (isometric SVG figures with a camera you can turn), `ops-console-scenes` (fast animated isometric scenes, built from a script and checked by an audit), `builder-demo` (a Builder Hub demo video from one `demo.json` shot list) |
+| Work and personal | `desk` (one daily run for promises, project upkeep and lessons), `m365`, `grilling`, `personal-finance-advisor` |
+| UI design | `impeccable`, `unslop`, `ops-console-design` (one look for pages, slides, docs, charts and CLI output, with switchable brand color) |
+| Research | `search` (Context7, Exa, cited research files), `archeologist`, `oreilly-answers` |
+| Files and slides | `slides`, `xlsx` (Excel workbooks with openpyxl and pandas; mandatory LibreOffice recalc and formula checks) |
+| Cloud platforms | `cf-cli`, `aws-sso-login` |
+
+`codebase-design`, `domain-modeling` and `grilling` stay because `improve-codebase-architecture` calls them by name. `pr-description`, `prune-tests` and `manual-test` are thin wrappers: the content stays in `coding/references/`, one copy.
 
 Each skill's `SKILL.md` frontmatter says what it does and when it loads. `agent-creator`, `improve-codebase-architecture`, `untangle-codebase`, `pr-description`, `prune-tests` and `manual-test` are manual-only: you type them.
 
@@ -44,7 +51,6 @@ More skills here derive from public sources than the upstream dependencies above
 | [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `codebase-design`, `domain-modeling`, `improve-codebase-architecture` | MIT | `4cf254e` (copied 2026-12-15; `codebase-design` unchanged since `5863806`) | Submodule `skills/_upstream/mattpocock-skills`; steering patches for `grilling` and `improve-codebase-architecture`, and `agents/openai.yaml` removed by steering |
 | [mattpocock/skills](https://github.com/mattpocock/skills) | `coding` (part 0 and the self-review step) | MIT | `implement` at `5863806`, folded in 2026-11-18 | Was the standalone `implement` skill, heavily rewritten on the upstream skeleton. Folded into `coding` on 2026-11-18 and no longer tracked by `upstream_audit.py`: almost all of it was already in `coding` and AGENTS |
 | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | `coding` (part 2, "Make the smallest change that holds") | MIT | `ebd8654`, adapted 2026-11-24 | Rewritten in STE and folded into `coding`. Dropped its session levels and its rule to leave a test for new logic, which conflicts with `coding` part 2. Not in `upstream_audit.py`: it is adapted text, not a copy |
-| [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) | `threejs-*` (all 13) | MIT | `0e18186` (checked 2026-11-13) | Submodule `skills/_upstream/threejs-skills`, the current r186 edition; steering patch rewords one sentence in `threejs-performance` for a skillcheck finding (`ebdd128`) |
 | [vercel-labs/skills](https://github.com/vercel-labs/skills) | `find-skills` | MIT | `589a555` (copied 2026-12-15) | Submodule `skills/_upstream/skills-vercel`; no local edits |
 | [anthropics/skills](https://github.com/anthropics/skills) | `mcp-builder` | Apache-2.0 | `e4bb5d9`, copied 2026-11-25 | Submodule `skills/_upstream/anthropics-skills`; no local edits |
 | [anthropics/skills](https://github.com/anthropics/skills) | `xlsx` | Apache-2.0 | `e4bb5d9`, copied 2026-12-20 | Submodule `skills/_upstream/anthropics-skills`; file set matches upstream 1:1 (`SKILL.md`, `LICENSE.txt`, `scripts/`), no local edits. `scripts/office/` is shared with the upstream `docx` and `pptx` skills |
