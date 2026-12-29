@@ -266,7 +266,7 @@ function syncRepo(
     const newSha = runGit(["-C", repoPath, "rev-parse", "--short", "HEAD"]).stdout.trim();
 
     if (existsSync(path.join(repoPath, ".gitmodules"))) {
-      const submoduleUpdate = runGit(["-C", repoPath, "submodule", "update", "--init"]);
+      const submoduleUpdate = runGit(["-C", repoPath, "submodule", "update", "--init", "--checkout", "--filter=blob:none"]);
       if (submoduleUpdate.exitCode !== 0) {
         stdout(`${repoPath}: ERROR (git submodule update failed after merge)\n`);
         return false;

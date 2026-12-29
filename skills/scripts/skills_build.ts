@@ -82,14 +82,16 @@ function needsSubmoduleUpdate(): boolean {
   return lines.some((line) => !line.startsWith(" "));
 }
 
+// .gitmodules sets `update = none` on the big repos, so a plain update skips them: git would fetch every branch
+// (2.6 GB). `--checkout` overrides that, and the blob filter downloads only the pinned files (about 190 MB).
 if (needsSubmoduleUpdate()) {
-  const update = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "update", "--init"], {
+  const update = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "update", "--init", "--checkout", "--filter=blob:none"], {
     stdout: "pipe",
     stderr: "pipe",
   });
   if (update.exitCode !== 0) {
     const stderr = new TextDecoder().decode(update.stderr).trim();
-    fail(`submodule update --init failed${stderr ? `: ${stderr}` : ""}`);
+    fail(`submodule update failed${stderr ? `: ${stderr}` : ""}`);
   }
 }
 
@@ -110,7 +112,7 @@ for (const entry of entries) {
 
   const submoduleDir = path.join(repoRoot, entry.submodule);
   if (!existsSync(submoduleDir)) {
-    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run git submodule update --init)`);
+    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run bun skills/scripts/skills_build.ts)`);
   }
   const sourceDir = path.join(submoduleDir, entry.path);
   if (!existsSync(path.join(sourceDir, "SKILL.md"))) {
