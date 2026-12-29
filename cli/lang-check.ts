@@ -11,6 +11,8 @@ const ALLOWED_SHIMS = new Set([
   "bin/setup-apply",
   "bin/setup-doctor",
   "clients/claude/hooks/run",
+  // peekaboo's local shell router, carried as a steering add override.
+  "skills/steering/peekaboo/add/scripts/pb-route",
 ]);
 
 const ALLOWED_PREFIXES = [
