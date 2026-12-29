@@ -77,7 +77,7 @@
 
     { "action": "skill", "resource": "*", "effect": "allow" },
     // Claude Code syncs these from claude.ai. The first five drive Claude-only tools or build Claude phone widgets, so they
-    // cannot work here. The last four are generic design guides Alex does not use; ops-console-design and impeccable cover them.
+    // cannot work here. The rest are generic guides that Alex's own skills cover (ops-console-design, reviewer, coding, search, desk).
     { "action": "skill", "resource": "built-in-browser", "effect": "deny" },
     { "action": "skill", "resource": "chrome-browser", "effect": "deny" },
     { "action": "skill", "resource": "computer-use", "effect": "deny" },
@@ -87,6 +87,11 @@
     { "action": "skill", "resource": "web-artifacts-builder", "effect": "deny" },
     { "action": "skill", "resource": "algorithmic-art", "effect": "deny" },
     { "action": "skill", "resource": "canvas-design", "effect": "deny" },
+    { "action": "skill", "resource": "docs-reviewer", "effect": "deny" },
+    { "action": "skill", "resource": "docs-writer", "effect": "deny" },
+    { "action": "skill", "resource": "deep-research", "effect": "deny" },
+    { "action": "skill", "resource": "morning", "effect": "deny" },
+    { "action": "skill", "resource": "import-memory", "effect": "deny" },
     { "action": "external_directory", "resource": "*", "effect": "allow" },
 
     // Shell: everything runs, except commands that throw away work.
