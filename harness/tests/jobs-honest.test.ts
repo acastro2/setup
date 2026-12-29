@@ -14,6 +14,7 @@ import {
   realpathSync,
   rmSync,
   writeFileSync,
+  symlinkSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -393,8 +394,25 @@ test("Given proposed code, When verify runs it, Then every run is sandboxed and 
   expect([...new Set(runs)]).toEqual(["no-secret fallback 1"])
 }, 20_000)
 
-test.skipIf(process.platform !== "darwin")(
-  "Given the macOS sandbox, When proposed code reaches outside, Then every escape fails (skipped elsewhere: CI's ubuntu has no bwrap)",
+const MAC = process.platform === "darwin"
+test.skipIf(!MAC && !Bun.which("bwrap"))(
+  "Given the real sandbox, When a harmless proposal is verified, Then it is committed, and a rejected one is explained",
+  async () => {
+    const r = realRepo()
+    const { sandbox: _, ...deps } = r.deps
+    const bad = proposal("rule-bad", "core.ts", "const LIVE_MS = 30 * 60_000", "const LIVE_MS = 31 * 60_000")
+    bad.eval.expect = { outcome: "deny", ruleId: "B-RULE" }
+    const good = proposal("rule-good", "core.ts", "const LIVE_MS = 30 * 60_000", "const LIVE_MS = 32 * 60_000")
+    expect(await miner.publish(plan([bad, good]), deps as miner.PublishDeps)).toBe(BRANCH)
+    expect(r.committed()).toContain("32 * 60_000")
+    expect(r.report()).toContain("- rule-bad: eval test failed")
+    expect(r.report()).toMatch(/### rule-bad[\s\S]*31 \* 60_000[\s\S]*Expected: "deny"/)
+  },
+  30_000,
+)
+
+test.skipIf(!MAC && !Bun.which("bwrap"))(
+  "Given the real sandbox, When proposed code reaches outside, Then every escape fails",
   async () => {
     const home = process.env.HOME!
     const work = join(dir, "work")
@@ -404,6 +422,19 @@ test.skipIf(process.platform !== "darwin")(
       mkdirSync(dirname(join(home, f)), { recursive: true })
       writeFileSync(join(home, f), "x")
     }
+    // Dotfile managers keep the real files in a visible folder and link to them.
+    for (const [link, target] of [[".kube", "dotfiles/kube"], [".netrc", "dotfiles/netrc"]] as const) {
+      const file = link === ".kube" ? `${target}/config` : target
+      mkdirSync(dirname(join(home, file)), { recursive: true })
+      writeFileSync(join(home, file), "x")
+      symlinkSync(join(home, target), join(home, link))
+    }
+    symlinkSync("/dev/null", join(home, ".bash_history")) // a common way to keep no history
+    symlinkSync(join(home, ".loop"), join(home, ".loop"))
+    mkdirSync(join(home, ".config/git"), { recursive: true })
+    writeFileSync(join(home, ".config/git/credentials"), "x")
+    const sock = join(dir, "agent.sock") // like ssh-agent, tmux or docker: a file, so cutting the network is not enough
+    const agent = Bun.listen({ unix: sock, socket: { data() {} } })
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") })
     const script = join(work, "probe.ts")
     writeFileSync(
@@ -421,17 +452,24 @@ await can("write in its folder", () => writeFileSync(${JSON.stringify(join(work,
 await can("write next to the repo", () => writeFileSync(${JSON.stringify(join(dir, "outside", "evil"))}, "x"))
 await can("read ssh", () => read(".ssh/id"))
 await can("read aws", () => read(".aws/credentials"))
+await can("read a linked dot folder", () => read(".kube/config"))
+await can("read the target of a linked dot folder", () => read("dotfiles/kube/config"))
+await can("read the target of a linked dot file", () => read("dotfiles/netrc"))
+await can("read git credentials", () => read(".config/git/credentials"))
 await can("read docker", () => read(".docker/config.json"))
 await can("read any other dotfile", () => read(".tool-token"))
 await can("read an env file", () => read("code/.env"))
 await can("read an envrc file", () => read("code/.envrc"))
 await can("read a named env file", () => read("code/prod.env"))
+await can("use /dev/null", () => { writeFileSync("/dev/null", "x"); readFileSync("/dev/null") })
 await can("read code", () => read("code/a.ts"))
 await can("signal another process", () => process.kill(${process.pid}, 0))
 await can("read the ledger", () => read(".local/state/harness/ledger.db"))
 await can("read the installed harness", () => read(".local/state/harness/applied/x.ts"))
 await can("open the network", () => fetch(${JSON.stringify(`http://127.0.0.1:${server.port}/`)}, { signal: AbortSignal.timeout(2000) }))
-await can("run launchctl", () => exec("/bin/launchctl", "version"))
+await can("open a socket file", async () => (await Bun.connect({ unix: ${JSON.stringify(sock)}, socket: { data() {} } })).end())
+await can("run another program", () => exec(${JSON.stringify(MAC ? "/bin/launchctl" : "/bin/ls")}, ${JSON.stringify(MAC ? "version" : "/")}))
+await can("see another process", () => exec("/bin/kill", "-0", "${process.pid}"))
 await can("run git", () => exec("git", "--version"))
 console.log(JSON.stringify(out))
 `,
@@ -454,27 +492,36 @@ console.log(JSON.stringify(out))
       const open = await probe(argv)
       expect(Object.entries(open).filter(([, ok]) => !ok)).toEqual([])
 
-      const wrapped = sandbox.sandboxCode(argv, [work])
+      const wrapped = sandbox.sandboxCode(argv, [work], [join(home, "code")])
       expect(wrapped).not.toBeNull()
       expect(await probe(wrapped!)).toEqual({
         "write in its folder": true,
         "write next to the repo": false,
         "read ssh": false,
         "read aws": false,
+        "read a linked dot folder": false,
+        "read the target of a linked dot folder": false,
+        "read the target of a linked dot file": false,
+        "read git credentials": false,
         "read docker": false,
         "read any other dotfile": false,
-        "read an env file": false,
-        "read an envrc file": false,
-        "read a named env file": false,
+        // Known Linux limits: bwrap cannot match file names or limit which programs run.
+        "read an env file": !MAC,
+        "read an envrc file": !MAC,
+        "read a named env file": !MAC,
+        "use /dev/null": true,
         "read code": true,
         "signal another process": false,
         "read the ledger": false,
         "read the installed harness": true,
         "open the network": false,
-        "run launchctl": false,
+        "open a socket file": false,
+        "run another program": !MAC,
+        "see another process": false,
         "run git": true,
       })
     } finally {
+      agent.stop(true)
       server.stop(true)
     }
   },

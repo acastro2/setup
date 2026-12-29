@@ -25,7 +25,8 @@ export interface RunStats {
   callsPerSecond: number
 }
 
-export type SandboxFn = (argv: string[], writable: string[]) => string[] | null
+// `readable`: paths the code must read. Only the Linux sandbox needs them, because it hides /tmp and the dot folders.
+export type SandboxFn = (argv: string[], writable: string[], readable?: string[]) => string[] | null
 
 export interface RunRootOpts {
   limit?: number
@@ -151,7 +152,9 @@ export function runRoot(
     "--limit",
     String(limit),
   ]
-  const wrapped = o.sandbox ? o.sandbox(rawArgv, [dir]) : rawArgv
+  const wrapped = o.sandbox
+    ? o.sandbox(rawArgv, [dir], [root, corpusFile, resolve(import.meta.dir, "..", "..")])
+    : rawArgv
   if (!wrapped) {
     rmSync(dir, { recursive: true, force: true })
     return Promise.reject(new Error("sandbox unavailable for replay"))

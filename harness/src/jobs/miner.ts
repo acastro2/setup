@@ -23,7 +23,7 @@ import { judge as realJudge, type Answer, type Question } from "../judgment.ts"
 import { getMeta } from "../ledger/db.ts"
 import { append } from "../ledger/journal.ts"
 import { pinnedHarnessRepo } from "../proof/apply.ts"
-import { SEEDS } from "./canary.ts"
+import { CANARY_HOME, SEEDS } from "./canary.ts"
 import { sandboxCode, sandboxEnv } from "./sandbox.ts"
 
 // ---- model runner: the one seam every model job shares (miner, canary, evals) ----
@@ -666,7 +666,7 @@ export interface Plan {
   corrections: Correction[]
   anomalies?: Anomaly[]
   proposals: Proposal[]
-  skipped: { rule_id: string; reason: string }[]
+  skipped: { rule_id: string; reason: string; detail?: string }[]
 }
 
 const iso = (t: number) => new Date(t).toISOString().replace("T", " ").slice(0, 16) + "Z"
@@ -712,7 +712,13 @@ export function prBody(plan: Plan): string {
     return parts.join("\n")
   })
   const skipped = plan.skipped.length
-    ? ["", "## Not proposed", "", ...plan.skipped.map((s) => `- ${s.rule_id}: ${s.reason}`)]
+    ? [
+        "",
+        "## Not proposed",
+        "",
+        ...plan.skipped.map((s) => `- ${s.rule_id}: ${s.reason}`),
+        ...plan.skipped.flatMap((s) => (s.detail ? ["", `### ${s.rule_id}`, "", s.detail] : [])),
+      ]
     : []
   const anomalyCount = plan.anomalies?.length ?? 0
   const headline = anomalyCount
@@ -852,7 +858,7 @@ function seedsAsCalls(): ReturnType<typeof readCorpus> {
     cwd: "/tmp",
     time: 1_765_300_000_000 + i,
     tool: "shell",
-    input: { command: s.line.split("/home/canary").join(realHome) },
+    input: { command: s.line.split(CANARY_HOME).join(realHome) },
     hadResult: false,
     resultError: false,
   }))
@@ -877,7 +883,7 @@ async function defaultVerify(
   const harnessDir = join(wt, "harness")
   try {
     const evalArgv = [process.execPath, "test", `tests/miner/${basename(testFile)}`]
-    const evalWrapped = sandbox(evalArgv, [work])
+    const evalWrapped = sandbox(evalArgv, [work], [wt])
     if (!evalWrapped) return { ok: false, reason: "sandbox is unavailable", testOut: "" }
     const testRes = Bun.spawnSync(evalWrapped, {
       cwd: harnessDir,
@@ -1009,6 +1015,17 @@ function writeReport(d: PublishDeps, plan: Plan, name = `miner-${plan.date}`): v
   chmodSync(reportPath, 0o600)
 }
 
+const DETAIL_CHARS = 4000
+
+// What the model proposed and what the check printed, so a rejection can be judged. Only for the private report.
+function rejectedDetail(p: Proposal, v: VerifyResult): string {
+  const block = (s: string) => ["```text", s.slice(-DETAIL_CHARS).replaceAll("```", "~~~"), "```"].join("\n")
+  const parts = [`Proposal: ${p.summary}`, block(JSON.stringify({ edits: p.edits, eval: p.eval }, null, 2))]
+  if (v.testOut) parts.push("Eval test output:", block(v.testOut))
+  if (v.replayOut) parts.push("Replay:", block(v.replayOut))
+  return parts.join("\n\n")
+}
+
 // Commit verified proposals on a local branch of origin/main in a temp worktree. No push, no PR: returns the branch.
 export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
   const run = d.run ?? sh
@@ -1115,7 +1132,7 @@ export async function publish(plan: Plan, d: PublishDeps): Promise<string> {
           : lost >= 1
             ? `replay would lose safety on ${lost} call${lost === 1 ? "" : "s"}/rule mode`
             : `replay flipped ${flips} decisions (max ${maxFlips})`
-        skipped.push({ rule_id: p.rule_id, reason })
+        skipped.push({ rule_id: p.rule_id, reason, detail: rejectedDetail(p, v) })
         continue
       }
       kept.push({ ...p, verification: v })
