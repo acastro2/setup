@@ -1,11 +1,23 @@
 /**
  * Build every upstream-backed skill into skills/.build/<skill>.
  *
- * Each manifest entry copies its immutable submodule folder, applies the local steering
- * overlay (add/ overrides first, then patch/*.patch in lexical order), and fails loudly on
- * any missing submodule, missing source or patch error.
+ * Each manifest entry copies its immutable submodule folder (minus its `exclude` globs) into
+ * skills/.build/<skill>/ (or its `into` subfolder), then each skill's local steering overlay
+ * (add/ overrides first, then patch/*.patch in lexical order) is applied once. The build fails
+ * loudly on any missing submodule, missing source, unmatched exclude or patch error.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import path from "node:path";
 
 interface UpstreamEntry {
@@ -13,6 +25,8 @@ interface UpstreamEntry {
   repo: string;
   submodule: string;
   path: string;
+  exclude?: string[];
+  into?: string;
 }
 
 const repoRoot = path.resolve(import.meta.dir, "../..");
@@ -25,13 +39,32 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function copyTree(src: string, dst: string): void {
-  cpSync(src, dst, {
-    recursive: true,
-    force: true,
-    errorOnExist: false,
-    filter: (source) => path.basename(source) !== ".git",
-  });
+function listFiles(dir: string, prefix = ""): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === ".git") continue;
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...listFiles(path.join(dir, entry.name), rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+function copyTree(src: string, dst: string, excludedFiles: ReadonlySet<string> = new Set()): void {
+  mkdirSync(dst, { recursive: true });
+  for (const rel of listFiles(src)) {
+    if (excludedFiles.has(rel)) continue;
+    const source = path.join(src, ...rel.split("/"));
+    const dest = path.join(dst, ...rel.split("/"));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    const stat = lstatSync(source);
+    if (stat.isSymbolicLink()) {
+      symlinkSync(readlinkSync(source), dest);
+    } else {
+      copyFileSync(source, dest);
+      chmodSync(dest, stat.mode & 0o777);
+    }
+  }
 }
 
 const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as UpstreamEntry[];
@@ -40,7 +73,7 @@ if (!Array.isArray(entries)) fail(`${manifestPath} must be a JSON array`);
 function needsSubmoduleUpdate(): boolean {
   if (!existsSync(path.join(repoRoot, ".gitmodules"))) return false;
   if (entries.some((entry) => !existsSync(path.join(repoRoot, entry.submodule, entry.path, "SKILL.md")))) return true;
-  const status = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "status", "--recursive"], {
+  const status = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "status"], {
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -49,19 +82,23 @@ function needsSubmoduleUpdate(): boolean {
   return lines.some((line) => !line.startsWith(" "));
 }
 
+// .gitmodules sets `update = none` on the big repos, so a plain update skips them: git would fetch every branch
+// (2.6 GB). `--checkout` overrides that, and the blob filter downloads only the pinned files (about 190 MB).
 if (needsSubmoduleUpdate()) {
-  const update = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "update", "--init", "--recursive"], {
+  const update = Bun.spawnSync(["git", "-C", repoRoot, "submodule", "update", "--init", "--checkout", "--filter=blob:none"], {
     stdout: "pipe",
     stderr: "pipe",
   });
   if (update.exitCode !== 0) {
     const stderr = new TextDecoder().decode(update.stderr).trim();
-    fail(`submodule update --init --recursive failed${stderr ? `: ${stderr}` : ""}`);
+    fail(`submodule update failed${stderr ? `: ${stderr}` : ""}`);
   }
 }
 
 if (existsSync(buildRoot)) rmSync(buildRoot, { recursive: true, force: true });
 mkdirSync(buildRoot, { recursive: true });
+
+const skillOrder: string[] = [];
 
 for (const entry of entries) {
   for (const field of ["skill", "repo", "submodule", "path"] as const) {
@@ -75,17 +112,46 @@ for (const entry of entries) {
 
   const submoduleDir = path.join(repoRoot, entry.submodule);
   if (!existsSync(submoduleDir)) {
-    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run git submodule update --init --recursive)`);
+    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run bun skills/scripts/skills_build.ts)`);
   }
   const sourceDir = path.join(submoduleDir, entry.path);
   if (!existsSync(path.join(sourceDir, "SKILL.md"))) {
     fail(`${entry.skill}: source skill not found at ${entry.submodule}/${entry.path}`);
   }
 
-  const targetDir = path.join(buildRoot, entry.skill);
-  copyTree(sourceDir, targetDir);
+  let targetDir = path.join(buildRoot, entry.skill);
+  if (entry.into !== undefined) {
+    if (typeof entry.into !== "string" || entry.into.length === 0) {
+      fail(`${entry.skill}: "into" must be a non-empty relative path`);
+    }
+    if (path.isAbsolute(entry.into) || /(^|[\\/])\.\.([\\/]|$)/.test(entry.into)) {
+      fail(`${entry.skill}: invalid "into" path "${entry.into}"`);
+    }
+    targetDir = path.join(targetDir, entry.into);
+  }
 
-  const steeringDir = path.join(skillsRoot, "steering", entry.skill);
+  const excludes = entry.exclude ?? [];
+  if (!Array.isArray(excludes) || excludes.some((glob) => typeof glob !== "string" || glob.length === 0)) {
+    fail(`${entry.skill}: "exclude" must be an array of path globs`);
+  }
+  const files = listFiles(sourceDir);
+  const excludedFiles = new Set<string>();
+  for (const glob of excludes) {
+    const pattern = new Bun.Glob(glob);
+    const matched = files.filter((rel) => pattern.match(rel));
+    if (matched.length === 0) {
+      fail(`${entry.skill}: exclude glob "${glob}" matched nothing in ${entry.submodule}/${entry.path}`);
+    }
+    for (const rel of matched) excludedFiles.add(rel);
+  }
+
+  copyTree(sourceDir, targetDir, excludedFiles);
+  if (!skillOrder.includes(entry.skill)) skillOrder.push(entry.skill);
+}
+
+for (const skill of skillOrder) {
+  const targetDir = path.join(buildRoot, skill);
+  const steeringDir = path.join(skillsRoot, "steering", skill);
   const addDir = path.join(steeringDir, "add");
   if (existsSync(addDir)) {
     copyTree(addDir, targetDir);
@@ -105,11 +171,11 @@ for (const entry of entries) {
       });
       if (result.exitCode !== 0) {
         const stderr = new TextDecoder().decode(result.stderr).trim();
-        fail(`${entry.skill}: patch ${patchName} failed${stderr ? `: ${stderr}` : ""}`);
+        fail(`${skill}: patch ${patchName} failed${stderr ? `: ${stderr}` : ""}`);
       }
     }
   }
-  process.stdout.write(`built ${entry.skill}\n`);
+  process.stdout.write(`built ${skill}\n`);
 }
 
-process.stdout.write(`skills_build: built ${entries.length} skill(s) in ${path.relative(repoRoot, buildRoot)}\n`);
+process.stdout.write(`skills_build: built ${skillOrder.length} skill(s) in ${path.relative(repoRoot, buildRoot)}\n`);

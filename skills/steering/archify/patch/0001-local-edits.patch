@@ -1,0 +1,60 @@
+diff --git a/SKILL.md b/SKILL.md
+index 6146763..ec04327 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: archify
+-description: "Create validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline, and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export. Accept requirements or Mermaid and trace repository evidence for code-backed diagrams. Use when visualizing systems, API calls, pipelines, schemas, histories, timings, or everyday steps and relationships. Investigate repository architecture, coupling and refactoring scope with Code Analysis. Add guided stories and video to native diagrams. For page or explainer requests (做成一页, 用页面讲), turn the answer into a one-page Explainer with the conclusion first, structured panels, native diagrams and charts. By default, briefly offer a page for a complex flow, diagnosis, comparison or test/review report and generate only on request. Set [archify explainer: on-demand] to silence offers or [archify explainer: proactive] to generate for eligible answers unasked. Not for dashboards."
++description: "Validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export. Accept requirements or Mermaid; trace repo evidence for code-backed diagrams. Use when visualizing systems, APIs, pipelines, schemas, histories, timings or relationships. Investigate repo architecture, coupling and refactoring scope with Code Analysis. Add guided stories and video. For page or explainer requests (做成一页, 用页面讲), turn the answer into a one-page Explainer, conclusion first, with panels, diagrams and charts. By default offer a page for a complex flow, diagnosis, comparison or test report; generate only on request. Set [archify explainer: on-demand] to silence offers or [archify explainer: proactive] to generate unasked. Not for dashboards. Not for isometric illustrations, hero art, or scenes where the look matters more than validated structure; that is anatomy."
+ license: Apache-2.0
+ metadata:
+   version: "3.3"
+diff --git a/examples/incident-response.workflow.json b/examples/incident-response.workflow.json
+index dac074f..35deb86 100644
+--- a/examples/incident-response.workflow.json
++++ b/examples/incident-response.workflow.json
+@@ -2,7 +2,7 @@
+   "schema_version": 1,
+   "diagram_type": "workflow",
+   "meta": {
+-    "title": "Incident Response Runbook",
++    "title": "Incident Handling Runbook",
+     "output": "examples/incident-response.html",
+     "animation": "trace",
+     "visual_preset": "signal-flow",
+diff --git a/package.json b/package.json
+index 1e496ed..9fb02c8 100644
+--- a/package.json
++++ b/package.json
+@@ -11,30 +11,6 @@
+   "engines": {
+     "node": ">=18"
+   },
+-  "scripts": {
+-    "start": "node bin/archify.mjs start",
+-    "generate:viewer": "node ../scripts/generate-viewer.mjs",
+-    "check:viewer": "node ../scripts/generate-viewer.mjs --check",
+-    "generate:brand-marks": "node scripts/generate-brand-marks.mjs",
+-    "check:brand-marks": "node scripts/generate-brand-marks.mjs --check",
+-    "generate:validators": "node scripts/generate-validators.mjs",
+-    "check:validators": "node scripts/generate-validators.mjs --check",
+-    "check:release-identity": "node ../scripts/check-release-identity.mjs",
+-    "build:gallery": "node ../scripts/build-gallery.mjs ../docs",
+-    "build:guide": "node ../scripts/build-guide.mjs ../docs/guide.html",
+-    "build:start": "node ../scripts/build-start.mjs ../docs/start.html",
+-    "build:readme-showcase": "node ../scripts/build-readme-showcase.mjs",
+-    "test:webm": "npm --prefix .. run test:webm",
+-    "test:browser": "npm --prefix .. run test:browser",
+-    "test": "npm --prefix .. test",
+-    "code-analysis": "node bin/archify.mjs code-analysis serve",
+-    "test:code-analysis": "npm test --prefix modules/code-analysis",
+-    "render:examples": "node scripts/render-examples.mjs ../examples"
+-  },
+-  "devDependencies": {
+-    "ajv": "^8.17.1",
+-    "simple-icons": "16.28.0"
+-  },
+   "overrides": {
+     "fast-uri": "^3.1.7"
+   }

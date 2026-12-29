@@ -102,4 +102,6 @@ export const POLICY: Record<string, Policy> = {
   "skill-creator": new Policy({
     pathBases: ["vendor/codex", "vendor/claude"],
   }),
+  // jev routes unsure grading checks to the skill-creator vendor built into .build/.
+  jev: new Policy({ pathBases: ["../.build"] }),
 };

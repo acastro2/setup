@@ -254,7 +254,7 @@ export function runApply(args: string[]): number {
   const prepareUpstreamSkills = (): Set<string> => {
     const manifestPath = path.join(repoDir, "skills/upstreams.json");
     if (!dryRun && existsSync(path.join(repoDir, ".gitmodules"))) {
-      const submoduleUpdate = runGit(["-C", repoDir, "submodule", "update", "--init", "--recursive"]);
+      const submoduleUpdate = runGit(["-C", repoDir, "submodule", "update", "--init", "--checkout", "--filter=blob:none"]);
       if (submoduleUpdate.exitCode !== 0) {
         process.stderr.write(
           `ERROR: git submodule update failed: ${submoduleUpdate.stderr.trim() || "unknown error"}\n`,

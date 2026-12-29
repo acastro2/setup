@@ -137,4 +137,6 @@ POLICY: dict[str, Policy] = {
     ),
     # skill-creator's prose talks about the vendored creators' own trees.
     "skill-creator": Policy(path_bases=("vendor/codex", "vendor/claude")),
+    # jev routes unsure grading checks to the skill-creator vendor built into .build/.
+    "jev": Policy(path_bases=("../.build",)),
 }

@@ -154,7 +154,6 @@ skills/desk/tests/weekly/test_collect.py
 skills/desk/tests/weekly/test_email.py
 skills/desk/tests/weekly/test_team.py
 skills/git-pull-acastro2/scripts/git-pull-acastro2
-skills/impeccable/scripts/impeccable
 skills/improve-cicd/scripts/cd_audit.py
 skills/improve-cicd/scripts/ci_audit.py
 skills/improve-cicd/tests/behaviour/grade.py

@@ -1,0 +1,8 @@
+diff --git a/vendor/claude/SKILL.md b/vendor/claude/CREATOR.md
+similarity index 100%
+rename from vendor/claude/SKILL.md
+rename to vendor/claude/CREATOR.md
+diff --git a/vendor/codex/SKILL.md b/vendor/codex/CREATOR.md
+similarity index 100%
+rename from vendor/codex/SKILL.md
+rename to vendor/codex/CREATOR.md

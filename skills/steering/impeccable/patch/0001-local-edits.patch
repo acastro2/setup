@@ -1,0 +1,110 @@
+diff --git a/scripts/live-browser.js b/scripts/live-browser.js
+index 2b59ddc..435832d 100644
+--- a/scripts/live-browser.js
++++ b/scripts/live-browser.js
+@@ -30,13 +30,27 @@
+     window.__IMPECCABLE_LIVE_INIT__ = false; // reset so the real load can init
+     return;
+   }
++  // Non-reversible session tag derived from TOKEN so sessionStorage never holds raw TOKEN.
++  function tokenTag(tok) {
++    let h1 = 0x811c9dc5;
++    let h2 = 0x9e3779b9;
++    const s = String(tok || '');
++    for (let i = 0; i < s.length; i++) {
++      const c = s.charCodeAt(i);
++      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
++      h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
++    }
++    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
++  }
++  const SESSION_TAG = tokenTag(TOKEN);
++
+   // The user just exited this helper's session: a reload in the next minute,
+   // before the agent removes the script tag (a carbonize edit reloads the
+   // page), must not bring Live back.
+   const EXITED_KEY = 'impeccable-live-exited';
+   try {
+     const [t, at] = (sessionStorage.getItem(EXITED_KEY) || '').split(' ');
+-    if (t === TOKEN && Date.now() - Number(at) < 60_000) return;
++    if (t === SESSION_TAG && Date.now() - Number(at) < 60_000) return;
+   } catch { /* storage blocked */ }
+ 
+   //
+@@ -4165,7 +4179,16 @@
+   }
+ 
+   function manualApplyStateKey() {
+-    return PREFIX + ':manual-apply:' + PORT + ':' + TOKEN + ':' + location.pathname;
++    let h1 = 0x811c9dc5;
++    let h2 = 0x9e3779b9;
++    const s = String(TOKEN || '');
++    for (let i = 0; i < s.length; i++) {
++      const c = s.charCodeAt(i);
++      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
++      h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
++    }
++    const tag = h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
++    return PREFIX + ':manual-apply:' + PORT + ':' + tag + ':' + location.pathname;
+   }
+ 
+   function readStoredManualApplyState() {
+@@ -12424,7 +12447,7 @@ void main() {
+     exitBtn.addEventListener('mouseleave', () => { exitBtn.style.color = P.textDim; exitBtn.style.background = 'transparent'; });
+     // source: 'user' keeps a reconnect (the reload a carbonize edit triggers) from cancelling it.
+     exitBtn.addEventListener('click', () => {
+-      try { sessionStorage.setItem(EXITED_KEY, TOKEN + ' ' + Date.now()); } catch { /* storage blocked */ }
++      try { sessionStorage.setItem(EXITED_KEY, SESSION_TAG + ' ' + Date.now()); } catch { /* storage blocked */ }
+       sendEvent({ type: 'exit', source: 'user' });
+       teardown();
+     });
+@@ -13578,13 +13601,48 @@ void main() {
+         stage.className = 'cmp-stage';
+ 
+         // Render the component in its own shadow root so its CSS can't bleed.
++        // Sanitize component HTML to drop executable tags, inline event handlers, and javascript: URIs.
++        const sanitizeComponentHtml = (raw) => {
++          let s = String(raw || '');
++          const dropTags = 'script|iframe|object|embed|base|meta|link|foreignobject';
++          if (typeof DOMParser === 'function') {
++            try {
++              const doc = new DOMParser().parseFromString(s, 'text/html');
++              const blocked = new Set(dropTags.split('|'));
++              for (const el of Array.from(doc.body.querySelectorAll('*'))) {
++                if (blocked.has(el.tagName.toLowerCase())) {
++                  el.remove();
++                  continue;
++                }
++                for (const attr of Array.from(el.attributes)) {
++                  const name = attr.name.toLowerCase();
++                  const val = attr.value.trim().toLowerCase();
++                  if (name.startsWith('on')) {
++                    el.removeAttribute(attr.name);
++                  } else if (
++                    (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
++                    (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
++                  ) {
++                    el.removeAttribute(attr.name);
++                  }
++                }
++              }
++              return doc.body.innerHTML;
++            } catch { /* fall through to string sanitizer */ }
++          }
++          s = s.replace(new RegExp('<(' + dropTags + ')\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>', 'gi'), '');
++          s = s.replace(new RegExp('<\\/?(' + dropTags + ')\\b[^>]*>', 'gi'), '');
++          s = s.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
++          s = s.replace(/\s+(href|src|xlink:href|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, '');
++          return s;
++        };
+         const host = document.createElement('div');
+         const sub = host.attachShadow({ mode: 'open' });
+         const style = document.createElement('style');
+         style.textContent = c.css || '';
+         sub.appendChild(style);
+         const container = document.createElement('div');
+-        container.innerHTML = c.html || '';
++        container.innerHTML = sanitizeComponentHtml(c.html || '');
+         sub.appendChild(container);
+         stage.appendChild(host);
+ 
