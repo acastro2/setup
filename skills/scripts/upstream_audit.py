@@ -48,11 +48,6 @@ UPSTREAMS: list[tuple[str, str, str]] = [
     ("cad", "earthtojake/text-to-cad", "skills/cad"),
     ("fea", "earthtojake/text-to-cad", "skills/fea"),
     ("untangle-codebase", "caldoai/skills", "skills/untangle-codebase"),
-] + [
-    (f"threejs-{t}", "CloudAI-X/threejs-skills", f"skills/threejs-{t}")
-    for t in ("animation", "asset-pipeline", "fundamentals", "geometry", "interaction", "lighting",
-              "loaders", "materials", "performance", "postprocessing", "react-three-fiber",
-              "shaders", "textures")
 ]
 
 SKIP_DIRS = {"__pycache__", ".venv", "node_modules", "evals", "tests", ".pytest_cache"}

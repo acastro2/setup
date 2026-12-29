@@ -25,12 +25,6 @@ options:
   --detail    commits since our last change, SKILL.md diff
   --json      print JSON instead of a table`;
 
-const THREEJS_TOPICS = [
-  "animation", "asset-pipeline", "fundamentals", "geometry", "interaction", "lighting",
-  "loaders", "materials", "performance", "postprocessing", "react-three-fiber",
-  "shaders", "textures",
-];
-
 const UPSTREAMS: ReadonlyArray<readonly [string, string, string]> = [
   ["grilling", "mattpocock/skills", "skills/productivity/grilling"],
   ["codebase-design", "mattpocock/skills", "skills/engineering/codebase-design"],
@@ -51,7 +45,6 @@ const UPSTREAMS: ReadonlyArray<readonly [string, string, string]> = [
   ["cad", "earthtojake/text-to-cad", "skills/cad"],
   ["fea", "earthtojake/text-to-cad", "skills/fea"],
   ["untangle-codebase", "caldoai/skills", "skills/untangle-codebase"],
-  ...THREEJS_TOPICS.map((t) => [`threejs-${t}`, "CloudAI-X/threejs-skills", `skills/threejs-${t}`] as const),
 ];
 
 const SKIP_DIRS = new Set(["__pycache__", ".venv", "node_modules", "evals", "tests", ".pytest_cache"]);
