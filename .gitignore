@@ -8,3 +8,4 @@ service.json
 cookies.json
 *.log
 skills/.build/
+skills/.build-*/

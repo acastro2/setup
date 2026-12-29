@@ -1,14 +1,16 @@
 # Worker contract
 
-Two rules before you spawn a `general` coding worker:
+Three rules before you spawn a `general` coding worker:
 
 1. **Ask unknown behavior before dispatch.** Never guess a rule, edge case, or threshold. Ask Alex first, then freeze it in the contract.
 2. **Keep it one screen.** A heavy spec cost 3.7x more for the same result ([source](https://medium.com/@kapecart91/my-own-workflow-for-claude-code-spec-tdd-verified-review-findings-541eb663ddd4)).
+3. **Always keep the `SKILL:` line, with the real absolute path.** A worker does not load `coding` by itself. In a paired test on 2026-12-29 (30 small edits, DeepSeek V4.1 Flash), 30 of 30 workers read it before the first edit with this line, and 0 of 30 without it. The test shows that they read it, not that the code got better.
 
 ## Template
 
 ```text
 OBJECTIVE: <one line>
+SKILL: read `<absolute path>/coding/SKILL.md` in full before your first edit.
 WORKTREE: <abs path> (branch <name>)
 FILES ALLOWED: <exact paths, or "no test files">
 MUST NOT CHANGE: <fixed interfaces, schemas, flags>
@@ -25,6 +27,7 @@ ACCEPTANCE:
 
 ```text
 OBJECTIVE: Reject expired invite tokens in POST /invites/accept.
+SKILL: read `/home/ubuntu/.agents/skills/coding/SKILL.md` in full before your first edit.
 WORKTREE: /home/ubuntu/.worktrees/api/invite-ttl (branch fix/invite-ttl)
 FILES ALLOWED: src/routes/invites.ts (no test files)
 MUST NOT CHANGE: InviteResponse JSON shape; GET /invites/:id
