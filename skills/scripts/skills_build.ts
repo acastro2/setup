@@ -6,7 +6,18 @@
  * (add/ overrides first, then patch/*.patch in lexical order) is applied once. The build fails
  * loudly on any missing submodule, missing source, unmatched exclude or patch error.
  */
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import path from "node:path";
 
 interface UpstreamEntry {
@@ -39,53 +50,21 @@ function listFiles(dir: string, prefix = ""): string[] {
   return out;
 }
 
-function globToRegExp(glob: string): RegExp {
-  let out = "";
-  for (let i = 0; i < glob.length; i += 1) {
-    const ch = glob[i]!;
-    if (ch === "*") {
-      if (glob[i + 1] === "*") {
-        i += 1;
-        if (glob[i + 1] === "/") {
-          i += 1;
-          out += "(?:.*/)?";
-        } else {
-          out += ".*";
-        }
-      } else {
-        out += "[^/]*";
-      }
-    } else if (ch === "?") {
-      out += "[^/]";
-    } else {
-      out += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-    }
-  }
-  return new RegExp(`^${out}$`);
-}
-
 function copyTree(src: string, dst: string, excludedFiles: ReadonlySet<string> = new Set()): void {
-  const keepDirs = new Set<string>();
-  if (excludedFiles.size > 0) {
-    for (const file of listFiles(src)) {
-      if (excludedFiles.has(file)) continue;
-      const parts = file.split("/");
-      for (let i = 1; i < parts.length; i += 1) keepDirs.add(parts.slice(0, i).join("/"));
+  mkdirSync(dst, { recursive: true });
+  for (const rel of listFiles(src)) {
+    if (excludedFiles.has(rel)) continue;
+    const source = path.join(src, ...rel.split("/"));
+    const dest = path.join(dst, ...rel.split("/"));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    const stat = lstatSync(source);
+    if (stat.isSymbolicLink()) {
+      symlinkSync(readlinkSync(source), dest);
+    } else {
+      copyFileSync(source, dest);
+      chmodSync(dest, stat.mode & 0o777);
     }
   }
-  cpSync(src, dst, {
-    recursive: true,
-    force: true,
-    errorOnExist: false,
-    filter: (source) => {
-      if (path.basename(source) === ".git") return false;
-      if (excludedFiles.size === 0) return true;
-      const rel = path.relative(src, source).split(path.sep).join("/");
-      if (rel === "") return true;
-      if (lstatSync(source).isDirectory()) return keepDirs.has(rel);
-      return !excludedFiles.has(rel);
-    },
-  });
 }
 
 const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as UpstreamEntry[];
@@ -156,8 +135,8 @@ for (const entry of entries) {
   const files = listFiles(sourceDir);
   const excludedFiles = new Set<string>();
   for (const glob of excludes) {
-    const re = globToRegExp(glob);
-    const matched = files.filter((rel) => re.test(rel));
+    const pattern = new Bun.Glob(glob);
+    const matched = files.filter((rel) => pattern.match(rel));
     if (matched.length === 0) {
       fail(`${entry.skill}: exclude glob "${glob}" matched nothing in ${entry.submodule}/${entry.path}`);
     }

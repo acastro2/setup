@@ -66,7 +66,7 @@ Dependabot opens weekly gitsubmodule update PRs. CI rebuilds and scans the PR, a
 Run this when Alex asks to resync, re-audit, or refresh the upstreams. PR #8 (2026-11-13) is the worked example, and `docs/specs/upstream-refresh.md` is its plan.
 
 1. **Start from main.** `git fetch origin`, then `git switch -c chore/upstream-refresh-<date> origin/main`.
-2. **Audit.** `git submodule status` shows every pin against its checkout; for drift, fetch inside `skills/_upstream/<repo-dir>/` and compare with `origin/main`. A difference is not drift by itself: archify pins its release tag (`v3.3.5`), so compare it with the latest release (`gh release list`).
+2. **Audit.** `python3 -I scripts/upstream_audit.py --detail` compares every row with the upstream default branch by blob hash. It shows the upstream commits since our last local commit, and the SKILL.md diff with the shared asking section removed. Keep its `UPSTREAMS` list in step with the README table. `git submodule status` shows every submodule pin against its checkout. A difference is not drift by itself: archify pins its release tag (`v3.3.5`), so compare it with the latest release (`gh release list`).
 3. **Sort each row:** current, local edits only, or behind. For each "behind" row, find the real source (tag, release asset, npm package) and the exact commit or version.
 4. **Report and plan.** Show Alex the drift table, then write `docs/specs/upstream-refresh-<date>.md`: phases, source per skill, local edits to keep, a "done when" command each, and the decisions. Ask the decisions through the `question` tool. Change nothing until Alex picks.
 5. **Move the pin.** Fetch and check out the chosen commit inside `skills/_upstream/<repo-dir>/`, then `git add skills/_upstream/<repo-dir>` to stage the new gitlink. Never edit files inside the submodule. Check a release asset against its published SHA-256.
@@ -92,7 +92,7 @@ skill-name/
   LICENSE.txt
 ```
 
-Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering/`: `python -m skillcheck` owns every skill rule and is the pre-commit hook, `validate_skill_graph.py` is a shim over it, `scripts/check.sh` builds the upstream-backed skills and runs the rules plus every test suite, `scripts/skills_build.ts` merges submodules with `steering/` into `.build/`, `link_claude_skills.sh` builds and relinks Claude Code, and `upstreams.json` is the built-skill manifest. Tooling for one skill goes in that skill's `tests/`. Never edit `_upstream/` or `.build/`.
+Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering/`: `python -m skillcheck` owns every skill rule and is the pre-commit hook, `validate_skill_graph.py` is a shim over it, `scripts/check.sh` builds the upstream-backed skills and runs the rules plus every test suite, `scripts/skills_build.ts` merges submodules with `steering/` into `.build/`, `link_claude_skills.sh` builds and relinks Claude Code, `upstream_audit.py` compares the upstream-copied skills with their upstreams (see Upstreams), and `upstreams.json` is the built-skill manifest. Tooling for one skill goes in that skill's `tests/`. Never edit `_upstream/` or `.build/`.
 
 ## Key patterns
 
