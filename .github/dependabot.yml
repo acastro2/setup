@@ -1,5 +1,15 @@
 version: 2
 updates:
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      # their pin must match the CLI installed on the Mac
+      - dependency-name: "skills/_upstream/text-to-cad"
+      - dependency-name: "skills/_upstream/peekaboo"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

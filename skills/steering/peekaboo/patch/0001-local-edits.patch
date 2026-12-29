@@ -1,0 +1,35 @@
+diff --git a/SKILL.md b/SKILL.md
+index a0ba2e5..edfd2f1 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: peekaboo
+-description: "Use Peekaboo for macOS screenshots, Accessibility inspection, and background app/window/UI automation, including fallback computer use when the primary tool cannot handle an authorized task."
++description: "Use Peekaboo for macOS screenshots, Accessibility inspection, and background app/window/UI automation, including fallback computer use when the primary tool cannot handle an authorized task. Not for reading page content, DOM, forms, or tabs; use a browser skill for those."
+ ---
+ 
+ # Peekaboo
+@@ -18,7 +18,8 @@ infer background safety from window focus alone or retry a refused call with for
+ Use the installed signed CLI for ordinary automation; building Peekaboo is a development task, not a prerequisite. Honor an explicit binary override and inspect its version:
+ 
+ ```bash
+-PB="${PEEKABOO_BIN:-$(command -v peekaboo)}"
++PB="${PEEKABOO_BIN:-$HOME/.agents/skills/peekaboo/scripts/pb-route}"
++[ -x "$PB" ] || PB="$(command -v peekaboo)"
+ "$PB" --version
+ "$PB" bridge status --verbose --json
+ "$PB" permissions status --all-sources --json
+@@ -40,6 +41,12 @@ GUI_SOCKET="$HOME/Library/Application Support/Peekaboo/bridge.sock"
+ 
+ `open -gj` requests a background/hidden launch; first-run onboarding or missing-configuration prompts can still activate the app. Verify the reported host rather than assuming it was selected. The GUI app, daemon, and caller-local CLI have separate TCC contexts. Screen Recording is checked where capture runs, Accessibility where AX runs, and Event Synthesizing where events are sent. Both local and Bridge sources need not have identical grants.
+ 
++### Speed route (local edit)
++
++`scripts/pb-route`, the default `PB`, adds `--no-remote` only to AX reads (`app list`, `window list`, and `see --no-screenshot`) on a local Aqua session. Everything else, including captures and actions, stays on the Bridge host. Measured with the router on this Mac (v4.9.12, 2026-12-20): app list 0.14 s vs 0.35 s through the bridge; window list 0.21 s vs 0.38 s; a Finder AX tree 0.25 s vs 0.39 s; a Finder window capture 0.58 s through the bridge vs 0.83 s local. Set `PEEKABOO_ROUTE=0`, pass `--no-remote` or `--bridge-socket`, or use SSH/background launchd sessions to bypass the router.
++
++Prefer AX text over pixels: `see --window-id ... --tree --no-screenshot` before a screenshot or `--annotate`. Add `--no-elements` for pixel-only captures; skip `--ocr`, `--retina`, and `--annotate` unless needed. Cap large trees with `PEEKABOO_AX_MAX_DEPTH`, `PEEKABOO_AX_MAX_ELEMENTS`, and `PEEKABOO_AX_MAX_CHILDREN`. Verify with a tree read instead of a fresh screenshot unless the result needs pixels, and do not nest `agent` or `--analyze` inside an agent loop.
++
+ ## Observe, target, act, verify
+ 
+ 1. Resolve the target with `app list` and `window list`; prefer exact PID/window IDs over broad app names or titles.

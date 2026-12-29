@@ -4,20 +4,7 @@ import { isRegularFile, isSymlink, resolveGitRepoRoot, runGit } from "./common";
 
 const FORBIDDEN_EXTENSIONS = new Set([".py", ".sh", ".bash", ".zsh"]);
 
-const VENDORED_SKILLS = new Set([
-  "anatomy",
-  "archify",
-  "cad",
-  "fea",
-  "mcp-builder",
-  "peekaboo",
-  "personal-finance-advisor",
-  "prune-tests",
-  "security-audit",
-  "skill-creator",
-  "unslop",
-  "xlsx",
-]);
+const VENDORED_SKILLS = new Set(["personal-finance-advisor", "prune-tests"]);
 
 const ALLOWED_SHIMS = new Set([
   "bin/setup-sync",

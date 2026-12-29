@@ -1,0 +1,338 @@
+diff --git a/vendor/claude/eval-viewer/generate_review.py b/vendor/claude/eval-viewer/generate_review.py
+index 7fa5978..8201f29 100644
+--- a/vendor/claude/eval-viewer/generate_review.py
++++ b/vendor/claude/eval-viewer/generate_review.py
+@@ -26,6 +26,7 @@ import webbrowser
+ from functools import partial
+ from http.server import HTTPServer, BaseHTTPRequestHandler
+ from pathlib import Path
++from urllib.parse import urlparse
+ 
+ # Files to exclude from output listings
+ METADATA_FILES = {"transcript.md", "user_notes.md", "metrics.json"}
+@@ -276,7 +277,14 @@ def generate_html(
+     if benchmark:
+         embedded["benchmark"] = benchmark
+ 
+-    data_json = json.dumps(embedded)
++    data_json = (
++        json.dumps(embedded)
++        .replace("<", "\\u003c")
++        .replace(">", "\\u003e")
++        .replace("&", "\\u0026")
++        .replace("\u2028", "\\u2028")
++        .replace("\u2029", "\\u2029")
++    )
+ 
+     return template.replace("/*__EMBEDDED_DATA__*/", f"const EMBEDDED_DATA = {data_json};")
+ 
+@@ -360,6 +368,49 @@ class ReviewHandler(BaseHTTPRequestHandler):
+ 
+     def do_POST(self) -> None:
+         if self.path == "/api/feedback":
++            port = self.server.server_port
++            allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
++            allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
++            host = (self.headers.get("Host") or "").strip().lower()
++            origin = (self.headers.get("Origin") or "").strip().lower()
++            referer = (self.headers.get("Referer") or "").strip()
++            if host not in allowed_hosts:
++                resp = b'{"error":"Forbidden host"}'
++                self.send_response(403)
++                self.send_header("Content-Type", "application/json")
++                self.send_header("Content-Length", str(len(resp)))
++                self.end_headers()
++                self.wfile.write(resp)
++                return
++            if origin:
++                if origin not in allowed_origins:
++                    resp = b'{"error":"Forbidden origin"}'
++                    self.send_response(403)
++                    self.send_header("Content-Type", "application/json")
++                    self.send_header("Content-Length", str(len(resp)))
++                    self.end_headers()
++                    self.wfile.write(resp)
++                    return
++            elif referer:
++                parsed = urlparse(referer)
++                ref_origin = f"{parsed.scheme}://{parsed.netloc}".lower()
++                if ref_origin not in allowed_origins:
++                    resp = b'{"error":"Forbidden referer"}'
++                    self.send_response(403)
++                    self.send_header("Content-Type", "application/json")
++                    self.send_header("Content-Length", str(len(resp)))
++                    self.end_headers()
++                    self.wfile.write(resp)
++                    return
++            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
++            if ctype != "application/json":
++                resp = b'{"error":"Content-Type must be application/json"}'
++                self.send_response(415)
++                self.send_header("Content-Type", "application/json")
++                self.send_header("Content-Length", str(len(resp)))
++                self.end_headers()
++                self.wfile.write(resp)
++                return
+             length = int(self.headers.get("Content-Length", 0))
+             body = self.rfile.read(length)
+             try:
+diff --git a/vendor/claude/eval-viewer/viewer.html b/vendor/claude/eval-viewer/viewer.html
+index 6d8e963..10a91f7 100644
+--- a/vendor/claude/eval-viewer/viewer.html
++++ b/vendor/claude/eval-viewer/viewer.html
+@@ -881,8 +881,8 @@
+         : "?";
+       const badgeClass = summary.pass_rate >= 0.8 ? "grade-pass" : summary.pass_rate >= 0.5 ? "" : "grade-fail";
+       html += '<div class="grades-summary">';
+-      html += '<span class="grade-badge ' + badgeClass + '">' + passRate + '</span>';
+-      html += '<span>' + (summary.passed || 0) + ' passed, ' + (summary.failed || 0) + ' failed of ' + (summary.total || 0) + '</span>';
++      html += '<span class="grade-badge ' + badgeClass + '">' + escapeHtml(passRate) + '</span>';
++      html += '<span>' + escapeHtml(summary.passed || 0) + ' passed, ' + escapeHtml(summary.failed || 0) + ' failed of ' + escapeHtml(summary.total || 0) + '</span>';
+       html += '</div>';
+ 
+       // Assertions list
+@@ -1098,8 +1098,8 @@
+ 
+     function escapeHtml(text) {
+       const div = document.createElement("div");
+-      div.textContent = text;
+-      return div.innerHTML;
++      div.textContent = text == null ? "" : String(text);
++      return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+     }
+ 
+     // ---- View switching ----
+@@ -1129,9 +1129,9 @@
+       html += "<h2 style='font-family: Poppins, sans-serif; margin-bottom: 0.5rem;'>Benchmark Results</h2>";
+       html += "<p style='color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.25rem;'>";
+       if (metadata.skill_name) html += "<strong>" + escapeHtml(metadata.skill_name) + "</strong> &mdash; ";
+-      if (metadata.timestamp) html += metadata.timestamp + " &mdash; ";
+-      if (metadata.evals_run) html += "Evals: " + metadata.evals_run.join(", ") + " &mdash; ";
+-      html += (metadata.runs_per_configuration || "?") + " runs per configuration";
++      if (metadata.timestamp) html += escapeHtml(metadata.timestamp) + " &mdash; ";
++      if (metadata.evals_run) html += "Evals: " + escapeHtml(metadata.evals_run.join(", ")) + " &mdash; ";
++      html += escapeHtml(metadata.runs_per_configuration || "?") + " runs per configuration";
+       html += "</p>";
+ 
+       // Summary table
+@@ -1169,14 +1169,14 @@
+       html += "<tr><td><strong>Pass Rate</strong></td>";
+       html += "<td>" + fmtStat(a.pass_rate, true) + "</td>";
+       html += "<td>" + fmtStat(b.pass_rate, true) + "</td>";
+-      html += '<td class="' + deltaClass(delta.pass_rate) + '">' + (delta.pass_rate || "—") + "</td></tr>";
++      html += '<td class="' + deltaClass(delta.pass_rate) + '">' + escapeHtml(delta.pass_rate || "—") + "</td></tr>";
+ 
+       // Time (only show row if data exists)
+       if (a.time_seconds || b.time_seconds) {
+         html += "<tr><td><strong>Time (s)</strong></td>";
+         html += "<td>" + fmtStat(a.time_seconds, false) + "</td>";
+         html += "<td>" + fmtStat(b.time_seconds, false) + "</td>";
+-        html += '<td class="' + deltaClass(delta.time_seconds) + '">' + (delta.time_seconds ? delta.time_seconds + "s" : "—") + "</td></tr>";
++        html += '<td class="' + deltaClass(delta.time_seconds) + '">' + escapeHtml(delta.time_seconds ? delta.time_seconds + "s" : "—") + "</td></tr>";
+       }
+ 
+       // Tokens (only show row if data exists)
+@@ -1184,7 +1184,7 @@
+         html += "<tr><td><strong>Tokens</strong></td>";
+         html += "<td>" + fmtStat(a.tokens, false) + "</td>";
+         html += "<td>" + fmtStat(b.tokens, false) + "</td>";
+-        html += '<td class="' + deltaClass(delta.tokens) + '">' + (delta.tokens || "—") + "</td></tr>";
++        html += '<td class="' + deltaClass(delta.tokens) + '">' + escapeHtml(delta.tokens || "—") + "</td></tr>";
+       }
+ 
+       html += "</tbody></table>";
+@@ -1225,11 +1225,11 @@
+               const r = run.result || {};
+               const prClass = r.pass_rate >= 0.8 ? "benchmark-delta-positive" : r.pass_rate < 0.5 ? "benchmark-delta-negative" : "";
+               html += '<tr class="' + rowClass + '">';
+-              html += "<td>" + configLabel + "</td>";
+-              html += "<td>" + run.run_number + "</td>";
+-              html += '<td class="' + prClass + '">' + ((r.pass_rate || 0) * 100).toFixed(0) + "% (" + (r.passed || 0) + "/" + (r.total || 0) + ")</td>";
+-              if (hasTime) html += "<td>" + (r.time_seconds != null ? r.time_seconds.toFixed(1) : "—") + "</td>";
+-              if (hasErrors) html += "<td>" + (r.errors || 0) + "</td>";
++              html += "<td>" + escapeHtml(configLabel) + "</td>";
++              html += "<td>" + escapeHtml(run.run_number) + "</td>";
++              html += '<td class="' + prClass + '">' + ((Number(r.pass_rate) || 0) * 100).toFixed(0) + "% (" + escapeHtml(r.passed || 0) + "/" + escapeHtml(r.total || 0) + ")</td>";
++              if (hasTime) html += "<td>" + (r.time_seconds != null ? Number(r.time_seconds).toFixed(1) : "—") + "</td>";
++              if (hasErrors) html += "<td>" + escapeHtml(r.errors || 0) + "</td>";
+               html += "</tr>";
+             }
+ 
+@@ -1238,7 +1238,7 @@
+             const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
+             const avgPrClass = avgRate >= 0.8 ? "benchmark-delta-positive" : avgRate < 0.5 ? "benchmark-delta-negative" : "";
+             html += '<tr class="benchmark-row-avg ' + rowClass + '">';
+-            html += "<td>" + configLabel + "</td>";
++            html += "<td>" + escapeHtml(configLabel) + "</td>";
+             html += "<td>Avg</td>";
+             html += '<td class="' + avgPrClass + '">' + (avgRate * 100).toFixed(0) + "%</td>";
+             if (hasTime) {
+@@ -1289,7 +1289,7 @@
+                   if (exp) {
+                     const cls = exp.passed ? "benchmark-delta-positive" : "benchmark-delta-negative";
+                     const icon = exp.passed ? "\u2713" : "\u2717";
+-                    html += '<span class="' + cls + '" title="Run ' + run.run_number + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
++                    html += '<span class="' + cls + '" title="Run ' + escapeHtml(run.run_number) + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
+                   } else {
+                     html += "— ";
+                   }
+diff --git a/vendor/claude/scripts/improve_description.py b/vendor/claude/scripts/improve_description.py
+index 06bcec7..00df5d4 100755
+--- a/vendor/claude/scripts/improve_description.py
++++ b/vendor/claude/scripts/improve_description.py
+@@ -12,10 +12,22 @@ import os
+ import re
+ import subprocess
+ import sys
++import tempfile
+ from pathlib import Path
+ 
+ from scripts.utils import parse_skill_md
+ 
++_CLAUDE_ENV_ALLOWLIST = frozenset({
++    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE",
++    "TERM", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
++    "XDG_DATA_HOME", "XDG_STATE_HOME",
++    "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
++    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
++    "http_proxy", "https_proxy", "no_proxy",
++    "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
++    "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CONFIG_DIR",
++})
++
+ 
+ def _call_claude(prompt: str, model: str | None, timeout: int = 300) -> str:
+     """Run `claude -p` with the prompt on stdin and return the text response.
+@@ -23,23 +35,29 @@ def _call_claude(prompt: str, model: str | None, timeout: int = 300) -> str:
+     Prompt goes over stdin (not argv) because it embeds the full SKILL.md
+     body and can easily exceed comfortable argv length.
+     """
+-    cmd = ["claude", "-p", "--output-format", "text"]
++    cmd = [
++        "claude", "-p",
++        "--output-format", "text",
++        "--strict-mcp-config",
++        "--tools", "",
++    ]
+     if model:
+         cmd.extend(["--model", model])
+ 
+-    # Remove CLAUDECODE env var to allow nesting claude -p inside a
+-    # Claude Code session. The guard is for interactive terminal conflicts;
+-    # programmatic subprocess usage is safe. Same pattern as run_eval.py.
+-    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+-
+-    result = subprocess.run(
+-        cmd,
+-        input=prompt,
+-        capture_output=True,
+-        text=True,
+-        env=env,
+-        timeout=timeout,
+-    )
++    # Pass only allowlisted env vars (excludes CLAUDECODE and ambient secrets).
++    env = {k: v for k, v in os.environ.items() if k in _CLAUDE_ENV_ALLOWLIST}
++
++    with tempfile.TemporaryDirectory() as tmpdir:
++        result = subprocess.run(
++            cmd,
++            input=prompt,
++            capture_output=True,
++            text=True,
++            cwd=tmpdir,
++            env=env,
++            timeout=timeout,
++            start_new_session=True,
++        )
+     if result.returncode != 0:
+         raise RuntimeError(
+             f"claude -p exited {result.returncode}\nstderr: {result.stderr}"
+@@ -117,11 +135,15 @@ Current scores ({scores_summary}):
+                 prompt += f'Note: {h["note"]}\n'
+             prompt += "</attempt>\n\n"
+ 
++    safe_skill_content = re.sub(
++        r"</\s*skill_content\s*>", "[/skill_content]", skill_content, flags=re.IGNORECASE
++    )
++
+     prompt += f"""</scores_summary>
+ 
+ Skill content (for context on what the skill does):
+ <skill_content>
+-{skill_content}
++{safe_skill_content}
+ </skill_content>
+ 
+ Based on the failures, write a new and improved description that is more likely to trigger correctly. When I say "based on the failures", it's a bit of a tricky line to walk because we don't want to overfit to the specific cases you're seeing. So what I DON'T want you to do is produce an ever-expanding list of specific queries that this skill should or shouldn't trigger for. Instead, try to generalize from the failures to broader categories of user intent and situations where this skill would be useful or not useful. The reason for this is twofold:
+diff --git a/vendor/claude/scripts/run_eval.py b/vendor/claude/scripts/run_eval.py
+index e58c70b..45c908e 100755
+--- a/vendor/claude/scripts/run_eval.py
++++ b/vendor/claude/scripts/run_eval.py
+@@ -9,6 +9,7 @@ import argparse
+ import json
+ import os
+ import select
++import signal
+ import subprocess
+ import sys
+ import time
+@@ -18,6 +19,17 @@ from pathlib import Path
+ 
+ from scripts.utils import parse_skill_md
+ 
++_CLAUDE_ENV_ALLOWLIST = frozenset({
++    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE",
++    "TERM", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
++    "XDG_DATA_HOME", "XDG_STATE_HOME",
++    "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
++    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
++    "http_proxy", "https_proxy", "no_proxy",
++    "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
++    "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CONFIG_DIR",
++})
++
+ 
+ def find_project_root() -> Path:
+     """Find the project root by walking up from cwd looking for .claude/.
+@@ -73,14 +85,14 @@ def run_single_query(
+             "--output-format", "stream-json",
+             "--verbose",
+             "--include-partial-messages",
++            "--strict-mcp-config",
++            "--tools", "Skill,Read",
+         ]
+         if model:
+             cmd.extend(["--model", model])
+ 
+-        # Remove CLAUDECODE env var to allow nesting claude -p inside a
+-        # Claude Code session. The guard is for interactive terminal conflicts;
+-        # programmatic subprocess usage is safe.
+-        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
++        # Pass only allowlisted env vars (excludes CLAUDECODE and ambient secrets).
++        env = {k: v for k, v in os.environ.items() if k in _CLAUDE_ENV_ALLOWLIST}
+ 
+         process = subprocess.Popen(
+             cmd,
+@@ -88,6 +100,7 @@ def run_single_query(
+             stderr=subprocess.DEVNULL,
+             cwd=project_root,
+             env=env,
++            start_new_session=True,
+         )
+ 
+         triggered = False
+@@ -170,9 +183,12 @@ def run_single_query(
+                     elif event.get("type") == "result":
+                         return triggered
+         finally:
+-            # Clean up process on any exit path (return, exception, timeout)
++            # Clean up entire process group on any exit path (return, exception, timeout)
++            try:
++                os.killpg(process.pid, signal.SIGKILL)
++            except ProcessLookupError:
++                pass
+             if process.poll() is None:
+-                process.kill()
+                 process.wait()
+ 
+         return triggered

@@ -16,3 +16,27 @@
 [submodule "skills/_upstream/text-to-cad"]
 	path = skills/_upstream/text-to-cad
 	url = https://github.com/earthtojake/text-to-cad
+[submodule "skills/_upstream/anatomy"]
+	path = skills/_upstream/anatomy
+	url = https://github.com/wheresryan22/anatomy
+	shallow = true
+[submodule "skills/_upstream/unslop"]
+	path = skills/_upstream/unslop
+	url = https://github.com/heydamir/unslop
+	shallow = true
+[submodule "skills/_upstream/peekaboo"]
+	path = skills/_upstream/peekaboo
+	url = https://github.com/openclaw/Peekaboo
+	shallow = true
+[submodule "skills/_upstream/archify"]
+	path = skills/_upstream/archify
+	url = https://github.com/tt-a1i/archify
+	shallow = true
+[submodule "skills/_upstream/impeccable"]
+	path = skills/_upstream/impeccable
+	url = https://github.com/pbakaus/impeccable
+	shallow = true
+[submodule "skills/_upstream/openai-skills"]
+	path = skills/_upstream/openai-skills
+	url = https://github.com/openai/skills
+	shallow = true

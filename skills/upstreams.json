@@ -64,5 +64,64 @@
     "repo": "earthtojake/text-to-cad",
     "submodule": "skills/_upstream/text-to-cad",
     "path": "skills/fea"
+  },
+  {
+    "skill": "anatomy",
+    "repo": "wheresryan22/anatomy",
+    "submodule": "skills/_upstream/anatomy",
+    "path": ".",
+    "exclude": [
+      ".github/**",
+      "evals/**",
+      "examples/*/*-a4.pdf",
+      "tests/**"
+    ]
+  },
+  {
+    "skill": "unslop",
+    "repo": "heydamir/unslop",
+    "submodule": "skills/_upstream/unslop",
+    "path": "skills/unslop",
+    "exclude": [
+      "agents/**"
+    ]
+  },
+  {
+    "skill": "peekaboo",
+    "repo": "openclaw/Peekaboo",
+    "submodule": "skills/_upstream/peekaboo",
+    "path": "skills/peekaboo"
+  },
+  {
+    "skill": "archify",
+    "repo": "tt-a1i/archify",
+    "submodule": "skills/_upstream/archify",
+    "path": "archify",
+    "exclude": [
+      "modules/code-analysis/scripts/**",
+      "modules/code-analysis/test/**",
+      "package-lock.json",
+      "scripts/generate-*.mjs"
+    ]
+  },
+  {
+    "skill": "impeccable",
+    "repo": "pbakaus/impeccable",
+    "submodule": "skills/_upstream/impeccable",
+    "path": ".agents/skills/impeccable"
+  },
+  {
+    "skill": "skill-creator",
+    "repo": "openai/skills",
+    "submodule": "skills/_upstream/openai-skills",
+    "path": "skills/.system/skill-creator",
+    "into": "vendor/codex"
+  },
+  {
+    "skill": "skill-creator",
+    "repo": "anthropics/skills",
+    "submodule": "skills/_upstream/anthropics-skills",
+    "path": "skills/skill-creator",
+    "into": "vendor/claude"
   }
 ]

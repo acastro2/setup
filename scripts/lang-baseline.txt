@@ -154,7 +154,6 @@ skills/desk/tests/weekly/test_collect.py
 skills/desk/tests/weekly/test_email.py
 skills/desk/tests/weekly/test_team.py
 skills/git-pull-acastro2/scripts/git-pull-acastro2
-skills/impeccable/scripts/impeccable
 skills/improve-cicd/scripts/cd_audit.py
 skills/improve-cicd/scripts/ci_audit.py
 skills/improve-cicd/tests/behaviour/grade.py
@@ -195,7 +194,6 @@ skills/scripts/link_claude_skills.sh
 skills/scripts/run_triggers.py
 skills/scripts/tests/test_skillcheck.py
 skills/scripts/tests/test_validate_skill_graph.py
-skills/scripts/upstream_audit.py
 skills/scripts/validate_skill_graph.py
 skills/skillcheck/__init__.py
 skills/skillcheck/__main__.py

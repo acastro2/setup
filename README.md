@@ -26,13 +26,13 @@ flowchart LR
 | `.gitleaks.toml` | Gitleaks config for the CI full-history secret scan (`fetch-depth: 0`) |
 | `.github/workflows/checks.yml` | Hardened SHA-pinned CI workflow with 4 parallel jobs (`checks`, `harness`, `skills`, `skill-scan`), `step-security/harden-runner`, and `arbitre` |
 | `.github/CODEOWNERS` | Root code owners (`@acastro2`) covering `/.github/`, `/harness/`, `/scripts/`, `/skills/`, and `/bootstrap/` |
-| `.github/dependabot.yml` | Weekly `github-actions` Dependabot updates with a 7-day cooldown |
+| `.github/dependabot.yml` | Weekly Dependabot updates with a 7-day cooldown for `github-actions`, Bun manifests, and `gitsubmodule` pins (ignores the CLI-matched `text-to-cad` and `peekaboo` pins) |
 | `docs/CONTRACT.md` | Unified contract, 5 invariants, profile and secrets model, migration phases |
 | `bootstrap/` | Host bootstrap scripts and package manifests; mise configs live in `bootstrap/home/` and `bootstrap/profiles/` (`vm.mise.toml` for the VM) |
 | `mise-tasks/` | File tasks behind `mise run check` and `mise run test`; CI calls the same scripts |
 | `harness/` | Agent harness source and apply tooling |
 | `skills/` | Shared agent skills: local skills plus pristine `_upstream/` submodules and `steering/` overlays built into ignored `skills/.build/` by `skills/scripts/skills_build.ts`, then linked one skill at a time into `~/.agents/skills` and `~/.claude/skills` |
-| `skills/upstreams.json` | Manifest mapping each upstream-backed skill to its submodule and path; `.gitmodules` pins the submodule commits |
+| `skills/upstreams.json` | Manifest mapping each upstream-backed skill to its submodule, path, and optional `exclude` globs and `into` subfolder; `.gitmodules` pins the submodule commits |
 | `clients/opencode/` | Named OpenCode config files, plugins, scripts, docs, evals, and tests linked into `~/.config/opencode` |
 | `clients/claude/` | Named Claude config files linked into `~/.claude` |
 | `profiles/work/` | Non-secret work config (applied on work hosts, skipped on home Mac) |
