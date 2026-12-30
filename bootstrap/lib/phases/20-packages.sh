@@ -108,6 +108,10 @@ phase_packages() {
           *" $token "*) continue ;;  # already left out, or listed twice
         esac
         root_tokens="$root_tokens $token"
+        if [ "$cask_state" = user-current ]; then
+          ui_info "cask $token needs admin; skipped (the user-level copy is current)"
+          continue
+        fi
         case $cask_state in
           outdated)
             cask_fix="brew upgrade --cask $token"

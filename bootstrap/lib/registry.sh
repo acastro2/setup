@@ -190,11 +190,40 @@ den_registry_cask_apps() {
   done < <(den_brewfile_files "$base")
 }
 
-# den_registry_root_casks [file]: print "token|missing" or "token|outdated" for
-# each Brewfile cask that needs admin rights (a pkg or installer artifact, or an
-# app written into /Applications) and that is not installed or has a newer
-# version. Unattended runs and non-admin users leave them out
-# (lib/phases/20-packages.sh).
+# den_registry_user_copy_cask <token>: true when the user-level copy of an
+# admin-only cask is already at the cask's current version: the Session
+# Manager plugin in ~/.local/bin, or 1Password.app in ~/Applications.
+den_registry_user_copy_cask() {
+  local token=${1:-} want="" have=""
+  if ! command -v jq >/dev/null 2>&1; then
+    return 1
+  fi
+  want=$(brew info --cask --json=v2 "$token" </dev/null 2>/dev/null |
+    jq -r '.casks[0].version // empty' 2>/dev/null) || want=""
+  if [ -z "$want" ]; then
+    return 1
+  fi
+  case $token in
+    session-manager-plugin)
+      have=$("$HOME/.local/bin/session-manager-plugin" --version 2>/dev/null | head -n 1 || true) || have=""
+      ;;
+    1password)
+      have=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' \
+        "$HOME/Applications/1Password.app/Contents/Info.plist" 2>/dev/null) || have=""
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  [ "$have" = "$want" ]
+}
+
+# den_registry_root_casks [file]: print "token|missing", "token|outdated" or
+# "token|user-current" for each Brewfile cask that needs admin rights (a pkg or
+# installer artifact, or an app written into /Applications) and that is not
+# installed or has a newer version. Unattended runs and non-admin users leave
+# them out (lib/phases/20-packages.sh); user-current means the user-level copy
+# already matches the cask version, so it is left out without a warning.
 den_registry_root_casks() {
   local base=${1:-${DEN_ROOT:-}/Brewfile} file token state
   if [ ! -r "$base" ] || ! command -v brew >/dev/null 2>&1 ||
@@ -219,7 +248,11 @@ den_registry_root_casks() {
             else empty end
         ' 2>/dev/null) || state=""
       if [ -n "$state" ]; then
-        printf '%s|%s\n' "$token" "$state"
+        if den_registry_user_copy_cask "$token"; then
+          printf '%s|user-current\n' "$token"
+        else
+          printf '%s|%s\n' "$token" "$state"
+        fi
       fi
     done < <(sed -n 's/^[[:space:]]*cask "\([^"]*\)".*$/\1/p' "$file")
   done < <(den_brewfile_files "$base")
