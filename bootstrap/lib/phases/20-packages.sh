@@ -16,7 +16,7 @@ den_packages_taps() {
 }
 
 phase_packages() {
-  local brewfile trusts tap tap_url external="" unmanaged="" unmanaged_tokens="" root_tokens="" skip_tokens="" filtered="" merged="" label="Brewfile" frag="" token app cask_state="" cask_fix="" casks_file=""
+  local brewfile trusts tap tap_url external="" unmanaged="" unmanaged_tokens="" root_tokens="" skip_tokens="" filtered="" merged="" label="Brewfile" frag="" token app cask_state="" cask_fix="" casks_file="" root_skip_reason=""
   brewfile=${DEN_ROOT:-}/Brewfile
   if [ "$(den_os)" = linux ]; then
     brewfile=${DEN_ROOT:-}/Brewfile.linux
@@ -89,11 +89,17 @@ phase_packages() {
       unmanaged_tokens="$unmanaged_tokens $token"
       ui_warn "$app already exists in $(den_registry_system_appdir) outside brew; skipped cask $token (fix: quit and move $app out of $(den_registry_system_appdir) so brew can install it, or add it to DEN_EXTERNAL_APPS in ~/.config/den/local.env)"
     done <<<"$unmanaged"
-    # Unattended (den nightly): a cask with a pkg or installer artifact asks
-    # for a root password nobody can type, so leave it out and say how to fix.
+    # A cask with a pkg or installer artifact asks for a root password. Leave
+    # it out when nobody can answer: unattended (den nightly), or a user who
+    # is not an admin, whose sudo can never work.
     if [ "${DEN_UNATTENDED:-0}" = 1 ]; then
+      root_skip_reason="skipped in unattended mode"
       casks_file="$DEN_STATE_DIR/unattended-casks.txt"
       : >"$casks_file" 2>/dev/null || true
+    elif ! den_user_is_admin; then
+      root_skip_reason="skipped: $(id -un) is not an admin, so sudo cannot work"
+    fi
+    if [ -n "$root_skip_reason" ]; then
       while IFS='|' read -r token cask_state; do
         if [ -z "$token" ]; then
           continue
@@ -105,14 +111,16 @@ phase_packages() {
         case $cask_state in
           outdated)
             cask_fix="brew upgrade --cask $token"
-            ui_warn "cask $token needs a password to upgrade; skipped in unattended mode (fix: $cask_fix)"
+            ui_warn "cask $token needs a password to upgrade; $root_skip_reason (fix: $cask_fix)"
             ;;
           *)
             cask_fix="brew install --cask $token"
-            ui_warn "cask $token needs a password to install; skipped in unattended mode (fix: $cask_fix)"
+            ui_warn "cask $token needs a password to install; $root_skip_reason (fix: $cask_fix)"
             ;;
         esac
-        printf '%s|%s\n' "$token" "$cask_fix" >>"$casks_file" 2>/dev/null || true
+        if [ -n "$casks_file" ]; then
+          printf '%s|%s\n' "$token" "$cask_fix" >>"$casks_file" 2>/dev/null || true
+        fi
       done < <(den_registry_root_casks "$brewfile")
     fi
     skip_tokens=" $external $unmanaged_tokens $root_tokens "
