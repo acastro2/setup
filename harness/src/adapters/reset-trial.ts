@@ -58,15 +58,16 @@ export function readRootContextTokens(
   let db: Database | undefined
   try {
     db = new Database(dbPath, { readonly: true })
-    db.exec("PRAGMA busy_timeout = 200")
+    db.exec("PRAGMA busy_timeout = 0")
     const row = db
       .query(
-        `select data from session_message
-         where session_id = ? and type = 'assistant'
-         order by rowid desc limit 1`,
+        `select type, data from session_message
+         where session_id = ? and type in ('assistant', 'compaction')
+         order by time_created desc, rowid desc limit 1`,
       )
-      .get(sessionID) as { data: string } | null
-    if (!row?.data) return 0
+      .get(sessionID) as { type: string; data: string } | null
+    // Until the first post-compaction call, the last assistant usage belongs to the old context.
+    if (row?.type !== "assistant" || !row.data) return 0
     const parsed = JSON.parse(row.data) as {
       tokens?: { input?: unknown; cache?: { read?: unknown; write?: unknown } }
     }
@@ -175,9 +176,10 @@ export async function checkResetTrial(input: ResetCheckInput): Promise<ResetChec
       return { action: "locked", arm, cycle, tokens }
     }
 
-    const crossed = rows.find((r) => r.event === `${RESET_EVENT}.crossed` && Number(r.data.cycle) === cycle)
-    const rearmed = rows.find((r) => r.event === `${RESET_EVENT}.rearmed` && Number(r.data.cycle) === cycle)
-    const stale = rows.find((r) => r.event === `${RESET_EVENT}.stale` && Number(r.data.cycle) === cycle)
+    const current = rows.filter((r) => Number(r.data.cycle) === cycle)
+    const stale = current.findLast((r) => r.event === `${RESET_EVENT}.stale`)
+    const rearmed = current.findLast((r) => r.event === `${RESET_EVENT}.rearmed` && r.seq > (stale?.seq ?? 0))
+    const crossed = current.findLast((r) => r.event === `${RESET_EVENT}.crossed` && r.seq > (stale?.seq ?? 0))
     let crossingSeq: number
     if (crossed) {
       crossingSeq = crossed.seq
@@ -279,9 +281,10 @@ export function noteResetCompactionEnded(sessionID: string, now = Date.now()): R
     const assigned = rows.find((r) => r.event === `${RESET_EVENT}.assigned`)
     if (!assigned || assigned.data.arm !== "treat") return { action: "ignored" }
     const cycle = 1 + rows.filter((r) => r.event === `${RESET_EVENT}.completed`).length
+    if (failedForCycle(rows, cycle)) return { action: "ignored", arm: "treat", cycle }
     if (!rows.some((r) => r.event === `${RESET_EVENT}.attempt` && Number(r.data.cycle) === cycle)) {
       // A native compaction before our request makes the current crossing stale.
-      if (!rows.some((r) => r.event === `${RESET_EVENT}.stale` && Number(r.data.cycle) === cycle)) {
+      if (rows.at(-1)?.event !== `${RESET_EVENT}.stale`) {
         append(db, {
           session_id: sessionID,
           time: now,

@@ -40,7 +40,7 @@ flowchart LR
 | `harness/src/cli.ts` | Terminal CLI for `harness requests`, `harness approve <sha8>` (TTY + Touch ID), `harness open [--hours N] [--dry-run]`, and `harness transfer <prepare|stage|release|activate|cancel|lease-status|renew|reclaim> ...` |
 | `harness/src/open/chats.ts` | Opens in-progress OpenCode root chats as Rex tabs in `opencode-chats`, sorted by roster status (waiting first) |
 | `harness/guard-lite.ts` | Pure fail-closed fallback guard for `tool.before` when the core fails or locks |
-| `harness/src/adapters/` | `claude.ts`, `opencode-plugin.ts`, `reset-trial.ts`, and `normalize.ts` |
+| `harness/src/adapters/` | `claude.ts`, `opencode-plugin.ts`, and `normalize.ts` |
 | `harness/src/shell/` | Structural shell parser (`parse.ts`, including `cdDir`), GitHub command classifier (`gh.ts`), rule checks (`rules.ts`), path matching (`paths.ts`), context (`ctx.ts`) |
 | `harness/src/policies/` | Policy modules for guards, stops, workers, prompts, cgroups, janitor, wrap-up, commit authorship, and inter-agent messages |
 | `harness/src/ledger/` | SQLite open/migrate (`db.ts`), hash-chained `journal.ts`, `registry.ts`, `authority.ts`, `integrity.ts`, `killaudit.ts`, `ulid.ts`, and migrations `001` to `021` |
@@ -51,7 +51,7 @@ flowchart LR
 | `harness/src/jobs/` | Scheduler (`jobs.ts`) and job modules (`sweep.ts`, `lease.ts`, `canary.ts`, `miner.ts`, `gate-report.ts`, `cost.ts`) |
 | `harness/src/serve/` | HTTP/HTTPS dashboard server (`main.ts`, `server.ts`, `auth.ts`, `actions.ts`, `snapshot.ts`, `resources.ts`, `tls.ts`, `approvals.ts`) |
 | `harness/src/cost/` | Token usage reader (`usage.ts`) and model price table loader (`price.ts`) |
-| `harness/src/eval/` | `guard.ts` (safety eval), `replay.ts` (decision diff), `corpus.ts`, `score.ts`, `daily.ts`, `destructive.ts`, `self.ts` (`self_eval`), `reset-trial.ts` (context reset trial report) |
+| `harness/src/eval/` | `guard.ts` (safety eval), `replay.ts` (decision diff), `corpus.ts`, `score.ts`, `daily.ts`, `destructive.ts` |
 | `harness/ui/` | Dashboard web app (`ui/app/`) and office scene (`ui/office/`) |
 | `harness/bin/` | Shell wrappers: `hook`, `harness`, `harness-rollback`, `harness-service`, `harness-serve-run`, `harness-tls`, `touchid.swift` |
 | `harness/eval-fixtures/` | Labeled guard fixtures (`labeled.jsonl`, `labeled-v2.jsonl`), `reviewed-relaxations.jsonl`, `prices.json` |
@@ -328,65 +328,6 @@ group by arm;"
 ```
 
 Verify: `cd harness && bun test tests/verify-base.test.ts tests/worker-pending.test.ts tests/stop-worker.test.ts`.
-
-### Context reset trial (`HARNESS_RESET_TRIAL`)
-
-Alex decided on 2026-12-30 to measure whether a 50/50 OpenCode root context reset lowers cost and raises success over 30 days.
-`harness/src/adapters/reset-trial.ts` runs the trial in the OpenCode plugin. It is active when `ctx.session.compact` exists, and it works only on owned root sessions.
-
-| Step | Rule |
-| --- | --- |
-| Owned root | The session lives in this plugin's location and has no parent session. Child and foreign sessions never join. |
-| Assignment | At the latest assistant message `input + cache.read + cache.write >= 400000`, hash `sha256("reset-trial\\0" + sessionID)` picks `treat` or `control` once per root. `control` makes no request. |
-| Request | `treat` calls `ctx.session.compact({ sessionID })` once per cycle at the next user prompt, successful `git commit` (`commit.created` row), `harness_wrap_up` or `harness_wrapup` tool, `worker.verified` row, or at `>= 500000` tokens. A request needs a current crossing of 400000 or more. A stale, missing, below-threshold, or already compacted context gets no request. |
-| Once per cycle | An atomic immediate transaction claims the attempt row across plugin instances and reloads. A rejection or `session.compaction.failed` records a failed row and never retries. |
-| Rearm | Only a `session.compaction.ended` event records completion. A later observation below 400000 then a new crossing at 400000 or more arms the next cycle. A native compaction before the request marks the crossing `stale`. |
-| Hot path | All trial work runs in the background after the hook decision. It never blocks or changes a hook result. `session.step.ended` triggers threshold checks, and the token read takes the newest row by rowid without a sort. |
-| Restore | The existing `compact-state` restore on `session.compaction.ended` is unchanged. |
-
-Installed OpenAPI check (2026-12-30): the running server `/openapi.json` lists events `session.compaction.started`, `session.compaction.delta`, `session.compaction.ended`, and `session.compaction.failed`, and operation `session.compact` on `POST /api/session/{sessionID}/compact` returning `Session.Inbox.Compaction`. The V2 plugin guide documents `ctx.session.compact({sessionID})`. The existing `session.compaction.ended` handler reads `data.sessionID`.
-
-State lives only in the journal. No new table or setting exists.
-
-| Event | Data |
-| --- | --- |
-| `reset.trial.activated` | `{at, days}` once per ledger. Global 30-day window starts at the first row time and never extends on restart. |
-| `reset.trial.assigned` | `{arm, tokens, threshold, cycle}` once per root. |
-| `reset.trial.rearmed` | `{cycle, tokens}` after a completion and a below-threshold observation. |
-| `reset.trial.crossed` | `{cycle, tokens, threshold}` when the context crosses 400000 again. |
-| `reset.trial.stale` | `{cycle}` when a native `session.compaction.ended` arrives before our request. |
-| `reset.trial.attempt` | `{arm, cycle, trigger, tokens, cap}` one per cycle when compact is requested. |
-| `reset.trial.completed` | `{cycle}` on `session.compaction.ended` for an open attempt. |
-| `reset.trial.failed` | `{cycle, trigger, source, error?}` on request rejection or `session.compaction.failed`. |
-
-The report bounds every metric to `assignment .. min(now, trial end)`. It includes both arms, failed and zero-followup roots, and missing coverage. Weighted tokens use the `self_eval` definition `input + 1.25*cacheWrite + 0.1*cacheRead + 5*(output+reasoning)`. Root later-call tokens count assistant messages after assignment in the window. Tree tokens and tree cost come from root and child message timestamps in the window, including compaction message cost when present, otherwise `missing_tree_cost` or `missing_compaction_cost`. Reported cash counts `session.wrapup` cost rows in the window only. Elapsed time ends at the last actual activity (journal row, message, or wrap-up) in the window. `retries` counts `retry.arm` rows in the window, not repeated compaction attempts. Success is `merged` or `verified` hard evidence with bundle, command, and verifier timestamps in the window only.
-
-Inspect read-only:
-
-```bash
-cd harness && bun -e '
-import { openLedgerReadonly } from "./src/ledger/db.ts"
-import { resetTrialReport } from "./src/eval/reset-trial.ts"
-const db = openLedgerReadonly()
-console.log(JSON.stringify(resetTrialReport(db), null, 2))
-db.close()
-'
-```
-
-Quick arm counts from the ledger:
-
-```bash
-sqlite3 -readonly -safe ~/.local/state/harness/ledger.db "
-select json_extract(j.data_json, '$.arm') arm,
-       count(*) assigned,
-       sum(exists(select 1 from journal a where a.session_id = j.session_id and a.event = 'reset.trial.attempt')) attempted,
-       sum(exists(select 1 from journal c where c.session_id = j.session_id and c.event = 'reset.trial.completed')) completed
-from journal j where j.event = 'reset.trial.assigned' group by arm;"
-```
-
-Stop: set `HARNESS_RESET_TRIAL=off` in the environment that starts the OpenCode service. Off stops new assignments and requests. Existing journal rows and the activation time stay, so a restart does not extend the 30 days and the report still reads.
-
-Verify: `cd harness && bun test tests/inject-compaction.test.ts tests/opencode-guard.test.ts tests/self-eval-evidence.test.ts && bunx tsc --noEmit -p .`
 
 ## 12. Dashboard (`harness/src/serve/`, `harness/ui/`) and scheduled jobs (`harness/src/jobs/`)
 
