@@ -6,6 +6,12 @@ import { join, resolve, sep } from "node:path"
 import { closeCore, DECIDE_TIMEOUT_MS, decideWithFallback, setHookBusyTimeout } from "../core.ts"
 import type { Decision, EventName, HarnessEvent } from "../types.ts"
 import { fromOpenCode, patchPaths } from "./normalize.ts"
+import {
+  checkResetTrial,
+  noteResetCompactionEnded,
+  noteResetCompactionFailed,
+  type ResetTrigger,
+} from "./reset-trial.ts"
 
 const HOT_RELOAD_THROTTLE_MS = 1000
 
@@ -21,6 +27,7 @@ type Ctx = {
     get: (input: { sessionID: string }) => Promise<any>
     context: (input: { sessionID: string }) => Promise<any[]>
     synthetic: (input: { sessionID: string; text: string }) => Promise<unknown>
+    compact: (input: { sessionID: string }) => Promise<unknown>
   }
   event: {
     subscribe: (options?: {
@@ -239,6 +246,40 @@ export default {
       return live.some((r) => r.command === pieces[0])
     }
 
+    // Context reset trial work is background only: it never delays or changes a hook decision.
+    const WRAPUP_TOOLS = new Set(["harness_wrap_up", "harness_wrapup", "wrap_up"])
+    const resetTriggerFor = (e: any): ResetTrigger => {
+      if (e.status === "error" || e.error) return "none"
+      return typeof e.tool === "string" && WRAPUP_TOOLS.has(e.tool) ? "wrapup" : "none"
+    }
+    const resetTrial = (sessionID: string, trigger: ResetTrigger) => {
+      if (!sessionID || typeof ctx.session.compact !== "function") return
+      void (async () => {
+        try {
+          if (!(await ownsSession(sessionID))) return
+          const meta = await sessionMeta(sessionID)
+          if (meta.parent) return
+          await checkResetTrial({
+            sessionID,
+            trigger,
+            compact: (input) => ctx.session.compact(input),
+          })
+        } catch {}
+      })()
+    }
+    const noteReset = (sessionID: string, ended: boolean) => {
+      if (!sessionID) return
+      void (async () => {
+        try {
+          if (!(await ownsSession(sessionID))) return
+          const meta = await sessionMeta(sessionID)
+          if (meta.parent) return
+          if (ended) noteResetCompactionEnded(sessionID)
+          else noteResetCompactionFailed(sessionID)
+        } catch {}
+      })()
+    }
+
     await ctx.permission.hook("evaluate", async (e: any) => {
       if (argsHidden(e.action)) return
       const strs: string[] = (Array.isArray(e.resources) ? e.resources : []).filter(
@@ -338,6 +379,7 @@ export default {
         })
         if (d.context) texts.push(d.context)
       } catch {}
+      resetTrial(e.sessionID, resetTriggerFor(e))
       if (!texts.length || !e.result) return
       if (!Array.isArray(e.result.content)) e.result.content = []
       for (const text of texts) e.result.content.push({ type: "text", text })
@@ -348,12 +390,21 @@ export default {
         const d = await ask("prompt", { sessionID: e.sessionID, prompt: e.prompt?.text ?? "" })
         if (d.context) await ctx.session.synthetic({ sessionID: e.sessionID, text: d.context })
       } catch {}
+      resetTrial(e.sessionID, "prompt")
     })
 
     void (async () => {
       try {
         for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
-          if (event?.type !== "session.execution.succeeded" && event?.type !== "session.compaction.ended") continue
+          const type = event?.type
+          if (
+            type !== "session.execution.succeeded" &&
+            type !== "session.compaction.ended" &&
+            type !== "session.compaction.failed" &&
+            type !== "session.synthetic" &&
+            type !== "session.step.ended"
+          )
+            continue
           // One plugin instance loads per location: only the owner answers.
           if (event.location?.directory && event.location.directory !== ctx.location?.directory) continue
           const sessionID: string | undefined = event.data?.sessionID
@@ -363,11 +414,20 @@ export default {
           if (!(await ownsSession(sessionID))) continue
           // A finished compaction (verified in the V2 OpenAPI event schemas: data.sessionID, reason auto|manual):
           // put the session state back from the ledger. There is no return channel here, so it goes in as synthetic text.
-          if (event.type === "session.compaction.ended") {
+          if (type === "session.compaction.ended") {
+            noteReset(sessionID, true)
             try {
               const d = await ask("session.start", { sessionID, source: "compact" })
               if (d.context) await ctx.session.synthetic({ sessionID, text: d.context })
             } catch {}
+            continue
+          }
+          if (type === "session.compaction.failed") {
+            noteReset(sessionID, false)
+            continue
+          }
+          if (type === "session.synthetic" || type === "session.step.ended") {
+            resetTrial(sessionID, "none")
             continue
           }
           try {
@@ -383,6 +443,7 @@ export default {
               sentBack.delete(sessionID)
             }
           } catch {}
+          resetTrial(sessionID, "none")
         }
       } catch (error) {
         if (!controller.signal.aborted) console.error("[harness] event stream stopped", error)
