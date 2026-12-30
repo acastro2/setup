@@ -65,6 +65,29 @@ Alex chose to run phases 1 to 3 in parallel, as three lanes, each checked by its
 
 Check again 7 days after apply with the baseline queries above, and record the result here.
 
+## 7-day measurement (2026-12-15 03:18 to 2026-12-22 15:01 UTC)
+
+Measured 7.49 days after harness apply `5d594c28` (`applied_at` 2026-12-15 03:18:09 UTC) using `sqlite3 -readonly -safe ~/.local/state/harness/ledger.db` (2,143 bundles total; 330 workers with first bundle in window, 414 worker bundles).
+
+| Metric | Baseline (14d pre) | 7d after apply | Target | Status |
+|---|---|---|---|---|
+| First-verify green (overall) | 45.7% | 45.2% (149 / 330) | ≥ 58% (P1) / ≥ 70% (P2) | Missed |
+| First-verify green (per model) | Hydrogen 59.0%, Neon 44.2%, DeepSeek 24.0% | DeepSeek 70.3% (64/91), Neon#Medium 37.7% (60/159), Hydrogen 37.7% (23/61), Helium 11.8% (2/17), Neon#High 0% (0/1), Haiku 0% (0/1) | ≥ 58% / ≥ 70% | Missed (DeepSeek hit) |
+| Verdict share: `infra` vs `red` (all bundles, n = 2,143) | 32.2% env-only reds (658 / 2,045) | `green` 67.6% (1,448), `partial` 14.8% (317), `red` 14.0% (301), `infra` 3.6% (77); 25 of 301 reds still have env-error strings (1.2% of all) | `infra`-only ≤ 3% | Missed (3.6%; 10.4% on worker-only bundles, 43 / 414) |
+| Rounds to green p50 / p90 | — | p50 = 1, p90 = 1 (n = 154 ever-green: 149 in 1 round, 5 in 2 rounds) | p90 ≤ 2 | Hit |
+| Time per task, 1 / 2 / 3 / 4+ rounds | 11.9 / 46.1 / 142.7 / 209.8 min | 7.6 / 25.6 / 31.6 / 143.1 min (n = 275 / 35 / 13 / 7) | Improve (P4: p90 −40%) | Improved |
+| Cost per task, 1 / 2 / 3 / 4+ rounds | USD 1.44 / 2.09 / 3.14 / 4.03 | USD 0.75 / 1.78 / 2.93 / 6.21 | — | Improved (1–3 rounds) |
+| `stop.sendback` per day by rule | ~370 / day total | 163.5 / day total (1,224): `stop-finish` 128.6 / day (963), `stop-proof` 18.0 / day (135), `stop-links` 16.8 / day (126) | `stop-finish` ≤ 100 / day | Missed |
+| `round-cap` denies | 0 (new rule) | 6 denies (4 sessions), 3 `OVERRIDE-ROUND-CAP` allows (2 sessions) | Active | Active |
+| Tasks with > 3 rounds | 55 | 7 workers > 3 total bundles (4 with 4 `red` fail rounds, all Neon#Medium; 1 `green`×2/`partial`×2; 1 `green`×4; 1 `infra`×4); 7 of 193 worktrees > 3 total (3 with > 3 fail) | 0 | Missed |
+
+### Why each missed target missed and next step
+
+- **First-verify green (45.2% vs ≥ 58%/70%):** DeepSeek jumped to 70.3%, but Neon#Medium (37.7%), Hydrogen (37.7%), and Helium (11.8%, 13/17 red) dragged the average down; first-verify non-greens are 37.9% `red`, 9.7% `infra`, 7.3% `partial`. Next: audit why Helium/Neon acceptance commands fail on first verify (dirty worktree `clean:false` and missing temp scripts like `/tmp/opencode/.../parity.sh` show up in recent reds) and tighten pre-verify self-check or contract commands.
+- **`infra` share (3.6% all / 10.4% worker vs ≤ 3%):** Top `infra` causes are missing `yaml` (19), `-m` parse artifact (9), and `.venv/bin/ruff,.venv/bin/python` (5), plus 25 `red` bundles still matching env-error strings. Next: install `PyYAML` on the host, fix `-m` in `classifyInfra`, and ensure worker worktrees provision `.venv` before verify.
+- **`stop-finish` send-backs (128.6/day vs ≤ 100/day):** 633 of 963 `stop-finish` fires (65.7%) are `goal_gap` ("Unblocked work from the user request..."), followed by 135 `wrap_up` reminders and 102 "said what you will do next". Next: sample 20 `goal_gap` send-backs and tighten the `goal_gap` trigger so completed replies or blocked handoffs do not trip it.
+- **Tasks with > 3 rounds (7 total / 4 fail-only vs 0):** The 4 `red,red,red,red` workers reached round 4 via `OVERRIDE-ROUND-CAP` (3 allows) or nudges before cap, and 1 worker looped 4× on `infra`. Next: require Alex approval (or drop `OVERRIDE-ROUND-CAP` self-override) and stop retrying unchanged `infra` verdicts.
+
 Order (original plan): 1 first. It is the cheapest, it removes a third of the reds, and phases 2 and 3 cannot be measured while false reds dominate. Phase 5's queries already exist in this spec and are used to check each phase. The report job ships with phase 1.
 
 ## Not in scope
