@@ -51,7 +51,7 @@ export function scrub(text: string): string {
 
 // Preserve known hex commit SHAs and SHA-256 digests under hash-named keys so wrap_up/verify/apply
 // audit records keep their digests intact while every other string leaf is scrubbed.
-const HASH_KEY = /(?:^|_)(?:sha|hash|digest|commit)$|^cmdHash$|^target$/i
+const HASH_KEY = /(?:^|_)(?:sha|hash|digest|commit)$|^cmdHash$|^target$|^head$|^snapshot$/i
 const HEX_HASH = /^[0-9a-f]{40,64}$/i
 
 function scrubData(v: unknown, key?: string): unknown {

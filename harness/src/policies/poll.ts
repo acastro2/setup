@@ -176,7 +176,7 @@ const CURL_VAL_LONG = new Set([
 const URL_LIKE = /^(?:https?:\/\/\S+|(?:localhost|127\.0\.0\.1|[\w-]+(?:\.[\w-]+)+)(?::\d+)?(?:\/\S*)?)$/i
 
 export const pollMessage = (n: number): string =>
-  `Drive, don't wait: this is a poll loop (${n} status checks in 10 min). Hand CI and merge watching to the \`babysitter\` subagent (repo + PR numbers or run ids) and keep working; it returns one verdict per target.`
+  `Drive, don't wait: this is a poll loop (${n} status checks in 10 min). Hand CI and merge watching to the \`babysitter\` subagent (repo + PR numbers or run ids) and keep working; it returns one verdict per target. For a sleep or a server or fetch check, do one direct check now and move on.`
 
 function baseProg(w: string): string {
   const i = w.lastIndexOf("/")

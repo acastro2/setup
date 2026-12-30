@@ -1,6 +1,18 @@
 # HANDOFF: harness
 
-Updated: 2026-12-29, `coding` reminder comes back after a compaction
+Updated: 2026-12-29, cost of success scorecard and retry trial
+
+## 2026-12-29: cost of success, verified-tree snapshot, retry trial (`harness-cost-of-success`)
+
+- **Why:** `self_eval` counted a wrap-up as done, so cost could not be compared with real success. A verifier verdict pointed at no commit. Failed work always went back to the same worker.
+- **What changed:**
+  - `harness/src/eval/self.ts`: `evidence` (`verified|merged|failed|unknown`), `successes`, `weighted_tokens`, `weighted_per_success`. The newest evidence wins. An `infra` bundle is ignored.
+  - `harness/src/proof/snapshot.ts`, `harness/src/policies/table.ts`: a verifier spawn with a `WORKTREE:` line keeps that tree under `refs/harness/verified/`. No line, no snapshot.
+  - `harness/src/proof/retry-trial.ts`: a red or partial `general` verdict gets one arm, `same` or `fresh`. Off: `HARNESS_RETRY_TRIAL=off`.
+  - `harness/src/policies/poll.ts`, `harness/src/proof/gate.ts`, `clients/opencode/AGENTS.md`: deny messages say what to do next.
+- **Check:** `cd harness && bunx tsc --noEmit -p . && bun test tests/self-eval-evidence.test.ts tests/verified-snapshot.test.ts tests/verifier-gate.test.ts tests/proof.test.ts tests/poll-loop.test.ts tests/verify-base.test.ts`
+- **Next:** read the retry trial with the query in `harness/README.md` after a few weeks of data.
+- **Do not:** treat reverts as checked, or `git push --mirror` this repo (it publishes `refs/harness/`).
 
 ## 2026-12-29: `coding` reminder comes back after a compaction (`coding-after-compaction`)
 
