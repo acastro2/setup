@@ -6,15 +6,20 @@ Usage:
 Without --old-home the baseline is no skill (config without_skill).
 With --old-home the baseline is a snapshot installed as the project skill
 DIR/.claude/skills/coding-v1 (config old_skill); its runs use a cwd under DIR.
-Both baselines deny Skill(coding), so the live skill cannot load.
+Both baselines deny Skill(coding), Skill(writing) and Reads of both skill folders, so the live skills cannot load.
 """
 import argparse, json, os, pathlib, subprocess, time, concurrent.futures as cf
 
 import shutil
 EVALS = pathlib.Path(__file__).resolve().parents[2] / "evals" / "pr-description"
 EV = json.load(open(EVALS / "evals.json"))["evals"]
-MODEL = "claude-opus-5-5"
-DENY = ["--disallowedTools", "Skill(coding)"]
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
+# Writing holds the PR standard and coding points to it, so deny both, and Reads of their folders too.
+SKILLS = ("coding", "writing")
+ROOTS = [pathlib.Path.home() / ".agents" / "skills", pathlib.Path.home() / ".claude" / "skills",
+         pathlib.Path(__file__).resolve().parents[3]]
+DENY = ["--disallowedTools", *[f"Skill({s})" for s in SKILLS], *[f"Read(/{r}/{s}/**)" for r in ROOTS for s in SKILLS]]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")
@@ -40,7 +45,7 @@ def run(ev, cfg, k):
     if cfg == "old_skill":
         cwd = pathlib.Path(a.old_home).expanduser().resolve() / "cwd" / f"{IT.name}-{ev['name']}-{k}"
         cwd.mkdir(parents=True, exist_ok=True)
-    cmd = ["claude", "-p", ev["prompt"], "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", ev["prompt"], *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     t0 = time.time()
     with open(d / "transcript.jsonl", "w") as out:

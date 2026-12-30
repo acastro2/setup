@@ -123,7 +123,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--mode", choices=["all", "behaviour", "triggers"], default="behaviour")
     ap.add_argument("--runs", type=int, default=2)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--model", default="claude-opus-5-5")
+    # No pinned model: --model wins, then ANTHROPIC_MODEL, else the host default applies.
+    ap.add_argument("--model", default=os.environ.get("ANTHROPIC_MODEL"))
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--trigger-timeout", type=int, default=180)
     ap.add_argument("--only", default=None, help="Comma list of behaviour eval names to run")
@@ -169,7 +170,7 @@ def plan_behaviour(
     fixtures_dir: Path,
     cfg_with: Path,
     cfg_without: Path,
-    model: str,
+    model: str | None,
 ) -> tuple[Path, Path, Path, list[str]]:
     run_dir = it_dir / f"eval-{ev['id']}-{ev['name']}" / cfg / f"run-{run_num}"
     cwd = run_dir / "cwd"
@@ -179,8 +180,7 @@ def plan_behaviour(
         "claude",
         "-p",
         prompt,
-        "--model",
-        model,
+        *(["--model", model] if model else []),
         "--strict-mcp-config",
         "--tools",
         "Skill,Read",
@@ -198,7 +198,7 @@ def plan_trigger(
     run_num: int,
     it_dir: Path,
     cfg_with: Path,
-    model: str,
+    model: str | None,
 ) -> tuple[Path, Path, Path, list[str]]:
     run_dir = it_dir / "triggers" / f"q{idx:02d}" / f"run-{run_num}"
     cwd = run_dir / "cwd"
@@ -206,8 +206,7 @@ def plan_trigger(
         "claude",
         "-p",
         q["query"],
-        "--model",
-        model,
+        *(["--model", model] if model else []),
         "--strict-mcp-config",
         "--tools",
         "Skill,Read",
@@ -253,7 +252,7 @@ def run_behaviour_job(
     fixtures_dir: Path,
     cfg_with: Path,
     cfg_without: Path,
-    model: str,
+    model: str | None,
     timeout: int,
     base_env: dict,
 ) -> str:
@@ -306,7 +305,7 @@ def run_trigger_job(
     run_num: int,
     it_dir: Path,
     cfg_with: Path,
-    model: str,
+    model: str | None,
     timeout: int,
     base_env: dict,
 ) -> dict:

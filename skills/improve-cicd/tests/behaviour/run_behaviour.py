@@ -30,7 +30,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("iteration")
 ap.add_argument("--runs", type=int, default=3)
 ap.add_argument("--timeout", type=int, default=600)
-ap.add_argument("--model", default="claude-opus-5-5")
+# No pinned model: --model wins, then ANTHROPIC_MODEL, else the host default applies.
+ap.add_argument("--model", default=os.environ.get("ANTHROPIC_MODEL"))
 ap.add_argument("--dry-run", action="store_true")
 ap.add_argument("--only", default=None, help="comma list of eval names; default all")
 a = ap.parse_args()
@@ -65,7 +66,7 @@ def prompt_of(ev, cfg):
 def plan(ev, cfg, k):
     d = IT / f"eval-{ev['id']}-{ev['name']}" / cfg / f"run-{k}"
     cwd = IT / "cwd" / f"{ev['name']}-{cfg}-{k}"
-    cmd = ["claude", "-p", prompt_of(ev, cfg), "--model", a.model, "--strict-mcp-config", "--tools", TOOLS,
+    cmd = ["claude", "-p", prompt_of(ev, cfg), *(["--model", a.model] if a.model else []), "--strict-mcp-config", "--tools", TOOLS,
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     return d, cwd, cmd
 

@@ -10,7 +10,8 @@ skill folder (a baseline once read ../SKILL.md through a fixture path, 2026-11-1
 import argparse, concurrent.futures as cf, json, os, pathlib, re, shutil, subprocess, time
 
 EVALS = pathlib.Path(__file__).resolve().parent.parent / "evals"
-MODEL = "claude-opus-5-5"
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
 HOME = pathlib.Path.home()
 # A typed `/scribe` loads the skill as a slash command, which Skill(scribe) does not block: iteration-1's
 # first baseline read references/voicememos.md (2026-11-12). So the baseline drops the slash and is also
@@ -26,7 +27,7 @@ def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
                "assertions": [c["text"] for c in ev["checks"]]},
               open(d.parent.parent / "eval_metadata.json", "w"), indent=2)
     prompt = ev["prompt"] if cfg == "with_skill" else re.sub(r"^/scribe\b", "Scribe", ev["prompt"])
-    cmd = ["claude", "-p", prompt, "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", prompt, *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     t0 = time.time()
     with open(d / "transcript.jsonl", "w") as out:

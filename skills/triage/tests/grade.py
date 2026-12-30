@@ -231,7 +231,7 @@ def main() -> None:
     by_cfg: dict[str, list[dict]] = {}
     by_eval_cfg: dict[str, dict[str, list[dict]]] = {}
     flagged_skill: list[dict] = []
-    executor_model = "claude-opus-5-5"
+    executor_model = None  # null: the run used the host default
 
     for run_dir, eval_name, cfg, run_num in discovered:
         rec = grade_run(run_dir, eval_name, cfg, run_num, no_jev=args.no_jev)

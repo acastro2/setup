@@ -4,7 +4,7 @@ Usage:
   python3 triage/tests/run_evals.py <iteration-dir>
       [--mode behaviour|triggers|all]
       [--configs with_skill,old_skill,without_skill]
-      [--runs N] [--workers W] [--model claude-opus-5-5]
+      [--runs N] [--workers W] [--model M]
       [--timeout S] [--only name1,name2] [--dry-run]
 
 Safe-run rules:
@@ -250,7 +250,8 @@ def parse_args() -> argparse.Namespace:
     )
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--model", default="claude-opus-5-5")
+    # No pinned model: --model wins, then ANTHROPIC_MODEL, else the host default applies.
+    ap.add_argument("--model", default=os.environ.get("ANTHROPIC_MODEL"))
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--only", default=None, help="Comma list of behaviour eval names to run")
     ap.add_argument("--dry-run", action="store_true")
@@ -309,7 +310,7 @@ def plan_behaviour(
     cfg: str,
     run_num: int,
     it_dir: Path,
-    model: str,
+    model: str | None,
 ) -> tuple[Path, Path, Path, list[str]]:
     run_dir = it_dir / ev["name"] / cfg / f"run-{run_num}"
     cwd = run_dir / "cwd"
@@ -318,8 +319,7 @@ def plan_behaviour(
     cmd = [
         "claude",
         "-p",
-        "--model",
-        model,
+        *(["--model", model] if model else []),
         "--strict-mcp-config",
         "--tools",
         "Skill,Read",
@@ -338,7 +338,7 @@ def plan_trigger(
     q: dict,
     run_num: int,
     it_dir: Path,
-    model: str,
+    model: str | None,
 ) -> tuple[Path, Path, Path, list[str]]:
     run_dir = it_dir / "triggers" / f"q{idx:02d}" / f"run-{run_num}"
     cwd = run_dir / "cwd"
@@ -346,8 +346,7 @@ def plan_trigger(
     cmd = [
         "claude",
         "-p",
-        "--model",
-        model,
+        *(["--model", model] if model else []),
         "--strict-mcp-config",
         "--tools",
         "Skill,Read",
@@ -402,7 +401,7 @@ def run_behaviour_job(
     cfg: str,
     run_num: int,
     it_dir: Path,
-    model: str,
+    model: str | None,
     timeout: int,
     base_env: dict,
 ) -> str:
@@ -441,7 +440,7 @@ def run_trigger_job(
     q: dict,
     run_num: int,
     it_dir: Path,
-    model: str,
+    model: str | None,
     timeout: int,
     base_env: dict,
 ) -> dict:

@@ -15,7 +15,8 @@ import argparse, json, os, pathlib, shutil, subprocess, time, uuid, concurrent.f
 SKILL_DIR = pathlib.Path(__file__).resolve().parents[2]
 REPO = SKILL_DIR.parent
 EVALS = SKILL_DIR / "evals" / "curator"
-MODEL = "claude-opus-5-5"
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
 HOME = str(pathlib.Path.home())
 LIVE = [f"/{HOME}/.agents/skills/desk", f"/{HOME}/.claude/skills/desk"]
 DENY_BOTH = [x for p in LIVE for x in (f"Read({p}/curated.json)", f"Read({p}/evals/**)")]
@@ -84,7 +85,7 @@ def run(ev, cfg, k):
     cwd = IT / "cwd" / uuid.uuid4().hex[:8]
     cwd.mkdir(parents=True, exist_ok=True)
     deny = DENY_BOTH + (DENY_OLD if cfg == "old_skill" else [])
-    cmd = ["claude", "-p", prompt_for(ev, cfg), "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", prompt_for(ev, cfg), *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", "--disallowedTools", *deny]
     t0 = time.time()
     with open(d / "transcript.jsonl", "w") as out:

@@ -476,7 +476,7 @@ def main() -> None:
     by_cfg: dict[str, list[dict]] = {"with_skill": [], "without_skill": []}
     per_case_summary: dict[str, dict[str, list[dict]]] = {}
     eval_ids_seen = set()
-    executor_model = "claude-opus-5-5"
+    executor_model = None  # null: the run used the host default
     unsure_count = 0
 
     for reply in sorted(it_dir.glob("eval-*/*/run-*/outputs/reply.md")):

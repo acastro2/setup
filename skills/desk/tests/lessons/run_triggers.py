@@ -15,7 +15,8 @@ is recorded as well, but the verdict is the Skill call. Any tool other than Skil
 import argparse, json, os, pathlib, subprocess, time, uuid, concurrent.futures as cf
 
 EVALS_ROOT = pathlib.Path(__file__).resolve().parents[2] / "evals"
-MODEL = "claude-opus-5-5"
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
 TIMEOUT = 180
 THRESHOLD = 0.5
 
@@ -65,7 +66,7 @@ def run(i, k):
     d.mkdir(parents=True, exist_ok=True)
     cwd = OUT / "cwd" / uuid.uuid4().hex[:8]
     cwd.mkdir(parents=True, exist_ok=True)
-    cmd = ["claude", "-p", q["query"], "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", q["query"], *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
     t0 = time.time(); timed_out = False
     with open(d / "transcript.jsonl", "w") as out:

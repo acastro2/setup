@@ -30,7 +30,8 @@ ap.add_argument("iteration")
 ap.add_argument("--baseline-skill", required=True)
 ap.add_argument("--runs", type=int, default=2)
 ap.add_argument("--timeout", type=int, default=600)
-ap.add_argument("--model", default="claude-opus-5-5")
+# No pinned model: --model wins, then ANTHROPIC_MODEL, else the host default applies.
+ap.add_argument("--model", default=os.environ.get("ANTHROPIC_MODEL"))
 ap.add_argument("--dry-run", action="store_true")
 ap.add_argument("--only", default=None, help="comma list of eval names to run; default all")
 ap.add_argument("--baseline-config-dir", default=None,
@@ -73,7 +74,7 @@ def plan(ev, cfg, k):
     tools = tools_of(ev)
     extra = [t for t in tools if t not in ("Skill", "Read")]
     allowed = ["--allowedTools", ",".join(extra)] if extra else []
-    cmd = ["claude", "-p", prompt, "--model", a.model, "--strict-mcp-config", "--tools", ",".join(tools),
+    cmd = ["claude", "-p", prompt, *(["--model", a.model] if a.model else []), "--strict-mcp-config", "--tools", ",".join(tools),
            *allowed, "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     return d, cwd, cmd
 
