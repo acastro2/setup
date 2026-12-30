@@ -15,7 +15,7 @@ When the call is a design choice that is Alex's, the verdict is `ask`, not `decl
 
 ## Write it
 
-Draft the text with `alex-voice` (chat register): short, blunt, the why first. Each finding
+Draft the text with `writing` (chat register): short, blunt, the why first. Each finding
 names the file and line and says what done looks like. Use the `reviewer` ranks: Blocker,
 Should-fix, Nice-to-have. Only Blockers hold a request for changes; list the rest as optional.
 

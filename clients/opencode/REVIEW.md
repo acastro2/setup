@@ -43,7 +43,7 @@ Do not comment on items already covered by CI, formatters, or JSON schemas:
 
 - Indentation, trailing commas allowed by JSONC, quote style, and whitespace formatting.
 - Schema fields validated by `https://opencode.ai/config.json` or `https://opencode.ai/v2/cli.json`.
-- Line wrapping or prose phrasing in Markdown outside `AGENTS.md` line-count limits or `alex-voice` blockers.
+- Line wrapping or prose phrasing in Markdown outside `AGENTS.md` line-count limits or `writing` blockers.
 
 ## Nit cap
 
@@ -59,5 +59,5 @@ Run these commands locally before approving a config change:
 opencode debug agents
 
 # Check doc voice on added or edited docs
-python3 ~/.agents/skills/alex-voice/scripts/voice_check.py <doc-file> --register docs
+python3 ~/.agents/skills/writing/scripts/voice_check.py <doc-file> --register docs
 ```

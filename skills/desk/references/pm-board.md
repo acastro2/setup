@@ -8,7 +8,7 @@ tracker + git ┼─→ curate: cluster · screen · shape ─→ REVIEW ─→ 
 comms, notes ─┘                                      (approve by line)
 ```
 
-For prose, follow [Alex's voice](../../alex-voice/SKILL.md).
+For prose, follow [Alex's voice](../../writing/SKILL.md).
 
 Three invariants override every rule below:
 
@@ -218,7 +218,7 @@ The run checks rules. This pass runs last and looks across everything gathered f
 
 ## Writing
 
-Write only approved lines, through the tool named in `config`. For a Jira tracker, follow `../../ticket-writer/references/jira.md`. For the database board, follow [pm-team-board.md](pm-team-board.md). **Verify every write by reading it back:** a write is done only once verified. Never change permissions, areas, or process rules, and never delete a row or item. Page writes follow [pm-wiki-pass.md](pm-wiki-pass.md). If a batch dies midway, save the unwritten changes as a re-runnable script in the scratchpad, tell Alex exactly what landed and what is pending, and re-run when the connection returns.
+Write only approved lines, through the tool named in `config`. For a Jira tracker, follow `../../writing/references/jira.md`. For the database board, follow [pm-team-board.md](pm-team-board.md). **Verify every write by reading it back:** a write is done only once verified. Never change permissions, areas, or process rules, and never delete a row or item. Page writes follow [pm-wiki-pass.md](pm-wiki-pass.md). If a batch dies midway, save the unwritten changes as a re-runnable script in the scratchpad, tell Alex exactly what landed and what is pending, and re-run when the connection returns.
 
 ## Idempotency and the ledger
 

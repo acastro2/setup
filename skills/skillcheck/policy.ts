@@ -43,7 +43,7 @@ export const POLICY: Record<string, Policy> = {
   // upstream copy (caldoai/skills prune-tests), byte-identical, never restyled here.
   coding: new Policy({ upstream: ["references/prune-tests.md"] }),
   // each register is loaded alone, so shared "never invent a fact" rules repeat.
-  "alex-voice": new Policy({
+  writing: new Policy({
     standalone: [
       "references/registers/chat.md",
       "references/registers/comms.md",

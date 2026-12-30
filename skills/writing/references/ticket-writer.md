@@ -1,16 +1,10 @@
----
-name: ticket-writer
-description: Write and update tracker items from real code changes, using a six-section spec template with Given/When/Then acceptance criteria. Use when creating or updating a Jira issue or ticket, converting a PR or branch into a structured story, or backfilling tickets for merged work. Tool-agnostic core with per-tracker adapters; the Jira adapter (Atlassian MCP) is in references/jira.md. Not for a status change, assignment or other quick field edit alone, and not for filing GitHub issues by interview, that is the gh-issue-creator agent.
-license: MIT
-compatibility: opencode
-metadata:
-  audience: developers
-  workflow: ticket-management
----
-
 # Ticket Writer
 
-Write spec-driven items that capture **what** changed and **why**, derived from actual code changes, not written in isolation. For prose, follow [Alex's voice](../alex-voice/SKILL.md).
+Write spec-driven items that capture **what** changed and **why**, derived from actual code changes, not written in isolation. For prose, follow [the voice core](voice.md).
+
+## Copy only or actual item
+
+A copy-only request gets the title, sections, or acceptance criteria as text or Markdown in the reply. It does not call the tracker, create, edit, comment, link, or transition anything, and it never grants send, post, or write permission. Run the workflow below only when Alex asks to create or update an actual tracker item.
 
 ## Core Principle: Code-First Ticket Writing
 
@@ -85,7 +79,7 @@ Extract:
 
 ## Phase 2: Structure with the Six-Section Template
 
-Every story-level ticket uses these six sections. The full template with examples is in `references/template.md`. The sections are the contract; the tracker only changes how they render.
+Every story-level ticket uses these six sections. The full template with examples is in `references/ticket-template.md`. The sections are the contract; the tracker only changes how they render.
 
 1. **Intent & Success Criteria.** A one-sentence objective, then Given/When/Then acceptance criteria. The objective must be testable reality, not activity. ACs must be verifiable without implementation knowledge.
 2. **Constraints & Guardrails.** Critical non-actions (`DO NOT: ...`), security and compliance needs, timing or SLA.
@@ -181,6 +175,6 @@ A PR adds Google login:
 
 ## Resources
 
-- `references/template.md`: the full six-section template with examples
+- `references/ticket-template.md`: the full six-section template with examples
 - `references/jira.md`: the Jira adapter (Atlassian MCP). Read it first for any Jira write
 - `scripts/git_change_analyzer.py`: analyze git changes and extract intent

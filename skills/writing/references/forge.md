@@ -1,15 +1,6 @@
----
-name: forge
-description: >-
-  Ask The Forge (Alex's article-draft agent) to draft, read what it has staged, and hand Alex a
-  review link for a post, from any coding agent. Use when the user wants a draft started,
-  continued, or revised by the Forge, when listing or reading staged drafts, when reading a past
-  Forge conversation, or when Alex should look at a post in the review surface. Talk and read
-  only: the CLI has no flag that opens a PR, merges, closes, pulls or imports — publishing is a
-  human click in the workbench. Needs the Forge running and `FORGE_API_TOKEN`.
----
-
 # The Forge CLI
+
+This reference belongs to the `writing` skill. For a private read-only draft listing, status, or conversation read (`--list-drafts`, `--read-draft`, `--read-conversation`), read this file directly without loading the rest of `writing` and without drafting. For a normal blog writing task, do not start or call the Forge: use [alex-blogger.md](alex-blogger.md) and pick the technical or mentoring mode from the topic and audience. Use the Forge CLI only when Alex asks for it, or for a staged post he wants continued, revised, or read.
 
 The Forge is Alex's article-draft agent: a Flue service in `~/Developer/the-forge`
 that reads the Obsidian vault, drafts in his voice, and writes to one place, `staging/`. The

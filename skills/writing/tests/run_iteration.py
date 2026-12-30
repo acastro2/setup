@@ -1,22 +1,23 @@
-"""Run every ticket-writer eval with the live skill and with a no-skill baseline. Each run is its own process group.
+"""Run every writing ticket eval with the live skill and with a no-skill baseline. Each run is its own process group.
 
 Usage:
   python3 run_iteration.py <iteration-dir> [--runs N]
 
-Baseline (config without_skill) denies Skill(ticket-writer) and Reads of the skill folder, so the live skill cannot load.
+Baseline (config without_skill) denies Skill(writing) and Reads of the skill folder, so the live skill cannot load.
 Every run uses --strict-mcp-config --tools "Skill,Read": no shell, no Atlassian MCP.
 """
 import argparse, json, os, pathlib, shutil, subprocess, time, uuid, concurrent.futures as cf
 
 EVALS = pathlib.Path(__file__).resolve().parent.parent / "evals"
 EV = json.load(open(EVALS / "evals.json"))["evals"]
-MODEL = "claude-opus-5-5"
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
 # The Read denies matter: a baseline denied only the Skill tool read SKILL.md from disk (iteration-1, 2026-11-12).
-# Both paths are denied because ~/.claude/skills/ticket-writer is a symlink to the repo folder. Checked: both return
+# Both paths are denied because ~/.claude/skills/writing is a symlink to the repo folder. Checked on the pre-move paths: both return
 # "File is in a directory that is denied by your permission settings"; other skills such as jev stay readable.
 HOME = str(pathlib.Path.home())
-DENY = ["--disallowedTools", "Skill(ticket-writer)",
-        f"Read(/{HOME}/.agents/skills/ticket-writer/**)", f"Read(/{HOME}/.claude/skills/ticket-writer/**)"]
+DENY = ["--disallowedTools", "Skill(writing)",
+        f"Read(/{HOME}/.agents/skills/writing/**)", f"Read(/{HOME}/.claude/skills/writing/**)"]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")
@@ -65,7 +66,7 @@ def run(ev, cfg, k):
     # read it from its working directory and said it was a baseline (iteration-1 first pass, 2026-11-12).
     cwd = IT / "cwd" / uuid.uuid4().hex[:8]
     cwd.mkdir(parents=True, exist_ok=True)
-    cmd = ["claude", "-p", ev["prompt"], "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", ev["prompt"], *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     t0 = time.time()
     with open(d / "transcript.jsonl", "w") as out:
@@ -83,7 +84,7 @@ def run(ev, cfg, k):
     json.dump({"total_tokens": tok, "duration_ms": res.get("duration_ms"), "total_duration_seconds": round(wall, 1),
                "cost_usd": res.get("total_cost_usd"), "exit": p.returncode,
                "tools_run": names, "skills_called": skills, "blocked": blocked,
-               "ticket_writer_loaded": "ticket-writer" in skills and not blocked},
+               "ticket_writer_loaded": "writing" in skills and not blocked},
               open(d / "timing.json", "w"), indent=2)
     return f"{ev['name']}/{cfg}/run-{k}: exit={p.returncode} {round(wall)}s skills={skills} blocked={len(blocked)}"
 

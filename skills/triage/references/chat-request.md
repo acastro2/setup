@@ -28,11 +28,11 @@ promise. Add to it rather than duplicate it
 | A PR to review or merge | `github-pr.md` |
 | An answer only you can find (a fact, a status, a log) | find it with proof; `archeologist` for the past |
 | A decision that is Alex's | bring him the options in one `question` round |
-| Work that needs a ticket | `ticket-writer`, then `jira.md` |
+| Work that needs a ticket | `writing` ticket workflow |
 
 ## 4. Close the loop
 
-- Draft the reply in Alex's voice (`alex-voice`, chat register): the answer first, then the
+- Draft the reply in Alex's voice (`writing`, chat register): the answer first, then the
   link. Show it to Alex; send only after he approves it. A reply in his name is outward-facing.
 - Slack: `slack_send_message` with `thread_ts` of the parent. Teams: give Alex the text to paste;
   this host cannot post to Teams.

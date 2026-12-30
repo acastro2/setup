@@ -28,7 +28,7 @@ else's work.
 
 - The ticket needs code: do it as a PR (`github-pr.md`), with the ticket key in the branch and
   the PR title.
-- The ticket is missing a spec or acceptance criteria: write them with `ticket-writer`.
+- The ticket is missing a spec or acceptance criteria: write them with the `writing` skill's ticket workflow.
 - The ticket is someone else's: comment with what you found and ask Alex before you reassign.
 
 ## 4. Close it on evidence

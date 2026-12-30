@@ -1,6 +1,6 @@
 # Alex's Voice: Blog Posts
 
-> Extends `../SKILL.md`. Read that first. Numbers come from `voice-fingerprint.md`.
+> Extends [the voice core](voice.md). Read that first. Numbers come from `voice-fingerprint.md`.
 > Score every draft: `python3 ../scripts/voice_check.py <draft.md> --register blog`.
 
 ## Which Alex the blog sounds like

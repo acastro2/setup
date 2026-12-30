@@ -244,7 +244,7 @@ the body sections, and when an idea may be edited. Research only when Alex asks,
 Turn an idea into a spec in `Bard/Specs/`: no watermark, no lanes, no state change. **Read
 [Specs](lessons-specs.md) first**: it owns the decision rounds (every open choice goes to
 Alex through the `question` tool before the spec is written), the format (a decisions table
-plus the ticket-writer six sections), the self-review with the `reviewer` skill, and the
+plus the six sections of the ticket template), the self-review with the `reviewer` skill, and the
 idea-to-spec links. Never write a spec in a sweep.
 
 ### `/desk lessons full` (or `/bard full`)

@@ -1,20 +1,15 @@
----
-name: alex-voice
-description: "Use when writing anything as Alex, including chat replies, emails, internal communications, executive briefs, board artifacts, technical docs, ADRs, runbooks, talk scripts, blog posts, and edits that must sound like Alex. Routes writing to the chat, comms, exec, docs, spoken, or blog register, enforces Alex's short, point-first, plain voice at his measured rates, and scores drafts with scripts/voice_check.py against his fingerprint."
----
-
 # Alex's Voice
 
-Single source of truth for writing as Alex. Calibrated in October 2026 on his own typing and speech only, May to October 2026: about 30,000 Teams chat messages (214k words), 106 Teams channel posts and 448 channel replies, 219 emails he typed himself (79 AI-drafted and many automated emails removed), and his lines from 24 Teams meetings (70k words). Blog rules keep their 2023 to 2024 calibration. His prompts to AI agents (200k+ words) were used only as contrast: they are how he talks to machines, not to people. Evidence and numbers: `references/voice-fingerprint.md`.
+Single source of truth for writing as Alex. Calibrated in October 2026 on his own typing and speech only, May to October 2026: about 30,000 Teams chat messages (214k words), 106 Teams channel posts and 448 channel replies, 219 emails he typed himself (79 AI-drafted and many automated emails removed), and his lines from 24 Teams meetings (70k words). Blog rules keep their 2023 to 2024 calibration. His prompts to AI agents (200k+ words) were used only as contrast: they are how he talks to machines, not to people. Evidence and numbers: `voice-fingerprint.md`.
 
 Load order:
 
 1. This file, always.
-2. Select the register under **Registers**, then load its linked reference. Blog posts and blog reviews use `references/alex-blogger.md`.
-3. Do NOT load `references/voice-fingerprint.md` during routine drafting; load it only when calibrating, reviewing, or arguing about voice.
+2. Select the register under **Registers**, then load its linked reference. Blog posts and blog reviews use `alex-blogger.md`.
+3. Do NOT load `voice-fingerprint.md` during routine drafting; load it only when calibrating, reviewing, or arguing about voice.
 4. Private exemplars, if the file exists on this machine: `$(kb root)/40 Writing/Voice/Alex voice exemplars.md`. Real scrubbed excerpts per register, sampled at random so they show his typical message, not his most colorful one. Never copy them into this public repo.
 
-Paths in this file, including script commands, are relative to the `alex-voice/` skill directory, even after loading a register reference. Resolve them to absolute paths before use. The blog and fingerprint references use reference-local `../` paths; resolve those from their own directory to the same skill files.
+Paths in this file, including script commands, are relative to the `writing/` skill directory, even after loading a register reference. Resolve them to absolute paths before use. The blog and fingerprint references use reference-local `../` paths; resolve those from their own directory to the same skill files.
 
 Before handing over any draft, run `python3 scripts/voice_check.py <draft-file> --register <name>` (a file path, not pasted text) and fix every BLOCKER. If `scripts/voice_check.py` is absent, skip shell `ls`/`find` probes and run the inline 7-point **The "Is it Alex?" test** below instead. Act on every length warning: cut words before you hand it over (his real messages are shorter than first drafts). Other warnings are judgment calls. For chat, write one message per line. Output is one verdict line plus only the problems; add `--stats` only when you need the raw metrics. Fix and re-run without narrating each score.
 
@@ -126,16 +121,16 @@ Load the linked rules and samples for the selected register before drafting or r
 
 | Register | Load when | Reference |
 | --- | --- | --- |
-| Chat | Teams DMs, group and meeting chats, channel replies | [Chat rules and samples](references/registers/chat.md) |
-| Comms | Email, top-level Teams channel posts, announcements | [Comms rules and samples](references/registers/comms.md) |
-| Exec | Briefs, board artifacts, leadership decisions, including in Teams | [Exec rules and sample](references/registers/exec.md) |
-| Docs | Feature docs, API guides, runbooks, onboarding, ADRs, processes | [Docs rules and sample](references/registers/docs.md) |
-| Spoken | Talk scripts, workshop facilitation, video narration, meeting openers | [Spoken rules and sample](references/registers/spoken.md) |
-| Blog | Blog posts and blog reviews | [Blog rules](references/alex-blogger.md) |
+| Chat | Teams DMs, group and meeting chats, channel replies | [Chat rules and samples](registers/chat.md) |
+| Comms | Email, top-level Teams channel posts, announcements | [Comms rules and samples](registers/comms.md) |
+| Exec | Briefs, board artifacts, leadership decisions, including in Teams | [Exec rules and sample](registers/exec.md) |
+| Docs | Feature docs, API guides, runbooks, onboarding, ADRs, processes | [Docs rules and sample](registers/docs.md) |
+| Spoken | Talk scripts, workshop facilitation, video narration, meeting openers | [Spoken rules and sample](registers/spoken.md) |
+| Blog | Blog posts and blog reviews | [Blog rules](alex-blogger.md) |
 
-For exec-facing email that can be forwarded, also load [Comms rules](references/registers/comms.md) and apply its forwarding-safety rule, even when the selected register is exec.
+For exec-facing email that can be forwarded, also load [Comms rules](registers/comms.md) and apply its forwarding-safety rule, even when the selected register is exec.
 
-Anything longer than a few lines that lands in a Teams channel pastes as an HTML fragment. The clipboard step is not obvious, so use [Teams delivery](references/teams-delivery.md).
+Anything longer than a few lines that lands in a Teams channel pastes as an HTML fragment. The clipboard step is not obvious, so use [Teams delivery](teams-delivery.md).
 
 For blog, the target is the voice of his 2023 to 2024 posts (hand-written, lightly polished), not the 2025 to 2026 AI drafts. Blog keeps markers that are rare elsewhere ("right?", parentheses, "In my honest opinion"), because his early posts use them.
 
@@ -153,4 +148,4 @@ Read it aloud, then ask:
 
 ## Maintenance
 
-When Alex catches a new AI tell in output, add it to Never use here and to `BANNED` in `scripts/voice_check.py` in the same change. When a new register appears, measure it first (see `references/voice-fingerprint.md`), then write rules. Real excerpts go to the private vault note, never here. The private corpus and findings notes live under the voice folder in the vault working copy, when it is on this machine (`$(kb root)/40 Writing/Voice/`).
+When Alex catches a new AI tell in output, add it to Never use here and to `BANNED` in `scripts/voice_check.py` in the same change. When a new register appears, measure it first (see `voice-fingerprint.md`), then write rules. Real excerpts go to the private vault note, never here. The private corpus and findings notes live under the voice folder in the vault working copy, when it is on this machine (`$(kb root)/40 Writing/Voice/`).

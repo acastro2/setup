@@ -162,7 +162,7 @@ body{background-color:var(--bg);color:var(--fg);font:400 .86rem/1.65 var(--mono)
 
 ## Voice
 
-Tone and word choice come from `../alex-voice/SKILL.md`. Interface copy: short, literal, low drama. Labels are nouns, buttons are verbs, numbers carry units (`9.5 h`, `46 / 120`), errors state what is wrong and how to fix it, sentence case everywhere.
+Tone and word choice come from `../writing/SKILL.md`. Interface copy: short, literal, low drama. Labels are nouns, buttons are verbs, numbers carry units (`9.5 h`, `46 / 120`), errors state what is wrong and how to fix it, sentence case everywhere.
 
 ## Check before delivering
 

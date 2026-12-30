@@ -1,6 +1,6 @@
 # Alex's Voice Fingerprint
 
-> Extends `../SKILL.md`. Rebuilt in October 2026 from Alex's own typing and speech. Blog keeps its 2026-09 calibration.
+> Extends [the voice core](voice.md). Rebuilt in October 2026 from Alex's own typing and speech. Blog keeps its 2026-09 calibration.
 > Rates are per 10,000 words unless marked `%`. "n/m" means not measured. No real corpus text is in this file: the corpus is private.
 > Run `../scripts/voice_check.py <draft> --register <name>` to score a draft against the targets in section 6.
 

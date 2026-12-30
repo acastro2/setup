@@ -1,6 +1,6 @@
 # Jira adapter
 
-Read this before any Jira write. The core workflow is in `../SKILL.md`. This file holds what only Jira needs. It uses the Atlassian MCP connector and nothing else.
+Read this before any Jira write. The core workflow is in `ticket-writer.md`. This file holds what only Jira needs. It uses the Atlassian MCP connector and nothing else.
 
 Why this file is careful: the write path was proven once, on one throwaway issue (2026-11-13). Treat every UNVERIFIED line as a question to check on the first real call.
 
@@ -85,7 +85,7 @@ Parent: `createJiraIssue` has a `parent` parameter. The schema says "for subtask
 
 ## Update
 
-1. `getJiraIssue` with fields `description`, `updated`, and any AC custom field. Merge with the update table in `../SKILL.md`. Do not overwrite.
+1. `getJiraIssue` with fields `description`, `updated`, and any AC custom field. Merge with the update table in `ticket-writer.md`. Do not overwrite.
 2. `editJiraIssue` has no revision guard. Re-read `updated` right before the edit. If it changed since your read, merge again.
 
 Type change: the REST API accepted `issuetype` in a plain edit when both types used the same workflow (Task to Story, 2026-11-12). Still UNVERIFIED through the MCP `editJiraIssue`. If it rejects `issuetype`, or the types use different workflows, ask Alex to use Move in the Jira UI.

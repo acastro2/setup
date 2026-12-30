@@ -9,7 +9,7 @@ A report is any reply with more than one section. It is read in a terminal pane,
 
 The cost is **rows**, not words. A terminal pane shows a few dozen rows, and everything below the fold is scrollback. Alex does not scroll back to find the point. So the report is built to fit, or it is written to a file and linked.
 
-Tone and word choice come from `../alex-voice/SKILL.md`. This file owns shape only: what comes first, what earns space, and what to cut.
+This report is private to Alex's terminal, not shared with other people, so do not load the `writing` skill. Tone and word choice follow the global brief, plain rule; this file owns shape only: what comes first, what earns space, and what to cut.
 
 ## Two readers, one report
 

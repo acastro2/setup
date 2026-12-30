@@ -1,6 +1,18 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-29, the skills build swaps instead of deleting; the worker contract names the `coding` path
+Updated: 2026-12-30, HEAD 75bdbc0 (one writing skill; old commands folded)
+
+## writing skill fold (2026-12-30)
+
+`writing/SKILL.md` selects the workflow for text Alex shares. Use it for a team status update, not a private summary. Drafting never authorizes sending or uploading. Use Forge only for an explicit request or staged post. Publishing stays Alex's click.
+
+Keep rules, helpers, templates and tests under `writing/`. Read `writing/references/pr-description.md` itself before a PR. The old `coding/references/` links do not satisfy the PR check.
+
+Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck && python3 -m unittest discover -s writing/tests`; `git diff --check`.
+
+Gotchas:
+- Do not recreate old `SKILL.md` files; hiding them with frontmatter does not work on both clients.
+- Moved helper paths are updated in `scripts/lang-baseline.txt`; keep it in step with the scripts.
 
 ## skills build swaps, and the `SKILL:` line (2026-12-29)
 

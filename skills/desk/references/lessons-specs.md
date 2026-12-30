@@ -11,7 +11,7 @@ flowchart LR
   D --> S[Spec<br/>Bard/Specs]
   S -->|self-review| R[reviewer skill]
   R --> S
-  S -->|ticket-writer| T[Tracker tickets]
+  S -->|writing| T[Tracker tickets]
 ```
 
 ## When to write a spec
@@ -65,10 +65,10 @@ Body, in this order:
    `> Draft written from vault notes ... Re-check them before tickets are cut.`
 2. `## Decisions (<date>)`: a table of `# | Decision | Why`. Every answer from the question
    rounds goes here, with its reason.
-3. The six sections of the ticket-writer template, as `## 1.` to `## 6.`: Intent and success
+3. The six sections of the ticket template, as `## 1.` to `## 6.`: Intent and success
    criteria (objective plus Given/When/Then ACs), Constraints and guardrails, Technical
    interface, Logic and implementation flow, Validation steps, Resources and team context.
-   Template: [ticket-writer template](../../ticket-writer/references/template.md).
+   Template: [ticket template](../../writing/references/ticket-template.md).
 4. `## Still open`: facts still to find, and who must answer.
 
 Mermaid for every flow, sequence, or state machine. Each AC must be testable without knowing
@@ -120,5 +120,5 @@ filename drops the brackets.
 
 ## Not this skill
 
-- Cutting tracker tickets from a spec: `ticket-writer`.
+- Cutting tracker tickets from a spec: `writing`.
 - A spec that lives in a repo (`docs/`, `.canon/`): write it there with `coding`, not here.

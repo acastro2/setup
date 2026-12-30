@@ -38,9 +38,9 @@ Run these on every type, in this order. Each one is a place where Alex catches r
 | Type | Add |
 | --- | --- |
 | Code, diff, PR | [Code layer](references/code.md): pin the diff, then review Spec, Standards, and Production risk as three separate axes. Trace before you assert. |
-| Doc, ADR, RFC, runbook, spec | [Docs layer](references/docs.md): the `alex-voice` docs register as the checklist, the EA doc framework when available, and the review-only checks (right doc type, the ask, pointers not copies, current and owned, rejected options, one question per doc). |
+| Doc, ADR, RFC, runbook, spec | [Docs layer](references/docs.md): the `writing` docs register as the checklist, the EA doc framework when available, and the review-only checks (right doc type, the ask, pointers not copies, current and owned, rejected options, one question per doc). |
 | Blog post | [Blog layer](references/blog.md): strategic fit, technical credibility, and the sanitization check. |
-| Message (chat, email, post) | The matching register in `../alex-voice/SKILL.md`. Length against his real sizes is the most common miss. Forwarded exec email also gets the comms forwarding-safety rule. |
+| Message (chat, email, post) | The matching register in `../writing/SKILL.md`. Length against his real sizes is the most common miss. Forwarded exec email also gets the comms forwarding-safety rule. |
 | Plan, idea, decision | The core checks, then go straight to grill rounds (step 5). |
 
 ## 4. Rank and write the findings
@@ -147,6 +147,6 @@ Add a diagram only when it replaces a paragraph of the review, not as decoration
 
 The code layer changes this shape: after the verdict, it reports Spec, Standards, and Production risk as separate sections, and inside each axis it uses the same 🚨 / ⚠️ / 💡 rank headers. Do not merge the axes, and do not drop the rank headers.
 
-Write the review for Alex: why-first, short sentences, plain words. When the review comments will be posted as Alex (PR comments, doc comments, a reply to a colleague), draft them in the matching register of `../alex-voice/SKILL.md`. The rank headers and labels are for the review Alex reads in the session; posted comments do not need them.
+Write the review for Alex: why-first, short sentences, plain words. When the review comments will be posted as Alex (PR comments, doc comments, a reply to a colleague), draft them in the matching register of `../writing/SKILL.md`. The rank headers and labels are for the review Alex reads in the session; posted comments do not need them.
 
 Do not edit the reviewed thing unless asked. When you self-review your own draft, fix every Blocker and Should-fix you can fix yourself before you hand it over, and list what you fixed. When a fix needs a decision only the user can make, do not guess: raise it as the first grill round, through the `question` tool.

@@ -20,7 +20,7 @@ const CODE_FILE =
 const UI_TEXT =
   "UI file: load the `coding` skill's web UI reference and check accessibility; take a browse screenshot after the change."
 const UNTIL_LOADED =
-  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only for money, auth, data writes or a bug-fix guard; never weaken or skip a test; read the skill's references/pr-description.md before any PR body."
+  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only for money, auth, data writes or a bug-fix guard; never weaken or skip a test; read writing/references/pr-description.md before any PR body."
 const CODING_TEXT = `Code change: load the \`coding\` skill first (AGENTS.md). ${UNTIL_LOADED}`
 // 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker is a full agent: tell it at once.
 const WORKER_TEXT = `You are a worker with every skill and MCP tool the root has, harness included. Load the \`coding\` skill now, before you read or edit code. ${UNTIL_LOADED}`

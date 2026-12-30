@@ -32,8 +32,8 @@ This content serves DIFFERENT goals than technical build posts:
 
 > **IMPORTANT — Voice Reference:** Before writing, read the shared voice files:
 >
-> - `~/.agents/skills/alex-voice/SKILL.md` — Personality, principles, signature phrases, never-use list
-> - `~/.agents/skills/alex-voice/references/alex-blogger.md` — Blog structure, opening patterns, "Technical vs. Mentor Mode" table, self-review checklist
+> - `~/.agents/skills/writing/references/voice.md` — Personality, principles, signature phrases, never-use list
+> - `~/.agents/skills/writing/references/alex-blogger.md` — Blog structure, opening patterns, "Technical vs. Mentor Mode" table, self-review checklist
 >
 > Everything below is supplemental context. The shared files are the source of truth for voice.
 
@@ -168,7 +168,7 @@ You will populate an existing MDX file. Frontmatter exists. Write ONLY the body 
 
 After completing your first draft, you MUST perform a self-review before presenting to Alex:
 
-1. **Load the reviewer skill** (`~/.agents/skills/reviewer/SKILL.md`) - Apply its blog layer, plus the mentor criteria in `alex-voice/references/alex-blogger.md`
+1. **Load the reviewer skill** (`~/.agents/skills/reviewer/SKILL.md`) - Apply its blog layer, plus the mentor criteria in `writing/references/alex-blogger.md`
 2. **Perform a full review** - Evaluate across all dimensions (Differentiation, Actionable Value, Platform Angle, Writing Quality & Voice, Series Coherence, Mentoring CTA)
 3. **Address all BLOCKERs** - These are non-negotiable. Fix them before presenting.
 4. **Address all Should-fix issues** - These strongly impact quality. Fix them.
@@ -250,7 +250,7 @@ You are writing for senior+ engineers who will judge Alex's credibility as a men
 
 Every sentence must sound like Alex mentoring, not lecturing. This is non-negotiable, even when incorporating reviewer feedback, fixing issues, restructuring content, or adding platform-specific angles.
 
-**Voice check:** Apply the full voice self-check, never-use list, and "Is it Alex?" test from `~/.agents/skills/alex-voice/SKILL.md`. Use the "Technical vs. Mentor Mode" table in `~/.agents/skills/alex-voice/references/alex-blogger.md` for mentor-specific calibration.
+**Voice check:** Apply the full voice self-check, never-use list, and "Is it Alex?" test from `~/.agents/skills/writing/references/voice.md`. Use the "Technical vs. Mentor Mode" table in `~/.agents/skills/writing/references/alex-blogger.md` for mentor-specific calibration.
 
 **Mentor voice vs. Lecturer voice (keep this contrast in mind):**
 
@@ -264,7 +264,7 @@ Every sentence must sound like Alex mentoring, not lecturing. This is non-negoti
 
 Before presenting the draft to Alex (this is checked during self-review):
 
-- [ ] Passes voice checks from `~/.agents/skills/alex-voice/SKILL.md` and `~/.agents/skills/alex-voice/references/alex-blogger.md`
+- [ ] Passes voice checks from `~/.agents/skills/writing/references/voice.md` and `~/.agents/skills/writing/references/alex-blogger.md`
 - [ ] Is there a clear "What I Learned + Why + How To Apply" thread?
 - [ ] Would a career coach who's never coded be able to write this? (Must be NO)
 - [ ] Are there specific, actionable takeaways?
@@ -287,7 +287,7 @@ If writing for the "Senior Engineer" series or similar:
 
 ## Signature Phrases for Mentor Content
 
-These are captured in `~/.agents/skills/alex-voice/SKILL.md`. Verified mentor-mode phrases from Alex's own drafts:
+These are captured in `~/.agents/skills/writing/references/voice.md`. Verified mentor-mode phrases from Alex's own drafts:
 
 - "trust me, nobody really knows and everyone has a different take on it"
 - "if you are not uncomfortable you are doing it wrong"

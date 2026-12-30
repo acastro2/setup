@@ -1,5 +1,5 @@
 """Trigger evals for any skill in this repo, under the repo safe-run rules. Generalized from
-ticket-writer/tests/run_triggers.py; skills with their own copy can move to this one.
+writing/tests/run_triggers.py; skills with their own copy can move to this one.
 
 Usage:
   python3 scripts/run_triggers.py --skill <name> <out-dir> [--runs 2] [--indices 0,6] [--workers 8]

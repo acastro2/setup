@@ -37,7 +37,7 @@ Code-change requests come before conversation. Do not batch-reply, and do not sk
 gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment-databaseId>/replies -f body='<reply>'
 ```
 
-Write replies in Alex's voice (`alex-voice`, chat register): one or two short sentences.
+Write replies in Alex's voice (`writing`, chat register): one or two short sentences.
 
 ## 4. Resolve only what is done
 

@@ -1,4 +1,4 @@
-"""Trigger evals for ticket-writer, under the repo safe-run rules.
+"""Trigger evals for writing, under the repo safe-run rules.
 
 Usage:
   python3 run_triggers.py <out-dir> [--runs 2] [--indices 0,6] [--workers 8]
@@ -9,13 +9,14 @@ and no process group, and it writes a temp command file under <repo>/.claude/com
 installed through the ~/.claude/skills symlink, and tests the real description.
 
 Each query is one `claude -p` with --strict-mcp-config --tools "Skill,Read", in its own process group, in a neutral cwd
-under <out-dir>/cwd/. Triggered = a Skill tool_use whose input skill is `ticket-writer`. A Read of a ticket-writer path
+under <out-dir>/cwd/. Triggered = a Skill tool_use whose input skill is `writing`. A Read of a writing path
 is recorded as well, but the verdict is the Skill call. Any tool other than Skill or Read is recorded as `other_tools`.
 """
 import argparse, json, os, pathlib, subprocess, time, uuid, concurrent.futures as cf
 
 EVALS = pathlib.Path(__file__).resolve().parent.parent / "evals"
-MODEL = "claude-opus-5-5"
+# No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+MODEL = os.environ.get("ANTHROPIC_MODEL")
 TIMEOUT = 180
 THRESHOLD = 0.5
 
@@ -62,7 +63,7 @@ def run(i, k):
     d.mkdir(parents=True, exist_ok=True)
     cwd = OUT / "cwd" / uuid.uuid4().hex[:8]
     cwd.mkdir(parents=True, exist_ok=True)
-    cmd = ["claude", "-p", q["query"], "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read",
+    cmd = ["claude", "-p", q["query"], *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose"]
     t0 = time.time(); timed_out = False
     with open(d / "transcript.jsonl", "w") as out:
@@ -80,8 +81,8 @@ def rescore(i, k, q, d, code, timed_out, wall):
     skills, reads, other = analyse(d / "transcript.jsonl")
     r = {"i": i, "run": k, "query": q["query"], "should_trigger": q["should_trigger"], "exit": code,
          "timed_out": timed_out, "wall_s": wall, "skills_called": skills,
-         "triggered": "ticket-writer" in skills,
-         "read_ticket_writer": [x for x in reads if "/skills/ticket-writer" in x], "other_tools": other}
+         "triggered": "writing" in skills,
+         "read_ticket_writer": [x for x in reads if "/skills/writing" in x], "other_tools": other}
     json.dump(r, open(d / "run.json", "w"), indent=2)
     return r
 
@@ -104,5 +105,5 @@ tp = sum(r["triggered"] for r in runs if r["should_trigger"]); fp = sum(r["trigg
 fn = sum(not r["triggered"] for r in runs if r["should_trigger"])
 summary = {"total": len(res), "passed": sum(r["pass"] for r in res), "run_level": {"tp": tp, "fp": fp, "fn": fn},
            "precision": tp / (tp + fp) if tp + fp else None, "recall": tp / (tp + fn) if tp + fn else None}
-json.dump({"skill_name": "ticket-writer", "model": MODEL, "results": res, "summary": summary}, open(OUT / "results.json", "w"), indent=2)
+json.dump({"skill_name": "writing", "model": MODEL, "results": res, "summary": summary}, open(OUT / "results.json", "w"), indent=2)
 print(json.dumps(summary))

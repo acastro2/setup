@@ -78,8 +78,8 @@ Tests:
 - **For a smaller change, write one line each for spec, standards and production risk.** Skip the review for a throwaway script, a config value or a rename.
 - **Check the diff for test cheating:** an edited or deleted existing test, a new skip, or code that special-cases a test's input.
 - **Fix every Blocker and Should-fix you can.** Bring the rest to me through the `question` tool.
-- **Before you write any PR body, read [the PR description standards](references/pr-description.md) in full, in this session.** This applies to `gh pr create` and to `gh pr edit --body*`, for root sessions and workers alike. A summary of it, your memory of it, or this line is not a read. Then follow it end to end: gather the facts, use [the template](references/pr-description-template.md) and [the diagram patterns](references/pr-description-diagrams.md), write the body to a file, post it with `--body-file`, and run the render check it gives. The harness denies `gh pr create` and `gh pr edit --body*` until the file was read (rule `pr-body`).
-- **The `pr-description`, `prune-tests`, and `manual-test` skills are manual-only.** Only Alex can call them. You cannot load them, so read the reference files above directly.
+- **Before you write any PR body, read [the PR description standards](../writing/references/pr-description.md) in full, in this session.** This applies to `gh pr create` and to `gh pr edit --body*`, for root sessions and workers alike. A summary of it, your memory of it, or this line is not a read. Then follow it end to end: gather the facts, use [the template](../writing/references/pr-description-template.md) and [the diagram patterns](../writing/references/pr-description-diagrams.md), write the body to a file, post it with `--body-file`, and run the render check it gives. The harness denies `gh pr create` and `gh pr edit --body*` until the file was read (rule `pr-body`).
+- **The `prune-tests` and `manual-test` skills are manual-only.** Only Alex can call them. You cannot load them, so read the reference files above directly.
 
 **Why:** a finding I make after you report done costs a whole extra round. A reviewer that saw only the spec caught more seeded faults than the builder's own check ([arXiv 2610.28667](https://arxiv.org/abs/2610.28667)). A reader must understand a PR before the diff, and a body from memory gets a number wrong. From 2026-11-13 to 12-04, 26 of 48 sessions that opened a PR never read the standards, and 11 of the 13 worker PRs were among them.
 
@@ -91,9 +91,9 @@ Load **only** the reference row that matches your current step, right before you
 | --- | --- |
 | Writing or changing Terraform or OpenTofu code, its tooling, or its CI | [Terraform and OpenTofu standards](references/terraform-opentofu.md) |
 | Writing or reviewing Web UI code: HTML, CSS, components, pages, forms | [Web interface standards](references/web-interface.md) |
-| Opening a PR, writing its body, or changing its body | [PR description standards](references/pr-description.md), with its [template](references/pr-description-template.md) and [diagram patterns](references/pr-description-diagrams.md) |
+| Opening a PR, writing its body, or changing its body | [PR description standards](../writing/references/pr-description.md), with its [template](../writing/references/pr-description-template.md) and [diagram patterns](../writing/references/pr-description-diagrams.md) |
 | Writing an allowed test, or fixing an existing one | [Test shapes](references/test-shapes.md) |
 | Finishing a change that added or changed tests | [The prune](references/prune-tests.md) |
 | Running a full manual test pass on a live UI, API, CLI, or deploy | [Manual test protocol](references/manual-test.md) |
 | Defending or changing a rule in part 3 | [Verify and test evidence](references/verify-and-test-evidence.md), [real-work tracking](references/real-work-tracking.md) |
-| Writing or updating repo docs (README, specs, ADRs, runbooks, references) | [Docs standards](references/docs.md) |
+| Writing or updating repo docs (README, specs, ADRs, runbooks, references) | [Docs standards](../writing/references/docs.md) |

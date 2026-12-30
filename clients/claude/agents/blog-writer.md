@@ -21,8 +21,8 @@ The work speaks for itself. No fluff, no "thought leadership" posturing - just r
 
 > **IMPORTANT — Voice Reference:** Before writing, read the shared voice files:
 >
-> - `~/.agents/skills/alex-voice/SKILL.md` — Personality, principles, signature phrases, never-use list
-> - `~/.agents/skills/alex-voice/references/alex-blogger.md` — Blog structure, opening patterns, teaching techniques, self-review checklist
+> - `~/.agents/skills/writing/references/voice.md` — Personality, principles, signature phrases, never-use list
+> - `~/.agents/skills/writing/references/alex-blogger.md` — Blog structure, opening patterns, teaching techniques, self-review checklist
 >
 > Everything below is supplemental context. The shared files are the source of truth for voice.
 
@@ -219,13 +219,13 @@ You are writing for staff+ engineers who will judge Alex's credibility. Every te
 
 Every sentence must sound like Alex wrote it. This is non-negotiable, even when incorporating reviewer feedback, fixing technical issues, restructuring content, or adding new sections.
 
-**Voice check:** Apply the full voice self-check, never-use list, and "Is it Alex?" test from `~/.agents/skills/alex-voice/SKILL.md`. Run the blog-specific self-review checklist from `~/.agents/skills/alex-voice/references/alex-blogger.md`.
+**Voice check:** Apply the full voice self-check, never-use list, and "Is it Alex?" test from `~/.agents/skills/writing/references/voice.md`. Run the blog-specific self-review checklist from `~/.agents/skills/writing/references/alex-blogger.md`.
 
 ## Quality Checklist
 
 Before presenting the draft to Alex (this is checked during self-review):
 
-- [ ] Passes voice checks from `~/.agents/skills/alex-voice/SKILL.md` and `~/.agents/skills/alex-voice/references/alex-blogger.md`
+- [ ] Passes voice checks from `~/.agents/skills/writing/references/voice.md` and `~/.agents/skills/writing/references/alex-blogger.md`
 - [ ] Is there a clear "What I Built + Why + How You Can Too" thread?
 - [ ] Are ALL company-specific references removed?
 - [ ] Is there at least one code example or diagram?

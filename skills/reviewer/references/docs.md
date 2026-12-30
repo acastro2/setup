@@ -1,6 +1,6 @@
 # Docs layer: ADRs, RFCs, runbooks, guides, specs
 
-Load `../../alex-voice/SKILL.md` first for the core voice rules and the never-use list, then `../../alex-voice/references/registers/docs.md`, and use its rules, red flags, and test as the checklist: why on every step that is not obvious, one recommended path, an expected result for each step, ADR context and reversal, and "can a new teammate follow it alone?". That file was written for drafting, so read each rule as a question about the doc in front of you.
+Load `../../writing/SKILL.md` first for the core voice rules and the never-use list, then `../../writing/references/registers/docs.md`, and use its rules, red flags, and test as the checklist: why on every step that is not obvious, one recommended path, an expected result for each step, ADR context and reversal, and "can a new teammate follow it alone?". That file was written for drafting, so read each rule as a question about the doc in front of you.
 
 Then add the checks below. The register does not cover them, because they only show up when you review.
 

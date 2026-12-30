@@ -92,7 +92,7 @@ Verify the script and prose before publishing:
    Expected result: exit `0`, all tests pass.
 2. Check executive voice on the generated `brief.txt`:
    ```bash
-   python3 ~/.agents/skills/alex-voice/scripts/voice_check.py /tmp/opencode/spend-out/brief.txt --register exec
+   python3 ~/.agents/skills/writing/scripts/voice_check.py /tmp/opencode/spend-out/brief.txt --register exec
    ```
    Expected result: `PASS` with `0` blockers.
 

@@ -24,9 +24,11 @@ The exceptions are the ones that carry facts, not only method:
   added at Alex's ask on 2026-12-01). It is generic method, but it is manual-only
   (`disable-model-invocation: true`): it never shows in the skill list, so it does not
   compete for attention. Keep that flag on every refresh; if upstream drops it, drop the skill.
-- `pr-description`, `prune-tests`, and `manual-test`, manual-only wrappers added at Alex's ask (`pr-description` and `prune-tests` on 2026-12-02, `manual-test` on 2026-12-08).
+- `prune-tests` and `manual-test`, manual-only wrappers added at Alex's ask (`prune-tests` on 2026-12-02, `manual-test` on 2026-12-08).
   They hold no content: each points at its file in `coding/references/`, so there is one copy.
-  Keep `disable-model-invocation: true` on all three.
+  Keep `disable-model-invocation: true` on both. On 2026-12-30 `pr-description`, `slides`,
+  `ticket-writer`, `alex-voice`, and `forge` were folded into `writing`: one command for all
+  shared text, with no legacy `SKILL.md` files.
 
 Do not widen this list without the same argument: name the fact the skill carries, or show
 that the skill is manual-only.
@@ -76,7 +78,7 @@ Run this when Alex asks to resync, re-audit, or refresh the upstreams. PR #8 (20
 7. **Code needs its tests.** When an upstream fix changes a script we ship, port it with upstream's own tests for that part. Show red on the old code and green on the new. Add the test to `scripts/check.sh`.
 8. **Keep upstream files pristine.** Submodule files stay byte-identical to upstream. When a pre-commit whitespace hook would rewrite an upstream file, add it to that hook's `exclude`. When skillcheck flags upstream prose for style, mark the files with `Policy.upstream` in `skillcheck/policy.py`. Do not restyle upstream text; put local wording changes in steering patches.
 9. **Record.** Update the README Pin column, the skill's `PROVENANCE.md` or `UPSTREAM.md`, and the repo's handoff file (`handoff` skill).
-10. **Gate and ship.** Locally, `pre-commit run --all-files` and the tests of each skill you changed must pass. CI runs the full `./scripts/check.sh` on the PR. Commit by area. pre-commit stashes unstaged files during a commit, so commit together any changes that depend on each other: a skillcheck policy with the copies it exempts, a hook exclude with the file it names. Push and open the PR as acastro2 (`GH_TOKEN=$(gh auth token --user acastro2)` for that one command). Write the body with `coding` (`references/pr-description.md`), and confirm CI passes.
+10. **Gate and ship.** Locally, `pre-commit run --all-files` and the tests of each skill you changed must pass. CI runs the full `./scripts/check.sh` on the PR. Commit by area. pre-commit stashes unstaged files during a commit, so commit together any changes that depend on each other: a skillcheck policy with the copies it exempts, a hook exclude with the file it names. Push and open the PR as acastro2 (`GH_TOKEN=$(gh auth token --user acastro2)` for that one command). Write the body with `writing` (`writing/references/pr-description.md`, the full standards, not the old `coding/references/` forward), and confirm CI passes.
 
 **Why:** On 2026-11-13 an agent called a correct sync report false, because its checkout was detached and 21 commits behind `origin/main`. The same agent first listed `cf-cli` as derived from cloudflare/skills on a 0.81 character ratio, but the two files share 0 of 45 long lines. Pins were missing for most rows, so drift was visible only when someone checked by hand.
 
@@ -98,14 +100,14 @@ Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering
 
 ## Key patterns
 
-- **alex-voice/** is the one voice skill. `SKILL.md` covers chat, comms, exec, docs, and spoken; `references/alex-blogger.md` adds blog; `scripts/voice_check.py` scores a draft. Real excerpts live in Alex's private vault, never in this repo.
+- **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. Read `writing/references/pr-description.md` itself for the PR gate. The old `coding/references/` links do not count. Real excerpts stay in Alex's private vault.
 - **skill-creator/** routes to the pinned OpenAI and Anthropic creators built from submodules into `skill-creator/vendor/`. The vendored files are read-only, and their entry file is `CREATOR.md` so OpenCode does not register them as skills.
 - **reviewer/**, **search/**, and **jev/** serve other skills too: `coding` reviews its own diff with `reviewer`, any skill that looks something up uses `search`, and eval grading uses `jev/references/eval-grading.md`.
 
 ## Working with skills
 
 - When you create or edit a skill, follow `skill-creator/SKILL.md`. Write eval JSON in the format of `skill-creator/vendor/claude/references/schemas.md`.
-- Skills that produce prose reference `../alex-voice/SKILL.md`; blog skills also reference `../alex-voice/references/alex-blogger.md`.
+- Skills that produce prose reference `../writing/SKILL.md`; blog skills also reference `../writing/references/alex-blogger.md`.
 - In a `SKILL.md`, never write a dollar sign followed by a digit: Claude Code replaces it with the skill's arguments. Write `USD 0.10`.
 - Run `python3 scripts/validate_skill_graph.py` after any edit, and `pre-commit run --all-files` and the changed skill's own tests before you commit. Do not run the full `scripts/check.sh` locally: CI runs it on every PR (`coding` part 3).
 - After you change steering, run `bun skills/scripts/skills_build.ts`. After you add or remove a skill, run `scripts/link_claude_skills.sh` (it builds first) and update the skills table in `README.md`.

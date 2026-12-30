@@ -55,7 +55,7 @@ Do not spend review comments on checks that CI or local tooling already enforces
 Check this file and `.github/CODEOWNERS` with:
 
 ```bash
-rg -n '@acastro2' .github/CODEOWNERS && rg -n 'file:line' REVIEW.md && python3 ~/.agents/skills/alex-voice/scripts/voice_check.py REVIEW.md --register docs
+rg -n '@acastro2' .github/CODEOWNERS && rg -n 'file:line' REVIEW.md && python3 ~/.agents/skills/writing/scripts/voice_check.py REVIEW.md --register docs
 ```
 
 Expected result: exit code `0` with no `BLOCKER` lines.

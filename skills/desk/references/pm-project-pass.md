@@ -85,4 +85,4 @@ Full list:
 https://hub.acme.test/_a/art_12345
 ```
 
-Run `python3 ../alex-voice/scripts/voice_check.py <path> --register comms` (from the skills root: `alex-voice/scripts/voice_check.py`), fix every blocker and length warning, and print the verified message in the final reply inside a fenced `markdown` block so Alex can paste it into `config.newsletter.slack_channel`. Never send it to Slack.
+Run `python3 ../writing/scripts/voice_check.py <path> --register comms` (from the skills root: `writing/scripts/voice_check.py`), fix every blocker and length warning, and print the verified message in the final reply inside a fenced `markdown` block so Alex can paste it into `config.newsletter.slack_channel`. Never send it to Slack.

@@ -185,7 +185,7 @@ Scenes are the one place in Ops Console where ambient loops are allowed, because
 
 ## Photographs
 
-Words inside a scene follow `../alex-voice/SKILL.md`. Alex supplies the photos. Never download or generate a realistic photo for him. When none is supplied, leave a dashed slot labelled `PHOTO // what it should show` and say so.
+Words inside a scene follow `../writing/SKILL.md`. Alex supplies the photos. Never download or generate a realistic photo for him. When none is supplied, leave a dashed slot labelled `PHOTO // what it should show` and say so.
 
 | Pattern | Use | Treatment |
 |---|---|---|

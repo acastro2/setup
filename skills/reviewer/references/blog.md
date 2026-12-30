@@ -1,6 +1,6 @@
 # Blog layer
 
-Load `../../alex-voice/references/alex-blogger.md` first. It owns the brand, audience, voice, and the self-review checklist, including `voice_check.py --register blog`. This file adds only the review checks it does not have.
+Load `../../writing/references/alex-blogger.md` first. It owns the brand, audience, voice, and the self-review checklist, including `voice_check.py --register blog`. This file adds only the review checks it does not have.
 
 ## Strategic fit
 

@@ -86,7 +86,7 @@ to the first reference to close the loop.
    fix and re-test, or ask Alex. Green CI and a green dev deploy are not a manual test.
 10. **Close the loop.** Every outward change gets its direct link in the reply. Text that goes
    out in Alex's name (a review, a decline, a thread reply, a ticket comment) is drafted with
-   `alex-voice` and sent only after he approves it.
+   `writing` and sent only after he approves it.
 
 ## Verdict format
 

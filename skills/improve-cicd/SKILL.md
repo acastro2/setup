@@ -121,6 +121,6 @@ The tool for each row, per target, is in [OpenTofu on AWS](references/opentofu.m
 
 ## Part D: ship and report
 
-- **One small PR per change, with before and after numbers from real runs.** Re-run the audit on the PR's own runs, or on the deploys after the change merged. Write the PR body with `coding`'s [PR description standards](../coding/references/pr-description.md).
+- **One small PR per change, with before and after numbers from real runs.** Re-run the audit on the PR's own runs, or on the deploys after the change merged. Write the PR body with the writing skill's [PR description standards](../writing/references/pr-description.md).
 - **Do everything you can without Alex first.** Then bring anything that needs an account, a secret, a new AWS role, a bigger bill, or a change to a production safety setting as one list, with the expected monthly cost of each item. Use the prices in [GitHub Actions](references/github-actions.md), and say which are vendor claims.
 - **End with time, DORA metrics, and cost, before and after:** PR wall time p50 and p95, merge-to-production lead time p50 and p95, deploys per week, change failure rate, recovery time, billed minutes per week, and USD per month.

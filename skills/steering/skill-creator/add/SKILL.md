@@ -30,14 +30,14 @@ Paths below are relative to this file's directory, not the terminal's working di
 
 Read `CREATOR.md` in the selected directory, starting with the sections named below. Do not load both by default. Resolve a vendored file's scripts and references from its own directory. Keep outputs outside `vendor/`.
 
-Both creators are bundled inside this skill. Prose work also requires the sibling `alex-voice/` skill. The vendored entry files are named `CREATOR.md` because OpenCode discovers nested `SKILL.md` files as separate skills. Keep only this wrapper named `SKILL.md`.
+Both creators are bundled inside this skill. Use `writing` for text Alex will share with others, not for private answers or notes. The vendored entry files are named `CREATOR.md` because OpenCode discovers nested `SKILL.md` files as separate skills. Keep only this wrapper named `SKILL.md`.
 
 `vendor/` holds pinned upstream copies. `vendor/PROVENANCE.md` records the source repositories, commits, dates, and licenses. Do not edit the vendored files, and keep the pinned versions unchanged during a comparison. To refresh from upstream, re-copy explicitly with the user's approval, rename the new `SKILL.md` to `CREATOR.md`, and record the new commit. Never update upstream during normal skill creation.
 
 ## Select the work
 
 1. Read the target skill and its repository rules before editing. Recover intent from the conversation first. Ask only for missing decisions: purpose, trigger boundaries, expected output, and target hosts. The current host supplies tools; the target hosts determine metadata and trigger tests. Choose the route by the requested work, not by which host is running this session.
-2. For a new skill or structural changes, use Codex's **Core Principles** and **Skill Creation Process**. Keep instructions short and put detailed material in linked resources. For prose-producing skills, follow `../alex-voice/SKILL.md` and reference it in the generated skill with a path that resolves from that skill.
+2. For a new skill or structural changes, use Codex's **Core Principles** and **Skill Creation Process**. Keep instructions short and put detailed material in linked resources. If the skill writes for other people, point it to `~/.agents/skills/writing/SKILL.md`. Leave private summaries and answers to Alex alone.
 3. For a new skill with Codex among its targets, including skills shared with Codex, use Codex's `scripts/init_skill.py`. Read `vendor/codex/references/openai_yaml.md` before generating UI metadata. If Codex is not a target, write the minimal directory directly: the initializer always creates `agents/openai.yaml`. Preserve existing skill names, metadata, and useful resources; do not reinitialize an existing skill.
 4. For behavioral changes, use Claude's **Capture Intent**, **Test Cases**, and **Improving the skill**. Agree on realistic examples and checks. Use a basic execution check for small changes; use the full comparison loop when requested or when the behavior needs stronger proof.
 5. To grade yes-or-no expectations, prefer Jev over an LLM grader: follow `../jev/references/eval-grading.md`, and send only the unsure middle to the Claude grader.

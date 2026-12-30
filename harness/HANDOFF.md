@@ -1,6 +1,13 @@
 # HANDOFF: harness
 
-Updated: 2026-12-30, research-only stop skips wrap-up nudge
+Updated: 2026-12-30, pr-body gate requires writing/references/pr-description.md
+
+## 2026-12-30: pr-body gate requires `writing/references/pr-description.md` (`writing-skill`)
+
+- **Why:** after `/writing` folded the old writing skills, the `pr-body` guard matched any `references/pr-description.md`, so reading the 3-line `coding/references/pr-description.md` forward passed the gate without the standards.
+- **What changed:** `harness/src/policies/prbody.ts` now checks for `writing/references/pr-description.md` in the journal and names `~/.agents/skills/writing/references/pr-description.md` in `PR_BODY_MSG`. `harness/src/policies/inject.ts` `UNTIL_LOADED` names `writing/references/pr-description.md`. `harness/README.md` updated. Structured `--body-file` and other guard behavior are unchanged. The `coding/references/` forwards stay for old links only.
+- **Check:** `cd harness && HARNESS_STATE_DIR=$(mktemp -d) bun test tests/false-denies.test.ts`. For `guardPrBody`, check the same unstructured `gh pr create` input with three session histories: no read and the coding forward must be denied, the writing path must pass.
+- **Do not:** widen the match back to any `references/pr-description.md`; the gate needs the real standards file.
 
 ## 2026-12-30: research-only stop skips the wrap-up nudge (`research-stop-scope`)
 

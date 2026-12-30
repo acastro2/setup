@@ -106,7 +106,7 @@ graph LR
    Why: the first pass said none, and Alex asked "no decisions for him?". Each decision is
    one line: the ask, the options if there are two, and your recommendation. Write "None
    this week." only when no candidate survives.
-7. **Draft** in Alex's comms register ([alex-voice](../../alex-voice/SKILL.md)): short, point
+7. **Draft** in Alex's comms register ([writing](../../writing/SKILL.md)): short, point
    first, plain words. One screen.
 
    ```markdown

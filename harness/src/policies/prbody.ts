@@ -6,7 +6,7 @@ import { cdDir, parse } from "../shell/parse.ts"
 import { hit, q1, type Env, type Out } from "./util.ts"
 
 export const PR_BODY_MSG =
-  "PR body: read ~/.agents/skills/coding/references/pr-description.md in full first, and follow it (template, diagrams, --body-file, render check). Then run this command again."
+  "PR body: read ~/.agents/skills/writing/references/pr-description.md in full first, and follow it (template, diagrams, --body-file, render check). Then run this command again."
 
 const BODY_FLAG = /^(?:--body(?:-file)?|-b|-F)(?:=|$)/
 const BODY_FILE_FLAG = /^(?:--body-file|-F)(?:=|$)/
@@ -104,7 +104,7 @@ function readStandards(env: Env): boolean {
   return !!q1(
     env.db,
     `select 1 as x from journal where session_id = ? and data_json is not null
-       and json_extract(data_json, '$.tool') in ('read', 'shell') and data_json like '%references/pr-description.md%' limit 1`,
+       and json_extract(data_json, '$.tool') in ('read', 'shell') and data_json like '%writing/references/pr-description.md%' limit 1`,
     env.ev.session,
   )
 }
