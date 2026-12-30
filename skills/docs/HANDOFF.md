@@ -1,6 +1,17 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30, HEAD 75bdbc0 (one writing skill; old commands folded)
+Updated: 2026-12-30, HEAD f394c99 (shared writing and research)
+
+## Research (2026-12-30)
+
+Use `research/SKILL.md` for quick lookups, broad research, and measured improvement.
+Load `grilling` by name to challenge assumptions or resolve open decisions. Keep it
+available for `improve-codebase-architecture` too. Broad searches default to 50 scouts
+in bounded batches, then one read-only `smart` synthesis. The host chooses the models.
+Test improvements to the skill offline and ask before applying any change.
+
+Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck research && bash research/tests/test_screen_cmd.sh`.
+Expect 199 checks to pass. A refused command stops the loop.
 
 ## writing skill fold (2026-12-30)
 
@@ -67,8 +78,8 @@ State: live. PR #115 merged as `ae35c6b` (`kb` CLI under `kb/`, skills `scribe`,
 ## upstream refresh (2026-12-15)
 
 State: branch `chore-upstream-refresh-2026-12-15`, worktree `~/.worktrees/skills/chore-upstream-refresh-2026-12-15`. Spec and drift table: `docs/specs/upstream-refresh-2026-12-15.md`.
-Refreshed: `archify` v3.3.5 (release zip SHA-256 checked; description shortened to 1024 chars, anatomy exclusion + Asking + example title kept), `security-audit` `8304034` (1:1), `impeccable` engine `0.1.53` (both `scripts/live-browser.js` security patches reapplied; upstream dropped `reference/foundations.md`), `unslop` `896748a` (new `cjk.md`/`rtl.md`, anatomy edit kept, `agents/openai.yaml` still left out), `grilling` + `domain-modeling` + `improve-codebase-architecture` at mattpocock `4cf254e`, `find-skills` `589a555`, `peekaboo` v4.9.12, `cad`/`fea` Release 0.11.30, and `search/references/context7.md` from `context7-cli` at context7 `703318e`.
-Held on purpose: `personal-finance-advisor` reference pins (InvestSkill moved 43 commits; `mrelph/claude-agents-skills` is 404), `browser-control` (upstream removed `cli/skills/browse` on 2026-11-14), `autoresearch` (v2.3.01 orchestrator fix is outside the shipped `screen-cmd`), `lucide-static` glyphs (1.92.0 available, not refreshed).
+Refreshed: `archify` v3.3.5 (release zip SHA-256 checked; description shortened to 1024 chars, anatomy exclusion + Asking + example title kept), `security-audit` `8304034` (1:1), `impeccable` engine `0.1.53` (both `scripts/live-browser.js` security patches reapplied; upstream dropped `reference/foundations.md`), `unslop` `896748a` (new `cjk.md`/`rtl.md`, anatomy edit kept, `agents/openai.yaml` still left out), `grilling` + `domain-modeling` + `improve-codebase-architecture` at mattpocock `4cf254e`, `find-skills` `589a555`, `peekaboo` v4.9.12, `cad`/`fea` Release 0.11.30, and `research/references/context7.md` from `context7-cli` at context7 `703318e`.
+Held on purpose: `personal-finance-advisor` reference pins (InvestSkill moved 43 commits; `mrelph/claude-agents-skills` is 404), `browser-control` (upstream removed `cli/skills/browse` on 2026-11-14), `research` (v2.3.01 orchestrator fix is outside the shipped `screen-cmd`), `lucide-static` glyphs (1.92.0 available, not refreshed).
 Follow-up on the Mac: run `brew upgrade peekaboo` to v4.9.12 and update `cad` to 0.11.30 so installed CLIs match the pins.
 Checks: `uv run --with pyyaml python -m skillcheck` PASS (65 skills), `pre-commit run --all-files` PASS, `node --check impeccable/scripts/live-browser.js` PASS, `node archify/bin/archify.mjs` help prints v3.3.5 commands, `node unslop/scripts/snapshot.mjs --help` prints usage. Security-audit Node tests: 535 pass, 2 fail only because upstream's `plan-units.test.cjs` and `advise.test.cjs` resolve the upstream repo-root `examples/sparse-checkout` fixture through `../../..` assuming a `skills/security-audit` nesting that this flattened repo does not use; the copied skill files are upstream 1:1.
 

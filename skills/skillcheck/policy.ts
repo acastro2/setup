@@ -71,7 +71,7 @@ export const POLICY: Record<string, Policy> = {
     pathBases: ["../m365"],
     standalone: ["references/jev-gates.md"],
   }),
-  search: new Policy({
+  research: new Policy({
     standalone: [
       "references/exa-agent.md",
       "references/exa-contents.md",

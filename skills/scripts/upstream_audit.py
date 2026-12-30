@@ -42,7 +42,7 @@ UPSTREAMS: list[tuple[str, str, str]] = [
     ("archify", "tt-a1i/archify", "archify"),
     ("browser-control", "anomalyco/browse", "cli/skills/browse"),
     ("security-audit", "cloudflare/security-audit-skill", "skills/security-audit"),
-    ("autoresearch", "uditgoenka/autoresearch", ".agents/skills/autoresearch"),
+    ("research/scripts", "uditgoenka/autoresearch", ".agents/skills/autoresearch/scripts"),
     ("unslop", "heydamir/unslop", "skills/unslop"),
     ("anatomy", "wheresryan22/anatomy", ""),
     ("cad", "earthtojake/text-to-cad", "skills/cad"),

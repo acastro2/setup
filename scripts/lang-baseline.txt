@@ -101,8 +101,6 @@ scripts/migrate-host.sh
 skills/writing/scripts/voice_check.py
 skills/writing/tests/test_voice_check.py
 skills/archeologist/scripts/office2txt
-skills/autoresearch/scripts/orchestrate.sh
-skills/autoresearch/tests/test_screen_cmd.sh
 skills/browser-apple-events/scripts/ax_native.py
 skills/browser-apple-events/scripts/browser_ae.py
 skills/browser-apple-events/scripts/browser_ax.py
@@ -164,6 +162,8 @@ skills/m365/scripts/m365.py
 skills/m365/scripts/tests.py
 skills/mesh-measure/scripts/meshprobe.py
 skills/printed-part-modeling/scripts/build_template.py
+skills/research/scripts/orchestrate.sh
+skills/research/tests/test_screen_cmd.sh
 skills/scribe/scripts/claude_session_payloads.py
 skills/scribe/scripts/hidock_batch.sh
 skills/scribe/scripts/hidock_pull.py

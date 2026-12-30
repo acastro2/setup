@@ -38,8 +38,12 @@ own folder: `scripts/`, `references/`, `assets/`. A path outside the repo is all
 for a work artifact the skill cites, such as an incident's evidence file, and the exact span
 is recorded in `skillcheck/policy.py` under `external_paths`. Why: a skill that calls
 `~/.claude/scripts/...` breaks the day that tree moves, and two copies of the same helper
-drift apart. `browser-cookie-auth`, `cf-cli`, and `autoresearch` were rebuilt this way on
+drift apart. `browser-cookie-auth`, `cf-cli`, and `research` were rebuilt this way on
 2026-10-26.
+
+**Never hardcode a model in a skill.** Name the role (scout, smart, or the host default), read the
+model from the host config, and let the host route it; if the spawn tool exposes no override, omit
+it. Why: the model changes per host and over time, and a pinned model goes stale.
 
 Skills share one global asking rule in `clients/opencode/AGENTS.md` and
 `clients/claude/CLAUDE.md`, under the "When you need a decision" bullet: decisions go through
@@ -102,7 +106,7 @@ Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering
 
 - **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. Read `writing/references/pr-description.md` itself for the PR gate. The old `coding/references/` links do not count. Real excerpts stay in Alex's private vault.
 - **skill-creator/** routes to the pinned OpenAI and Anthropic creators built from submodules into `skill-creator/vendor/`. The vendored files are read-only, and their entry file is `CREATOR.md` so OpenCode does not register them as skills.
-- **reviewer/**, **search/**, and **jev/** serve other skills too: `coding` reviews its own diff with `reviewer`, any skill that looks something up uses `search`, and eval grading uses `jev/references/eval-grading.md`.
+- **reviewer/**, **research/**, and **jev/** serve other skills too: `coding` reviews its own diff with `reviewer`, any skill that looks something up uses `research`, and eval grading uses `jev/references/eval-grading.md`.
 
 ## Working with skills
 

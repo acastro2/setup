@@ -213,10 +213,21 @@ def test_guid_near_miss_is_flagged(tmp_path: Path) -> None:
 
 
 def test_this_repo_passes_its_own_gate() -> None:
+    from skillcheck.core import discover_skills
+
     repo = Path(__file__).resolve().parents[2]
     findings = check_repo(repo)
     assert findings == [], "\n".join(finding.text() for finding in findings)
-    assert len(list(repo.glob("*/SKILL.md"))) >= 30
+    # Every local skill by name. A literal, so a lost or revived skill cannot pass:
+    # adding or removing one is a deliberate edit here.
+    expected = set("""
+        agent-creator archeologist aws-sso-login browser-apple-events browser-control
+        browser-cookie-auth builder-demo cf-cli coding desk git-pull-acastro2 handoff
+        improve-cicd jev m365 manual-test mesh-measure ops-console-design
+        ops-console-scenes personal-finance-advisor printed-part-modeling prune-tests
+        research reviewer rex scribe terminal-report triage writing
+    """.split())
+    assert {path.parent.name for path in discover_skills(repo)} == expected
 
 
 @pytest.mark.parametrize("name", ["demo", "another-skill"])

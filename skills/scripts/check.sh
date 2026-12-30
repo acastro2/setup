@@ -52,7 +52,7 @@ else
 fi
 run python3 -m unittest discover -s writing/tests -p 'test_*.py'
 run_in m365/scripts python3 -m unittest tests
-run bash autoresearch/tests/test_screen_cmd.sh
+run bash research/tests/test_screen_cmd.sh
 
 # --- verdict -------------------------------------------------------------------
 printf '\n'

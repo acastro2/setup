@@ -12,7 +12,7 @@ paths = [
   '''^harness/src/ledger/journal\.ts$''',
   '''^harness/src/policies/egress\.ts$''',
   '''^skills/archify/explainer/sources\.mjs$''',
-  '''^skills/autoresearch/tests/test_screen_cmd\.sh$''',
+  '''^skills/research/tests/test_screen_cmd\.sh$''',
   '''^clients/opencode/evals/strong-lane/tf/provider\.tf$''',
   '''^harness/tests/agents-roster\.test\.ts$''',
   '''^harness/tests/sec-l08-jobs\.test\.ts$''',

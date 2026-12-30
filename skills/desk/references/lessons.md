@@ -237,7 +237,7 @@ so it is derived from real work and ratified by Alex.
 Write one idea note into `Bard/Ideas/` now: no watermark, no lanes, no state change. **Read
 [Ideas](lessons-ideas.md) first**: it owns what counts as an idea, the `status` lifecycle,
 the body sections, and when an idea may be edited. Research only when Alex asks, through the
-`search` skill. The normal provenance, link, tag and hub rules all apply.
+`research` skill. The normal provenance, link, tag and hub rules all apply.
 
 ### `/desk spec <idea>` (or "build this idea as a spec", `/bard spec <idea>`)
 

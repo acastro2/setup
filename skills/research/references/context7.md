@@ -2,7 +2,9 @@
 
 Retrieve current documentation and code examples for any library with Context7.
 
-Run commands with `npx --yes ctx7@latest` so setup always uses the latest CLI without a global install. Keep `--yes`: when a new version is out, npx stops to ask "Ok to proceed?" before it installs it, an agent shell cannot answer, and the command hangs. Installing the new version is expected and fine:
+Use the Context7 MCP tools first when the host has them: `resolve-library-id` for the library and query, then `query-docs` with the returned ID and the query. Use the CLI below where the MCP tools are not available or fail.
+
+Run the CLI with `npx --yes ctx7@latest` so setup always uses the latest CLI without a global install. Keep `--yes`: when a new version is out, npx stops to ask "Ok to proceed?" before it installs it, an agent shell cannot answer, and the command hangs. Installing the new version is expected and fine:
 
 ```bash
 npx --yes ctx7@latest library <name> "<query>"
@@ -17,7 +19,8 @@ npm install -g ctx7@latest
 
 ## Workflow
 
-Two-step process: resolve the library name to an ID, then query docs with that ID.
+Two-step process: resolve the library name to an ID, then query docs with that ID. The MCP
+tools and the CLI use the same two steps.
 
 ```bash
 # Step 1: Resolve library ID

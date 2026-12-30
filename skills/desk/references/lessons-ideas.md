@@ -24,7 +24,7 @@ the thing is built, write an `artifact` or `impact` note.
 
 1. **On demand: `/desk idea <text>`** (or `/bard idea <text>`), or Alex says "save this idea".
    Write the note straight away, skipping the sweep's watermark and lanes. When Alex asks for
-   research, use the `search` skill (Context7 for library docs, Exa for the web), and read the
+   research, use the `research` skill (Context7 for library docs, Exa for the web), and read the
    repos he names. Cite only sources you read in this run.
 2. **In a sweep.** A swept session, meeting, or thread that proposes something new gets Set K.
    On `idea`, write it to `Bard/Ideas/`. Never turn it into a TODO promise: an idea is not a

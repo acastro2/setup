@@ -94,4 +94,4 @@ When you report a Jev answer, give the number and name the band you applied ("0.
 ## References
 
 - [Eval grading with Jev](references/eval-grading.md): one Noul per expectation, with an LLM grader only for the unsure middle.
-- TypeSafe docs index: https://docs.typesafe.ai/llms.txt. Known limits of the current model: https://docs.typesafe.ai/model-jaggedness/jev-1.13.md. Read these with the `search` skill before you design a large question set.
+- TypeSafe docs index: https://docs.typesafe.ai/llms.txt. Known limits of the current model: https://docs.typesafe.ai/model-jaggedness/jev-1.13.md. Read these with the `research` skill before you design a large question set.

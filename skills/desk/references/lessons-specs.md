@@ -28,7 +28,7 @@ directly. Then write the idea note too, so every spec has an idea with the probl
 1. Read the idea note and every note it links.
 2. List every open choice the spec depends on: the idea's `## Open questions`, plus any fork
    you find while drafting.
-3. **Facts are your job.** Look them up first (vault notes, the repo, the `search` skill).
+3. **Facts are your job.** Look them up first (vault notes, the repo, the `research` skill).
 4. **Decisions go to Alex** through the `question` tool, in rounds. Recommended option first,
    with the why in its description. A choice with one plausible answer is not a question:
    decide it and record why.

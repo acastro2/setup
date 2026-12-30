@@ -24,7 +24,7 @@ const SECRET_ALLOWLIST = new Set([
   "bootstrap/vm/transfer.py",
   "harness/src/ledger/journal.ts",
   "harness/src/policies/egress.ts",
-  "skills/autoresearch/tests/test_screen_cmd.sh",
+  "skills/research/tests/test_screen_cmd.sh",
   "clients/opencode/evals/strong-lane/tf/provider.tf",
   "harness/tests/agents-roster.test.ts",
   "harness/tests/sec-l08-jobs.test.ts",
@@ -40,7 +40,7 @@ const IP_ALLOWLIST = new Set([
   "bootstrap/vm/README.md",
   "bootstrap/vm/ec2-port-mirror.test.sh",
   "bootstrap/vm/ec2-replace.test.sh",
-  "skills/autoresearch/tests/test_screen_cmd.sh",
+  "skills/research/tests/test_screen_cmd.sh",
 ]);
 
 // Same full-path globs as bash `case`, where * also matches "/": .env.d/x and id_rsa.d/x are forbidden too.

@@ -104,7 +104,7 @@ POLICY: dict[str, Policy] = {
     ),
     # the exa references are three separate API calls and each stands alone, so all three
     # must carry the same wording about the curl blocks being for a host without the MCP.
-    "search": Policy(
+    "research": Policy(
         standalone=frozenset(
             {
                 "references/exa-agent.md",
