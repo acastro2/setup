@@ -186,9 +186,10 @@ den_registry_cask_apps() {
 }
 
 # den_registry_root_casks [file]: print "token|missing" or "token|outdated" for
-# each Brewfile cask whose artifacts include a pkg or installer (root password)
-# and that is not installed or has a newer version. Unattended runs leave them
-# out (lib/phases/20-packages.sh).
+# each Brewfile cask that needs admin rights (a pkg or installer artifact, or an
+# app written into /Applications) and that is not installed or has a newer
+# version. Unattended runs and non-admin users leave them out
+# (lib/phases/20-packages.sh).
 den_registry_root_casks() {
   local base=${1:-${DEN_ROOT:-}/Brewfile} file token state
   if [ ! -r "$base" ] || ! command -v brew >/dev/null 2>&1 ||
@@ -206,7 +207,7 @@ den_registry_root_casks() {
       state=$(brew info --cask --json=v2 "$token" </dev/null 2>/dev/null |
         jq -r '
           .casks[0] as $c
-          | select(([$c.artifacts[]? | select(type == "object") | select(has("pkg") or has("installer"))] | length) > 0)
+          | select(([$c.artifacts[]? | select(type == "object") | select(has("pkg") or has("installer") or ((.target? // "") | tostring | startswith("/Applications/")))] | length) > 0)
           | ($c.installed | if type == "array" then .[0] else . end) as $inst
           | if $inst == null or $inst == "" then "missing"
             elif $inst != $c.version then "outdated"
