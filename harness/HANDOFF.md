@@ -1,6 +1,14 @@
 # HANDOFF: harness
 
-Updated: 2026-12-29, cost of success scorecard and retry trial
+Updated: 2026-12-30, research-only stop skips wrap-up nudge
+
+## 2026-12-30: research-only stop skips the wrap-up nudge (`research-stop-scope`)
+
+- **Why:** A root session that only delegated read-only research still got the wrap-up nudge, asking for live production proof of work it never did.
+- **What changed:** `harness/src/policies/wrapup.ts` `hasRealWorkThisTurn` ignores `workers` rows created this turn when `workers.agent` is a configured read-only research role: `scout`, `explore`, `archeologist`, `advisor`, `advisor-astra`, `smart`. The role comes from the worker row, not prompt keywords. `ask-claude` is not in that set because it runs the Claude CLI. A missing or unknown role fails closed. Successful root edits, writes, and `git commit` commands count as real work, so mixed turns still nudge; failed edits and commits do not count. Pushes, bundles, proof, approvals, live workers, and other work still count.
+  - Gates unchanged: `wrap_up` refusals, verifier gate, docs gate, outcome check, and live-worker/process checks.
+- **Check:** `cd harness && bun test tests/wrap-up.test.ts` (18 pass).
+- **Do not:** add `general`, `ask-claude`, `verifier`, `test-writer`, or `babysitter` to the research role set; they run commands or change or drive real work.
 
 ## 2026-12-29: cost of success, verified-tree snapshot, retry trial (`harness-cost-of-success`)
 
