@@ -336,7 +336,11 @@ function readOpenCodeData(
   }
 }
 
-export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, now = opts.now ?? Date.now()): ResetTrialReport {
+export function resetTrialReport(
+  db: Database,
+  opts: ResetTrialReportOpts = {},
+  now = opts.now ?? Date.now(),
+): ResetTrialReport {
   const ocPath = opts.opencodeDbPath ?? process.env.HARNESS_OPENCODE_DB ?? defaultOpenCodeDbPath()
   const startRow = db.query("select min(time) as t from journal where event = 'reset.trial.activated'").get() as {
     t: number | null
