@@ -176,6 +176,11 @@ den_registry_cask_apps() {
       esac
       apps=$(brew info --cask --json=v2 "$token" </dev/null 2>/dev/null |
         jq -r '.casks[0].artifacts[] | select(.app) | .app[] | strings' 2>/dev/null) || apps=""
+      # pkg-only casks: brew info lists no app artifact, but the pkg installs one.
+      case $token in
+        onedrive) apps="OneDrive.app" ;;
+        tailscale-app) apps="Tailscale.app" ;;
+      esac
       printf '%s\n' "$apps" | while IFS= read -r app; do
         if [ -n "$app" ]; then
           printf '%s|%s\n' "$token" "$app"
