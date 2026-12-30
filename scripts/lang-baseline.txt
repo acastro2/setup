@@ -163,8 +163,6 @@ skills/m365/scripts/install.sh
 skills/m365/scripts/m365.py
 skills/m365/scripts/tests.py
 skills/mesh-measure/scripts/meshprobe.py
-skills/oreilly-answers/scripts/ask.sh
-skills/oreilly-answers/scripts/to_md.py
 skills/printed-part-modeling/scripts/build_template.py
 skills/scribe/scripts/claude_session_payloads.py
 skills/scribe/scripts/hidock_batch.sh
