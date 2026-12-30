@@ -1,6 +1,19 @@
 # HANDOFF: harness
 
-Updated: 2026-12-29, cost of success scorecard and retry trial
+Updated: 2026-12-30, OpenCode root context reset trial
+
+## 2026-12-30: OpenCode 30-day 50/50 root context reset trial (`context-reset-trial`)
+
+- **Why:** Alex wants to measure whether a compaction reset at high root context lowers cost and raises hard-evidence success over 30 days.
+- **What changed:**
+  - `harness/src/adapters/reset-trial.ts`: owned root assignment by stable hash at `input + cache.read + cache.write >= 400000`; `treat` requests `ctx.session.compact({sessionID})` once per cycle at next user prompt, `git commit`, `harness_wrapup`, `worker.verified`, or the 500000 cap; `control` is unchanged. State is only journal events `reset.trial.*`. `HARNESS_RESET_TRIAL=off` stops new work. Global 30 days start at the first `reset.trial.activated` row and never extend.
+  - `harness/src/adapters/opencode-plugin.ts`: background checks on prompt, tool.after (commit/wrapup/cap), `session.synthetic`, stop, and `session.compaction.{ended,failed}`. Never awaits trial work on the hook path. Existing `compact-state` restore on `session.compaction.ended` is unchanged.
+  - `harness/src/eval/reset-trial.ts`: read-only `resetTrialReport(db)` for both arms. Reuses `self_eval` weighted-token, tree-cost, and merged/verified evidence definitions; includes failed and zero-followup roots and missing coverage.
+  - `harness/README.md`: trial rules, journal events, read-only inspect command, stop switch, probe path.
+- **State:** Committed on worktree branch `context-reset-trial` only. Not applied, no live writes, no PR, no real compaction run. Installed OpenAPI check on 2026-12-30: `session.compaction.{started,delta,ended,failed}` events and `session.compact` operation on `POST /api/session/{sessionID}/compact`; V2 plugin guide documents `ctx.session.compact({sessionID})`.
+- **Check:** `cd harness && bun test tests/inject-compaction.test.ts tests/opencode-guard.test.ts` (15 pass); `cd harness && bun test tests/self-eval-evidence.test.ts && git diff --check` (6 pass); `cd harness && bunx tsc --noEmit -p .` (exit 0). Probe outside repo: `cd harness && bun /private/var/folders/2y/jtv63ncs7pb_j2q1k434hx_m0000gn/T/opencode/reset-trial-probe.ts` (controls, repeat, reload, completion/rearm, failure, expiry, off switch, report).
+- **Next:** after 30 days, run the read-only report command in `harness/README.md` and compare arms.
+- **Do not:** write `reset.trial.*` rows outside `harness/src/adapters/reset-trial.ts`; change `self_eval` metric formulas; extend the activation time on restart; await trial work in a plugin hook.
 
 ## 2026-12-29: cost of success, verified-tree snapshot, retry trial (`harness-cost-of-success`)
 
