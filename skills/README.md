@@ -23,7 +23,7 @@ Grouped by what you use them for. The groups are only for people: the model alwa
 | Coding practice | `coding`, `reviewer`, `triage` (one PR, review, chat ask or Jira ticket driven to live in production), `security-audit`, `improve-cicd`, `git-pull-acastro2`, `codebase-design`, `domain-modeling`, `improve-codebase-architecture` *(m)*, `untangle-codebase` *(m)*, `manual-test` *(m)*, `prune-tests` *(m)* |
 | 3D and CAD | `cad`, `fea`, `mesh-measure`, `printed-part-modeling` |
 | Agent tooling | `jev` (typed decisions), `handoff`, `skill-creator`, `mcp-builder` (build MCP servers in Python or TypeScript), `find-skills` (installs skills from the open ecosystem), `agent-creator` *(m)* |
-| Writing | `writing` (the one skill for text Alex shares: voice, blog, Forge, docs, PR descriptions, slide decks, tickets), `scribe`, `terminal-report` |
+| Writing | `writing` (shared text, editable documents, repo docs, blog, Forge, PR descriptions, slide decks and tickets), `scribe`, `terminal-report` |
 | Browser and desktop | `browser-control` (rules on top of the browse MCP), `browser-apple-events`, `browser-cookie-auth`, `peekaboo`, `rex` |
 | Diagrams and media | `archify`, `anatomy` (isometric SVG figures with a camera you can turn), `ops-console-scenes` (fast animated isometric scenes, built from a script and checked by an audit), `builder-demo` (a Builder Hub demo video from one `demo.json` shot list) |
 | Work and personal | `desk` (one daily run for promises, project upkeep and lessons), `m365`, `grilling`, `personal-finance-advisor` |
@@ -41,6 +41,10 @@ The upstream dependencies come from [mattpocock/skills](https://github.com/mattp
 Upstream-backed skills are pristine git submodules under `skills/_upstream/<repo-dir>/`, pinned by `.gitmodules` and the parent index. `skills/upstreams.json` maps each built skill name to its submodule path; an entry can add `exclude` path globs (left out of the copy, and a glob that matches nothing fails the build) and an `into` subfolder. Several entries may name the same skill: they copy first, then that skill's steering overlay applies once. `bun skills/scripts/skills_build.ts` copies each submodule skill into ignored `skills/.build/<skill>/`, overlays `skills/steering/<skill>/add/`, and applies `skills/steering/<skill>/patch/*.patch` in lexical order. The build works in a private staging folder and swaps in only the skills that changed, so a failed build leaves the live skills as they were and open sessions keep theirs. Never edit inside a submodule or in `.build/`. Dependabot opens weekly gitsubmodule update PRs; CI rebuilds and scans them, and a person reviews because a skill changes agent instructions. The `skills/_upstream/text-to-cad` and `skills/_upstream/peekaboo` pins are ignored because they must match the CLI installed on the Mac.
 
 A submodule carries the whole upstream repo on disk, but only the skills named in `skills/upstreams.json` are built, linked into `~/.agents/skills` or `~/.claude/skills`, or scanned. For example, `skills/_upstream/anthropics-skills/` holds 19 upstream skills, and only `mcp-builder` and `xlsx` are active. Never link or add a skill that is not in the manifest.
+
+`writing` owns the words. Use the requested file or document tool for delivery.
+OpenCode hides Claude's synced `docs` shortcut, not the Word, PDF or Google tools.
+`skills/docs/` holds repo notes and specs. It is not a skill.
 
 ## Upstream provenance
 

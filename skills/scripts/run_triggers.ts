@@ -12,7 +12,8 @@ import { pyCmp, splitLines } from "../skillcheck/text";
 
 const REPO = path.resolve(import.meta.dir, "..");
 const PROG = path.basename(import.meta.filename);
-const MODEL = "claude-opus-5-5";
+// No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
+const MODEL = process.env.ANTHROPIC_MODEL ?? null;
 const TIMEOUT_MS = 180_000;
 const THRESHOLD = 0.5;
 const USAGE = `usage: ${PROG} [-h] --skill SKILL [--runs RUNS] [--indices INDICES]
@@ -196,7 +197,7 @@ function runOne(outDir: string, skill: string, q: Query, i: number, k: number, r
   mkdirSync(dir, { recursive: true });
   const cwd = path.join(outDir, "cwd", randomUUID().replaceAll("-", "").slice(0, 8));
   mkdirSync(cwd, { recursive: true });
-  const args = ["-p", "--model", MODEL, "--strict-mcp-config", "--tools", "Skill,Read", "--output-format", "stream-json", "--verbose", "--", q.query];
+  const args = ["-p", ...(MODEL ? ["--model", MODEL] : []), "--strict-mcp-config", "--tools", "Skill,Read", "--output-format", "stream-json", "--verbose", "--", q.query];
   const t0 = performance.now();
   const fd = openSync(path.join(dir, "transcript.jsonl"), "w");
   return new Promise((resolve, reject) => {

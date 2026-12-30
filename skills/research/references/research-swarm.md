@@ -8,7 +8,7 @@ X"). Simple questions and targeted lists do not use a swarm; they use the lookup
 `../SKILL.md`.
 
 - Default to **50 independent scouts**. Batch their spawns to respect the host concurrency cap:
-  **30 or fewer live at once**. An explicit `--lanes N` overrides 50.
+  **30 or fewer live at once**. An explicit `--lanes N` overrides 50. Require a positive integer.
 - A bare explicit `/research` with no arguments keeps the previous whole-setup scope: this repo,
   its harness, agents, rules, and skills. That scope applies only to an explicit bare command;
   a routed request with no topic asks what to research.
@@ -33,7 +33,8 @@ flowchart LR
 ```
 
 Work in a private workspace at `~/.local/share/research-swarm/<YYYY-MM-DD>-<slug>/`, mode `0700`.
-Never put it in a repo: this setup repo is public, and reports describe private details.
+Never put it in a repo: this setup repo is public, and reports describe private details. Each
+rerun uses a fresh folder, never an earlier run's folder.
 
 ## 1. Local facts and the brief
 
@@ -60,7 +61,7 @@ Never put it in a repo: this setup repo is public, and reports describe private 
 - Write a lane table: unique ids `L01` to `L50` (or `L01` to `LN` with `--lanes N`), a 2 to 4 word
   name, and one sharp question each. No two lanes share a question. Always keep one lane for
   other people's setups, one for lessons from another field, and one contrarian lane that argues
-  against how we work now.
+  against how we work now. With fewer than three lanes, combine those angles within the limit.
 - Spawn each lane with the host's scout role and description `L01 <name>`, using the host role
   default model routing with no pinned override. The prompt is short: `Read-only web research.
   First read <folder>/BRIEF.md and follow it exactly, including the output shape. Your lane: <id
@@ -71,14 +72,19 @@ Never put it in a repo: this setup repo is public, and reports describe private 
 
 ## 3. Save and check
 
-- Save reports with unique lane ids under `<folder>/reports/<Lnn>.md`. In OpenCode, do not retype
-  them: `bun ~/.agents/skills/research/scripts/collect-reports.ts "$OPENCODE_SESSION_ID"
-  <folder>/reports`. It lists the missing lanes.
+- Save reports with unique lane ids under `<folder>/reports/<Lnn>.md`. Read-only scouts never
+  write files; the parent writes or copies the text each lane returned.
+- In OpenCode, do not retype them: `bun ~/.agents/skills/research/scripts/collect-reports.ts
+  "$OPENCODE_SESSION_ID" <folder>/reports` lists the missing lanes. Check coverage against THIS
+  run's lane table and this run's child IDs. If the collector finds old, duplicate, wrong-ID, or
+  uncollected files, do not silently use stale files: save the reports returned by this run's
+  children directly into `<folder>/reports/<Lnn>.md` instead. Report every missing lane
+  explicitly.
 - Portable fallback: when the host has no session database, no collector, or no matching spawn
-  role, have each lane write its own `<folder>/reports/<Lnn>.md` (or copy the returned lane text
-  into that file) and list every missing lane. If the host cannot spawn independent lanes or has
-  no read-only web search and fetch, say which tools are missing and fall back to a single-lane
-  lookup. Never fabricate a lane, a report, or coverage.
+  role, copy the returned lane text into `<folder>/reports/<Lnn>.md` yourself and list every
+  missing lane. If the host cannot spawn independent lanes or has no read-only web search and
+  fetch, say which tools are missing and fall back to a single-lane lookup. Never fabricate a
+  lane, a report, or coverage.
 - Independent source checks: confirm every cited arXiv id and DOI exists and that its title fits
   the claim. Open cited pages before repeating them. Count sources shared by several lanes once
   (dedup), record contradictions in `CONTRADICTS:` and between lanes and local facts, and list

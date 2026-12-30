@@ -1,6 +1,6 @@
 ---
 name: writing
-description: "Alex's writing rules for any text he will share with other people: even a one-line Slack or Teams DM, email, channel post, status update, PR comment, summary, doc, deck, ticket, PR description, or blog post. Routes automatically to the voice core and only the reference the task needs, runs the voice checker, and keeps Slack vs Teams and DM vs post distinct. Not for private replies to Alex, private summaries of incoming messages, private notes, private status or comments, code, or terminal reports."
+description: "Alex's writing rules for text he will share with others: a Slack or Teams DM, email, post, team update, shared summary, editable document, proposal, report, policy, guide, deck, ticket, PR description or comment, or blog post. Selects the voice and workflow, then checks the draft. Not for private replies to Alex, private summaries, notes or status, code, or terminal reports."
 ---
 
 # Writing
@@ -32,7 +32,7 @@ Pick the purpose from the task. Never ask Alex to choose a register, format, or 
 | Slack or Teams DM, group or meeting chat, channel reply | [chat register](references/registers/chat.md) |
 | Email, or a top-level Slack or Teams channel post | [comms register](references/registers/comms.md) |
 | Exec brief, board artifact, leadership decision | [exec register](references/registers/exec.md); forwardable email also uses comms forwarding safety |
-| Feature doc, API guide, runbook, onboarding, ADR | [docs register](references/registers/docs.md); repo docs also [docs standards](references/docs.md) |
+| Shared document, proposal, report, policy, guide, runbook, onboarding, ADR | [docs register](references/registers/docs.md); repo docs also [docs standards](references/docs.md) |
 | Talk script, workshop, video narration | [spoken register](references/registers/spoken.md) |
 | Blog post or blog review | [blog rules](references/alex-blogger.md); pick the technical or mentoring mode from the topic and audience. A normal blog task does not need the Forge |
 | Forge draft, continue, revise, list, or read a staged post | [Forge CLI](references/forge.md), only when Alex asks for the Forge or for a staged post. A private read-only draft listing or status may read `forge.md` directly without loading this skill or drafting |
@@ -46,6 +46,7 @@ Pick the purpose from the task. Never ask Alex to choose a register, format, or 
 - **DM vs post.** Slack and Teams DMs, group chats, meeting chats, and channel replies use the chat register. A top-level Slack or Teams channel post, and email, use comms.
 - **Draft vs actual.** A copy-only request gets the text and the voice check only. Never upload, send, post, publish, or change a tracker item unless Alex asked for the actual deck or ticket action.
 - **Forge is opt-in.** Do not start the Forge or call its CLI for a normal blog task. Use it only when Alex asks, or for a staged post. Publishing stays Alex's click in the workbench; the CLI has no publish, merge, close, pull, or import flag. Never echo `FORGE_API_TOKEN`, and keep review links out of shared channels.
+- **Documents.** Draft text in chat when Alex wants copy. For an editable document, follow the host's Docs or Pages connector instructions if available, including its required first step. If unavailable, say so and provide the draft without claiming a document was created. For a named format or destination, use the matching tool (`docx`, `pdf`, `google-workspace`) for the file. Creating a document does not authorize sharing it.
 - Read [the fingerprint](references/voice-fingerprint.md) only when calibrating or arguing about voice.
 
 ## Before you hand over shared text

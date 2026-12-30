@@ -1,5 +1,5 @@
 ---
-description: Cheap read-only worker for discovery, audits, and independent evidence lanes over files, git, GitHub, and the web. It has no Jira, Slack, Datadog, browser, or harness tools. Use when it saves main-model work. May run in parallel swarms of 2-5; treat the assigned evidence source as exclusive scope.
+description: Read-only worker for discovery, audits and independent evidence over files, git, GitHub and the web. No Jira, Slack, Datadog, browser or harness tools. Use 2–5 scouts for routine work. Broad /research defaults to 50 total in capped batches unless --lanes sets another count. Stay within the assigned source and never spawn workers.
 mode: subagent
 model: cursor/gemini-helium#High
 permissions:
