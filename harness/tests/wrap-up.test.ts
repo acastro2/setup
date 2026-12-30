@@ -359,6 +359,67 @@ test("done-stop with real work and no wrap_up keeps sending back to wrap_up unti
   expect(chatStop.outcome).toBe("allow")
 })
 
+// One background subagent from spawn to finish, as OpenCode drives it: the harness records the worker row itself.
+// Every agent gets the same prompt, so only the recorded agent name can tell them apart.
+async function finishedWorker(parent: string, agent: string, time: number): Promise<void> {
+  const child = `ses_${agent}_${parent}`
+  const spawn = {
+    session: parent,
+    toolName: "subagent",
+    input: { agent, model: "cursor/gemini-helium#High", prompt: "Read-only research: find where the stop nudge is decided." },
+  }
+  expect((await decide(ev({ ...spawn, event: "tool.before", time }))).outcome).toBe("allow")
+  await decide(ev({ ...spawn, event: "tool.after", output: `Started in the background.\nsessionID: ${child}`, time: time + 1 }))
+  const own = { session: child, parentSession: parent, agentType: agent }
+  await decide(ev({ ...own, event: "tool.after", toolName: "read", input: { path: "/tmp/opencode/README.md" }, time: time + 2 }))
+  await decide(ev({ ...own, event: "stop", reply: "Findings: the nudge is decided in stop.ts.", time: time + 3 }))
+}
+
+// No done-claim word in the reply: stop-proof stays quiet, so only stop-finish can answer.
+const RESEARCH_REPLY = "The research is finished: the nudge is decided in stop.ts."
+
+test("Given a turn whose only work is a finished scout, When the root reports the findings, Then no wrap-up nudge", async () => {
+  const now = Date.now()
+  await decide(ev({ event: "prompt", session: "s_research", prompt: "where is the nudge decided", time: now }))
+  await finishedWorker("s_research", "scout", now + 10)
+
+  const stop = await decide(ev({ event: "stop", session: "s_research", reply: RESEARCH_REPLY, time: now + 20 }))
+  expect(stop.message).toBeUndefined()
+  expect(stop.outcome).toBe("allow")
+})
+
+test.each([
+  ["a general worker", (s: string, time: number) => finishedWorker(s, "general", time)],
+  ["a worker of an unknown agent", (s: string, time: number) => finishedWorker(s, "release-bot", time)],
+  [
+    "a push",
+    async (s: string, time: number) => {
+      await decide(ev({ event: "tool.after", session: s, toolName: "shell", input: { command: "git push origin feat" }, time }))
+    },
+  ],
+  [
+    "a root edit",
+    async (s: string, time: number) => {
+      await decide(ev({ event: "tool.after", session: s, toolName: "edit", input: { path: "/tmp/opencode/app.ts" }, time }))
+    },
+  ],
+  [
+    "a git commit",
+    async (s: string, time: number) => {
+      await decide(ev({ event: "tool.after", session: s, toolName: "shell", input: { command: "git commit -am fix" }, time }))
+    },
+  ],
+])("Given a finished scout and %s, When the root reports done, Then the wrap-up nudge stays", async (_, work) => {
+  const now = Date.now()
+  await decide(ev({ event: "prompt", session: "s_mixed", prompt: "research then finish it", time: now }))
+  await finishedWorker("s_mixed", "scout", now + 10)
+  await work("s_mixed", now + 20)
+
+  const stop = await decide(ev({ event: "stop", session: "s_mixed", reply: RESEARCH_REPLY, time: now + 30 }))
+  expect(stop.message).toBe(WRAPUP_NUDGE_MSG)
+  expect(stop.ruleId).toBe("stop-finish")
+})
+
 test("refuses wrap_up when Jev outcome <= 0.2 without writing or closing workstreams, and allows when outcome is high", async () => {
   const fakeJevPath = join(dir, "fake-jev.ts")
   const outcomeFile = join(dir, "outcome.txt")

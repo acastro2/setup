@@ -19,8 +19,12 @@ export const LIVE_WORK_MS = 30 * 60_000
 
 const ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const ULID_TIME_PREFIX = /^[0-9A-HJKMNP-TV-Z]{10}/
-const REAL_WORK_SHELL = /\bgit\s+(?:-C\s+\S+\s+)?push\b|\bgh\s+pr\s+(?:create|merge)\b|harness_apply|\btofu\s+apply\b/
+const REAL_WORK_SHELL =
+  /\bgit\s+(?:-C\s+\S+\s+)?(?:push|commit)\b|\bgh\s+pr\s+(?:create|merge)\b|harness_apply|\btofu\s+apply\b/
 const REAL_WORK_TOOL = /^(?:mcp:harness:)?(?:harness_apply|approve_command|verify)$/
+// Configured read-only research roles (their agent config denies edit/write). A turn whose only
+// work is finished research from these roles needs no wrap-up; any other or missing role fails closed.
+const RESEARCH_ROLES = new Set(["scout", "explore", "archeologist", "advisor", "advisor-astra", "smart"])
 const OUTCOME_TIMEOUT_MS = 10_000
 const OUTCOME_REFUSE_AT = 0.2
 const OUTCOME_Q =
@@ -113,6 +117,7 @@ export function ownLiveWork(db: Database, session: string, now: number): boolean
 }
 
 export function hasRealWorkThisTurn(db: Database, session: string, turn: number, t: Turn): boolean {
+  if (t.edited.length > 0) return true
   if (t.shell.some((s) => !s.failed && REAL_WORK_SHELL.test(s.command))) return true
   if (t.calls.some((call) => !call.failed && REAL_WORK_TOOL.test(call.tool))) return true
 
@@ -133,8 +138,11 @@ export function hasRealWorkThisTurn(db: Database, session: string, turn: number,
   if (hasBundle) return true
 
   if (bounds?.time != null) {
-    const workers = db.query("select id from workers where parent_session_id = ?").all(session) as { id: string }[]
-    if (workers.some((w) => ulidTime(w.id) >= bounds.time!)) return true
+    const workers = db.query("select id, agent from workers where parent_session_id = ?").all(session) as {
+      id: string
+      agent: string | null
+    }[]
+    if (workers.some((w) => ulidTime(w.id) >= bounds.time! && !RESEARCH_ROLES.has(w.agent?.trim() ?? ""))) return true
   }
   return false
 }

@@ -57,6 +57,7 @@ export default {
         }
       }
       let sub = await ctx.model.transform(activate)
+      const cleanups: Array<() => void> = []
       if (typeof ctx.event?.subscribe === "function") {
         const controller = new AbortController()
         const needsFix = async () => {
@@ -90,9 +91,118 @@ export default {
             // ignore abort on shutdown
           }
         })()
-        return () => controller.abort()
+        cleanups.push(() => controller.abort())
       }
-      return
+
+      // Some work accounts list only cursor/gemini-4-neon-1m (no effort variants) and
+      // not cursor/gemini-4-neon. Keep Neon pins on the same provider then, with no
+      // effort; never substitute another provider and never touch explicit non-Neon pins.
+      const isNeon = (ref: any) => {
+        if (ref?.providerID !== "cursor") return false
+        const id = ref?.id ?? ref?.modelID
+        if (id === "gemini-4-neon") return true
+        return id === "gemini-4-neon-1m" && ref?.variant != null
+      }
+      const variantIds = (m: any) =>
+        (m?.variants ?? []).map((v: any) => (typeof v === "string" ? v : v?.id)).filter(Boolean)
+      const activeModel = (m: any) =>
+        Boolean(m) && (m.status ?? "active") === "active" && m.enabled !== false
+      const readCatalog = async () => {
+        try {
+          const res = await ctx.model.list?.()
+          return Array.isArray(res) ? res : res?.data ?? []
+        } catch {
+          return []
+        }
+      }
+      const readAgents = async () => {
+        try {
+          const res = await ctx.agent.list?.()
+          return Array.isArray(res) ? res : res?.data ?? []
+        } catch {
+          return []
+        }
+      }
+      const readDefault = async () => {
+        try {
+          return (await ctx.model.default?.())?.data
+        } catch {
+          return undefined
+        }
+      }
+      const catalogMode = async () => {
+        const list = await readCatalog()
+        const cursor = list.filter((m: any) => m?.providerID === "cursor" && activeModel(m))
+        const exact = cursor.find((m: any) => m.id === "gemini-4-neon")
+        if (exact) return "exact"
+        const oneM = cursor.find((m: any) => m.id === "gemini-4-neon-1m")
+        if (oneM && variantIds(oneM).length === 0) return "oneM"
+        return "none"
+      }
+      const rewriteAgent = (editor: any) => {
+        for (const listed of editor.list?.() ?? []) {
+          const agent = editor.get?.(listed?.id) ?? listed
+          if (isNeon(agent?.model)) agent.model = { providerID: "cursor", id: "gemini-4-neon-1m" }
+        }
+      }
+      const rewriteDefault = (editor: any) => {
+        if (isNeon(editor.default?.get?.())) editor.default.set("cursor", "gemini-4-neon-1m")
+      }
+      let agentSub: any
+      let modelSub: any
+      const syncNeon = async () => {
+        const mode = await catalogMode()
+        if (mode !== "oneM") {
+          if (agentSub) {
+            await agentSub.dispose?.()
+            agentSub = undefined
+          }
+          if (modelSub) {
+            await modelSub.dispose?.()
+            modelSub = undefined
+          }
+          return
+        }
+        const agents = await readAgents()
+        const agentsWrong = agents.some((a: any) => isNeon(a?.model))
+        if (!agentSub || agentsWrong) {
+          await agentSub?.dispose?.()
+          agentSub = await ctx.agent.transform(rewriteAgent)
+        }
+        if (!modelSub || agentsWrong || isNeon(await readDefault())) {
+          await modelSub?.dispose?.()
+          modelSub = await ctx.model.transform(rewriteDefault)
+        }
+      }
+      let syncChain: Promise<void> = Promise.resolve()
+      const scheduleSync = () => {
+        syncChain = syncChain.then(syncNeon, syncNeon)
+        return syncChain
+      }
+      if (typeof ctx.event?.subscribe === "function") {
+        const controller = new AbortController()
+        const events = ctx.event.subscribe({
+          types: ["agent.updated", "model.updated"],
+          signal: controller.signal,
+        })
+        void (async () => {
+          try {
+            for await (const ev of events) {
+              const evDir = ev?.location?.directory
+              const ownDir = ctx?.location?.directory
+              if (evDir && ownDir && evDir !== ownDir) continue
+              await scheduleSync()
+            }
+          } catch {
+            // ignore abort on shutdown
+          }
+        })()
+        cleanups.push(() => controller.abort())
+      }
+      await scheduleSync()
+      return () => {
+        for (const fn of cleanups) fn()
+      }
     }
 
     const [claude, copilot] = await Promise.all([
