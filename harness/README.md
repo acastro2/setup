@@ -226,7 +226,7 @@ An allowed `verifier` spawn records `verifier.spawned` with `worktree`, `head`, 
 `snapshot` is a commit of the exact tree the verifier will judge: HEAD plus uncommitted and untracked non-ignored files, built in a temporary git index under a 5 s timeout. It is kept by a local ref `refs/harness/verified/<sha>` and changes no branch, index, working tree, or other ref. A prompt with no worktree line gets no `worktree`, `head`, or `snapshot`: the spawn never falls back to the parent's cwd. A non-git folder or any git failure or timeout records the spawn without a snapshot and never blocks it. `refs/harness/verified/*` are local objects and refs: a `git push --mirror` would publish them.
 
 Implementation: `harness/src/eval/self.ts`, wired in `harness/src/mcp/query.ts` and `harness/src/mcp/agent.ts`.
-Verify with `cd harness && bun /tmp/opencode/self-eval-check.ts`.
+Verify with `cd harness && bun test tests/self-eval-evidence.test.ts`.
 
 ### Authorship report
 

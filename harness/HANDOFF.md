@@ -10,7 +10,8 @@ Updated: 2026-12-29, cost of success scorecard and retry trial
   - `harness/src/proof/snapshot.ts`, `harness/src/policies/table.ts`: a verifier spawn with a `WORKTREE:` line keeps that tree under `refs/harness/verified/`. No line, no snapshot.
   - `harness/src/proof/retry-trial.ts`: a red or partial `general` verdict gets one arm, `same` or `fresh`. Off: `HARNESS_RETRY_TRIAL=off`.
   - `harness/src/policies/poll.ts`, `harness/src/proof/gate.ts`, `clients/opencode/AGENTS.md`: deny messages say what to do next.
-- **Check:** `cd harness && bunx tsc --noEmit -p . && bun test tests/self-eval-evidence.test.ts tests/verified-snapshot.test.ts tests/verifier-gate.test.ts tests/proof.test.ts tests/poll-loop.test.ts tests/verify-base.test.ts`
+- **State:** Merged in PR #42 (`1405443`), applied on this Mac (apply `01MB2CT8V6VB6QW1AC3YGK3BSZ`). Live proof: `harness_query(report="self_eval")` returns `evidence`, `successes` and `weighted_per_success`; a real verifier spawn recorded `worktree`, `head` and `snapshot`. The retry trial has no data yet.
+- **Check:** `cd harness && mise x bun@1.5.0 -- bun fmt --check && bunx tsc --noEmit -p . && bun test tests/self-eval-evidence.test.ts tests/verified-snapshot.test.ts tests/verifier-gate.test.ts tests/proof.test.ts tests/poll-loop.test.ts tests/verify-base.test.ts`
 - **Next:** read the retry trial with the query in `harness/README.md` after a few weeks of data.
 - **Do not:** treat reverts as checked, or `git push --mirror` this repo (it publishes `refs/harness/`).
 
@@ -274,7 +275,7 @@ Updated: 2026-12-29, cost of success scorecard and retry trial
 - **What changed:** `harness_query(report="self_eval")` now returns totals, per-day rows, per-tool rows, and session rows. It does not use raw SQL. Code is in `harness/src/eval/self.ts`, wired in `harness/src/mcp/query.ts` and `harness/src/mcp/agent.ts`. `harness/README.md` documents the fields.
 - **How it counts:** A session is a top-level session started in the window, outside `/tmp`, with a prompt and at least one tool call. Spawned subagent sessions are skipped. A session is complete when it has a `session.wrapup` row. Turns and cost come from the latest wrap-up. OpenCode sessions with no wrap-up cost use `readSessionTreeCost()` from `harness/src/cost/usage.ts`. Median and p90 turns and cost cover completed sessions only.
 - **State:** Merged in PR #98. Applied live as `15257698` (apply `01MA02J9QB5GRMBFY0VFW1GR3T`). Query with `harness_query(report="self_eval", days=7)`. Live sample: 93 sessions, 54 completed (58%), median 7.5 turns, median cost $33.74.
-- **Check:** `cd harness && bun test tests/wrap-up.test.ts tests/cost.test.ts` and `cd harness && bun /tmp/opencode/self-eval-check.ts`.
+- **Check:** `cd harness && bun test tests/wrap-up.test.ts tests/cost.test.ts tests/self-eval-evidence.test.ts`.
 - **Do not:** touch `~/.local/state/harness/ledger.db` during checks. Always set a temp `HARNESS_STATE_DIR` and `HARNESS_OPENCODE_DB`.
 
 ## 2026-12-16: R2 primary journal batches (`harness-sync-r2-journal`)
