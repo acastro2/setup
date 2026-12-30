@@ -391,6 +391,34 @@ bun src/eval/replay.ts diff
 sqlite3 -readonly -safe ~/.local/state/harness/ledger.db "select id, mode, wrong_today from rules order by id;"
 ```
 
+### Load and conflict stress (`harness/src/eval/stress.ts`)
+
+The stress script measures hook load and conflict-job background work in temp HOME and ledger directories. It never touches the live ledger.
+
+```bash
+cd harness && bun src/eval/stress.ts
+# Compare the 100-tick conflict scenario against a clean base checkout (read-only on that checkout)
+cd harness && bun src/eval/stress.ts --compare /path/to/clean-base
+```
+
+Output:
+- One line per process level and root, labeled `base` and `current` when `--compare` is given: `1`, `8`, and `32` processes run `100` `core.decide` `tool.before` calls each, with a fixed harmless read/shell mix and a shared fresh temp ledger per level. It prints successful `n` out of calls, `calls/s` for successful calls only, `p50`, `p95`, `p99` in ms, `errors`, journal `rows`, journal chain state, and wall seconds. Each child gets a 30 s timeout and refuses to run without the driver's temp HOME and ledger env.
+- `conflict base` and `conflict new`: fetch counts by worktree path, sends by session owner, and journal rows for `worktree.sync_failed` and `conflict.overlap` over 100 fake-clock ticks (5 min each). The scenario uses ULID-sized worktree IDs and `ses_` session IDs: a dead worktree with a healthy sibling in the same repo (dead first), and a separate overlapped pair with one reachable and one unreachable owner.
+- `sync reset`, `retry 24h`, and `overlap change`: checks that a successful sync resets the failure count, that the dead worktree and unreachable overlap owner retry after 24 h, and that changed files or a changed owner notify again.
+- Exit 0 means 0 errors, all expected journal rows present, a valid journal chain, and the conflict limits below. Any error or journal loss exits nonzero. Temp dirs are removed.
+
+Limits (2026-12-29, `harness/src/waker/conflicts.ts`):
+
+| Rule | Limit |
+| --- | --- |
+| Dead worktree fetch retry | At most 5 failed sync attempts per worktree in 24 h, with a 1 h cooldown between attempts. A successful sync resets the count. Healthy worktrees are fetched once per repo per tick, and a failed fetch is not cached for the repo. |
+| Overlap notice per owner | One notice per reachable owner per pair, file set, and owner while unchanged. |
+| Unreachable overlap owner | Retry after a 1 h cooldown, at most 5 attempts per pair, file set, and owner in 24 h. |
+| Overlap change | Changed files or a changed owner sends a new notice. |
+| Overlap state | Loaded lazily only after a branch conflict, with one indexed `journal(event, time)` query over the last 30 days; state expires after 30 days. Keyed by `pair_hash` (sha256 of sorted worktree ids) and `files_hash` (sha256 of the sorted raw file list, so scrubbed paths compare equal), with the owner in the journal `session_id` column. No sync journal scan when there are no active worktrees. |
+
+Verify: `cd harness && bun src/eval/stress.ts` and `cd harness && bun test tests/stale-escalate.test.ts`.
+
 ### What not to do
 
 - **Do not edit files in `/home/acastro20.guest/.agents/skills`.** `main-checkout-write` denies writes in the main checkout; create a worktree with `worktree_new`.
