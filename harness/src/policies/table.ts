@@ -2,7 +2,9 @@
 // and ruleEvents() reads the registry, so a rule's event column cannot drift from the code unnoticed.
 // Adding a tool.before rule: add its guard here and its row in registry.ts. A stop rule: add it to STOP_CHECKS
 // (declared next to its checks in stop.ts, re-exported here) and registry.ts.
+import { realpathSync } from "node:fs"
 import { append } from "../ledger/journal.ts"
+import { snapshotForVerify } from "../proof/snapshot.ts"
 import { mode, RULES } from "../ledger/registry.ts"
 import type { Kind } from "../turn.ts"
 import { checkPrStack } from "../shell/prstack.ts"
@@ -18,7 +20,7 @@ import { guardRoundCap } from "./roundcap.ts"
 import { guardSpawn } from "./spawn.ts"
 import { guardTurnBudget } from "./turnbudget.ts"
 import { hit, type Env, type Out } from "./util.ts"
-import { guardPush, recordWorker } from "./worker.ts"
+import { guardPush, parseWorktree, recordWorker } from "./worker.ts"
 import { guardWorkstreamCap } from "./workstreamcap.ts"
 import { guardWorktree } from "./worktree.ts"
 
@@ -33,18 +35,36 @@ export interface Guard {
   run(env: Env): Out | null
 }
 
-// tool.before of an allowed verifier spawn: record `verifier.spawned` for the parent session.
-// Never throws: a ledger error must not block the spawn.
+// tool.before of an allowed verifier spawn: record `verifier.spawned` for the parent session, with the
+// worktree, its HEAD and a kept snapshot commit of the exact tree the verifier will judge.
+// Never throws: a ledger or git error must not block the spawn.
 function recordVerifier(env: Env): void {
   const i = env.ev.input ?? {}
   if (i.agent !== "verifier" || (typeof i.sessionID === "string" && i.sessionID)) return
   try {
+    // Only the worktree the prompt names is snapshotted: falling back to cwd would record the main checkout
+    // as judged when the verifier was sent to a lane.
+    const raw = parseWorktree(String(i.prompt ?? ""))
+    let worktree: string | undefined
+    if (raw) {
+      try {
+        worktree = realpathSync(raw)
+      } catch {
+        worktree = raw
+      }
+    }
+    const snap = worktree ? snapshotForVerify(worktree) : null
     append(env.db, {
       session_id: env.ev.session,
       turn: env.turn,
       time: env.ev.time,
       event: "verifier.spawned",
-      data: { agent: "verifier", ...(typeof i.model === "string" ? { model: i.model } : {}) },
+      data: {
+        agent: "verifier",
+        ...(typeof i.model === "string" ? { model: i.model } : {}),
+        ...(worktree ? { worktree } : {}),
+        ...(snap ? { head: snap.head, snapshot: snap.snapshot } : {}),
+      },
     })
   } catch {}
 }

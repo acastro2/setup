@@ -45,7 +45,7 @@ flowchart LR
 | `harness/src/policies/` | Policy modules for guards, stops, workers, prompts, cgroups, janitor, wrap-up, commit authorship, and inter-agent messages |
 | `harness/src/ledger/` | SQLite open/migrate (`db.ts`), hash-chained `journal.ts`, `registry.ts`, `authority.ts`, `integrity.ts`, `killaudit.ts`, `ulid.ts`, and migrations `001` to `021` |
 | `harness/src/mcp/` | Stdio MCP server (`agent.ts`), fixed ledger reports (`query.ts`), `roster.ts`, and approval offers (`confirm.ts`) |
-| `harness/src/proof/` | `verify.ts`, `run-verify.ts`, `bundle.ts`, `gate.ts`, `apply.ts`, and `config-apply.ts`. During worker verify, `verify.ts` restores base test files and drops undeclared test files added at head unless listed in `TESTS-CHANGED`. A green worker verdict (except `docs only`) ends with a `Next:` line that tells the parent to spawn the read-only `verifier` agent (`~/.config/opencode/agents/verifier.md`) with only the OBJECTIVE, ACCEPTANCE and worktree path; `wrap_up` enforces this as a gate unless `no_verifier_reason` is given. |
+| `harness/src/proof/` | `verify.ts`, `run-verify.ts`, `bundle.ts`, `gate.ts`, `snapshot.ts`, `apply.ts`, and `config-apply.ts`. During worker verify, `verify.ts` restores base test files and drops undeclared test files added at head unless listed in `TESTS-CHANGED`. A green worker verdict (except `docs only`) ends with a `Next:` line that tells the parent to spawn the read-only `verifier` agent (`~/.config/opencode/agents/verifier.md`) with only the OBJECTIVE, ACCEPTANCE and worktree path; `wrap_up` enforces this as a gate unless `no_verifier_reason` is given. |
 | `harness/src/worktree/` | `lifecycle.ts` (`worktree_new`, `workstream_update`, `keep_process`, `land`), `command.ts` (`approve_command`), `merge.ts`, `handoff.ts` |
 | `harness/src/waker/` | `waker.ts`, `conflicts.ts`, and `deliver.ts` (OpenCode synthetic wake + Claude inbox) |
 | `harness/src/jobs/` | Scheduler (`jobs.ts`) and job modules (`sweep.ts`, `lease.ts`, `canary.ts`, `miner.ts`, `gate-report.ts`, `cost.ts`) |
@@ -188,22 +188,42 @@ On every `list_tools` and `call_tool` request, `liveTools()` resolves `~/.local/
 ### Self-evaluation report
 
 `harness_query(report="self_eval")` shows how well the harness finishes work.
-It reports completion rate, turns to completion, and cost.
+It reports completion rate, turns to completion, cost, hard-evidence success, and weighted tokens per success.
 Use `days` to set the window (1 to 90, default 14) and `limit` for session rows (1 to 200, default 50).
 
 ```mermaid
 flowchart LR
   S[Top-level session in window] -->|has wrap_up| D[Completed]
   S -->|no wrap_up| I[Incomplete]
-  S --> T[skip if /tmp, no tools, or spawned subagent]
+  S --> E{hard evidence}
+  E -->|green bundle + rerun + verifier PASS after it| V[verified]
+  E -->|gh pr merge state MERGED| M[merged]
+  E -->|last bundle not green, later FAIL, or newer failed evidence| F[failed]
+  E -->|anything else| U[unknown]
+  S --> T[skip if /tmp, /private/tmp, /var/folders, /private/var, no tools, or spawned subagent]
 ```
 
 What counts:
-- A session must be a top-level session started in the window. It must have at least one prompt and one tool call. Sessions in `/tmp` and spawned subagent sessions are skipped.
-- A session is complete when it called `wrap_up`.
+- A session must be a top-level session started in the window. It must have at least one prompt and one tool call. Root sessions under `/tmp`, `/private/tmp`, `/var/folders`, and `/private/var` and spawned subagent sessions are skipped.
+- A session is complete when it called `wrap_up`. A wrap-up is never success evidence by itself.
+- `evidence` on each session row is `verified`, `merged`, `failed`, or `unknown`:
+  - `verified`: the last bundle is green and has at least one rerun command, and the latest verifier `VERDICT:` line (`PASS` or `FAIL`, optionally bold, after any preamble) from the verifier child session (`session_part` text in `opencode.db`) is `PASS` after the bundle. An echoed template (`VERDICT: PASS | FAIL`, `PASS/FAIL`, `PASS or FAIL`) is not a verdict. Only the newest verifier verdict per session is read, so a PASS from one lane can hide an unfixed FAIL from another.
+  - `merged`: a `command.done` row for a `gh pr merge` command reports exit 0 with state `MERGED` (or no state, except `--auto`, `--disable-auto`, and `--help` count only with a recorded `MERGED` state). A queued auto-merge or a failed command is not a success.
+  - `failed`: the last bundle is not green (`red`, `partial`, or `infra`), or the latest verifier verdict is `FAIL` with no later `PASS`.
+  - Between a merged PR and a failure, the newest evidence wins: a failure newer than the merge is `failed`, and a merge at or after the failure is `merged`.
+  - `unknown`: no proof or only half of it (wrap-up only, green bundle with no rerun command, no verifier PASS after the bundle, or a PASS before the bundle).
+- `totals.successes` counts `verified` plus `merged` session rows. `by_day` and `by_tool` buckets carry the same `successes`, `weighted_tokens`, and `weighted_per_success`.
+- `weighted_tokens` is `input + 1.25*cache write + 0.1*cache read + 5*(output + reasoning)` over the OpenCode `session_message` assistant token counts of the root session and its descendant children. Claude-tool sessions have no token data, so their `weighted_tokens` is 0.
+- `weighted_per_success` is `weighted_tokens` divided by the number of successes that have token data (`weighted_tokens > 0`), or `null` when none has token data. A success with no token data still counts in `successes`. It covers all sessions in the bucket, including sessions that did not succeed.
+- Reverts are not checked: a merged or verified session later reverted still counts as success.
 - Turns and cost come from the latest wrap-up. If an OpenCode session has no wrap-up cost, the report uses its current OpenCode session tree cost.
 - `by_day` and `by_tool` group the same numbers by day and by tool. Median and p90 turns and cost cover completed sessions only.
 - `totals.cost_usd.known_sessions` says how many sessions had a known cost.
+
+### Verifier snapshots
+
+An allowed `verifier` spawn records `verifier.spawned` with `worktree`, `head`, and `snapshot` when the prompt names a worktree (via `parseWorktree`).
+`snapshot` is a commit of the exact tree the verifier will judge: HEAD plus uncommitted and untracked non-ignored files, built in a temporary git index under a 5 s timeout. It is kept by a local ref `refs/harness/verified/<sha>` and changes no branch, index, working tree, or other ref. A prompt with no worktree line gets no `worktree`, `head`, or `snapshot`: the spawn never falls back to the parent's cwd. A non-git folder or any git failure or timeout records the spawn without a snapshot and never blocks it. `refs/harness/verified/*` are local objects and refs: a `git push --mirror` would publish them.
 
 Implementation: `harness/src/eval/self.ts`, wired in `harness/src/mcp/query.ts` and `harness/src/mcp/agent.ts`.
 Verify with `cd harness && bun /tmp/opencode/self-eval-check.ts`.
@@ -252,7 +272,7 @@ How it works:
 
 - **All subagents tracked (`workers`, `harness/src/policies/worker.ts`, `harness/src/policies/staleworker.ts`):** Every new subagent spawn (`general`, `verifier`, `scout`, `explore`, `babysitter`, `test-writer`, read-only prompts) records a `workers` row with `workers.agent` (migration `019_worker_agent.sql`) and binds its background `worker_session_id`. That gives every subagent the shared worker lifecycle guards: `stale-worker` idle nudges and abort, focus/no-write nudges, `poll-loop` worker exemption, parent `session.end` process cleanup, `wrap_up` live-worker checks, and `worker-runtime` wall-clock nudges (once at 15 min to the worker: `"You have run 15 min. Finish: report what you have, say what is left."`; once at 30 min to the parent with worker ID, agent, model, and elapsed minutes). Code-change contract rules stay `general`-only (and non-read-only): `spawn-acceptance` deny and `HARNESS-CONTRACT` append (`spawn.ts`), worker `inject-coding` (`inject.ts`), git/test-hash baseline capture, and detached `verify` (`startVerify` / `verifyFinishedWorker` in `worker.ts`).
 - **`verify` (`harness/src/proof/verify.ts`):** Resolves the default base from `origin/main` (fallback `origin/HEAD` / `origin/master`), and falls back to that merge-base (`effective_base_sha`) when a recorded base is missing from the repo. Reuses the worktree's provisioned dependencies (`node_modules` at any depth, `.venv*`, and their bin dirs on `PATH`) for the exact commit being verified. Checks test file hashes against base to flag tampered tests unless exact paths are declared under `TESTS-CHANGED:`. Takes the `docs only` green shortcut for `.md`-only diffs only when no acceptance commands are given; when commands are given, it runs them. Runs each acceptance command with a 10-minute timeout, rejects trivial commands (`true`, `echo`) or modified runner configs as `partial`, classifies failures as `infra` (not `red`, never `green`) when every failing command fails only due to a missing tool or module in the verify environment, and stores a digest-checked `bundle` row. When a green verdict has a base commit and a changed non-doc, non-test file, it also runs the caller's non-trivial acceptance commands on a detached `base` worktree (changed tests copied from head, total cap 120 s, `HARNESS_BASE_CHECK_TIMEOUT_MS` overrides the cap for tests); if every one also passes on base, it adds an `old-code check: all N acceptance command(s) also pass...` warning to `known_gaps` and records `did.base_check` (`passes`, `discriminates`, `timeout`, `error`, or `skipped`), never blocking green.
-- **`wrap_up` (`harness/src/policies/wrapup.ts`):** Root sessions only. Refuses while live workers or unkept processes exist. Refuses after a green `worker.verified` row in this session unless a `verifier` subagent was spawned after it (`verifier.spawned`, recorded in `harness/src/policies/table.ts`) or `no_verifier_reason` is given. Runs a Jev outcome check on `proof` (rejects local-only, PR-only, or dev-only claims) and a docs gate against `coding/references/docs.md` (every listed doc must be committed and on origin, unless `no_docs_reason` is given). Closes open workstreams, writes `session.wrapup`, and silences non-safety nudges until the next prompt.
+- **`wrap_up` (`harness/src/policies/wrapup.ts`):** Root sessions only. Refuses while live workers or unkept processes exist. Refuses after a green `worker.verified` row in this session unless a `verifier` subagent was spawned after it (`verifier.spawned`, recorded in `harness/src/policies/table.ts` with the judged worktree, its `head`, and a kept `snapshot` commit under `refs/harness/verified/`) or `no_verifier_reason` is given. Runs a Jev outcome check on `proof` (rejects local-only, PR-only, or dev-only claims) and a docs gate against `coding/references/docs.md` (every listed doc must be committed and on origin, unless `no_docs_reason` is given). Closes open workstreams, writes `session.wrapup`, and silences non-safety nudges until the next prompt.
 - **`stop-finish` (`harness/src/policies/stop.ts`):** Classifies root stops when work appears incomplete and sends back up to `FINISH_NUDGES` = `SENDBACK_CAP` (5) times per phase (reset on a new prompt, answered question, or delivered wake). Skips only after `session.wrapup` in the same turn; a workstream state the agent sets itself (`blocked` or `done`) never skips it, and the `wrapup_nudge` repeats on every done-stop with real work and no `session.wrapup`. Allows with `advise` while a tracked worker is running or a question/approval is pending.
 - **`round-cap` (`harness/src/policies/roundcap.ts`):** Denies a subagent follow-up (`input.sessionID` set) when the worker already has 3 `red` or `partial` verify bundles (`infra` excluded), unless the prompt includes `OVERRIDE-ROUND-CAP: <reason>` (allowed and journaled as `roundcap.override`).
 - **`workstream-cap` (`harness/src/policies/workstreamcap.ts`):** Denies the 9th new `general` / `general-purpose` subagent spawn since the latest `prompt` or `question.answered` journal row in the session. Steering follow-ups (`sessionID` set) and non-general agents (`babysitter`, `verifier`, `ask-claude`, `advisor-astra`, `explore`, `scout`, `test-writer`) are neither counted nor blocked.
@@ -261,6 +281,53 @@ How it works:
 - **Cgroup caps (`harness/src/policies/cgroup.ts`):** Places agent sessions under `<user-manager>/harness-agents/harness-<pid>/`. Machine parent budget: `(nproc - 2)` cores, 80% `MemTotal`, 8192 pids. Per-session cap: fair CPU share (no `cpu.max`), 8 GiB `memory.max`, 4096 `pids.max`. Falls back to flat 2-core / 6 GiB / 512-pid caps if the parent group cannot be created.
 - **Janitor (`harness/src/policies/janitor.ts`):** Kills test/build runs (`vitest`, `jest`, `esbuild`, `webpack`, `tsc`, `pytest`) in live session trees at 60 s tree CPU time or 10 min wall time, orphaned test/build runs past 10 min wall time, and orphaned dev servers (`vite`, `nodemon`, `playwright-mcp`) past 30 min wall time. Skips `keep_process` trees and harness scripts.
 - **Process lifecycle (`harness/src/policies/processes.ts`, `harness/src/ledger/killaudit.ts`):** Unkept session processes and background worker processes are terminated on `session.end`. `keep_process(keep=true)` exempts a PID and records it for the handoff; kills are audited via `killaudit.ts`.
+
+### Retry trial (`HARNESS_RETRY_TRIAL`)
+
+When a general worker's verify verdict is `red` or `partial`, the harness assigns a retry arm so we can measure whether a fresh worker beats a follow-up (2026-12-29).
+`harness/src/proof/retry-trial.ts` picks the arm from a stable hash of the worker id (about 50/50). `harness/src/proof/run-verify.ts` delivers it.
+
+| Arm | Message to the parent |
+| --- | --- |
+| `same` | Today's message, unchanged |
+| `fresh` | Today's message plus: do not follow up that session; spawn a new general worker in the same worktree with the failing command output and a one-line diagnosis, and put `RETRY_OF: <worker id>` in its prompt |
+
+Green and `infra` verdicts get no arm. A retry worker (`workers.retry_of_worker_id` set) gets `same`, so fresh chains never form.
+Each assignment appends one `retry.arm` journal row on the parent session with `data = {workerId, arm}`. A journal error never blocks delivery.
+Set `HARNESS_RETRY_TRIAL=off` to disable the trial: no arm, no instruction, no `retry.arm` row.
+
+A worker gets one arm only. The retry is a new worker with `retry_of_worker_id` set (the `fresh` path), or a
+follow-up that verifies the same worker again (the `same` path). The first `worker.verified` row after the arm is
+the failed verdict itself, so the query skips it. `retried` counts arms with a retry of either kind. `green`
+counts those whose last retry verdict is green.
+
+```bash
+sqlite3 -readonly -safe ~/.local/state/harness/ledger.db "
+with arms as (
+  select seq, json_extract(data_json, '$.arm') arm, json_extract(data_json, '$.workerId') w
+  from journal where event = 'retry.arm'
+   -- a retry worker is always 'same' without a random draw, so it is not part of the comparison
+   and json_extract(data_json, '$.workerId') not in (select id from workers where retry_of_worker_id is not null)
+), seen as (
+  select a.w, v.seq, json_extract(v.data_json, '$.verdict') verdict,
+         row_number() over (partition by a.w order by v.seq) n
+  from arms a join journal v on v.event = 'worker.verified' and v.seq > a.seq
+   and json_extract(v.data_json, '$.workerId') = a.w
+), retries as (
+  select w, seq, verdict from seen where n > 1
+  union all
+  select a.w, v.seq, json_extract(v.data_json, '$.verdict')
+  from arms a join workers r on r.retry_of_worker_id = a.w
+  join journal v on v.event = 'worker.verified' and json_extract(v.data_json, '$.workerId') = r.id
+), last as (
+  select w, verdict, max(seq) from retries group by w
+)
+select arm, count(*) assigned, count(last.w) retried, coalesce(sum(last.verdict = 'green'), 0) green
+from arms left join last on last.w = arms.w
+group by arm;"
+```
+
+Verify: `cd harness && bun test tests/verify-base.test.ts tests/worker-pending.test.ts tests/stop-worker.test.ts`.
 
 ## 12. Dashboard (`harness/src/serve/`, `harness/ui/`) and scheduled jobs (`harness/src/jobs/`)
 

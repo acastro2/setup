@@ -14,7 +14,8 @@ import {
 import { bundleFor } from "./bundle.ts"
 import { git, isDocPath, resolveBaseSha } from "./verify.ts"
 
-const MESSAGE = "Verify first: call `verify`; the harness needs a green bundle for this exact commit to land on main."
+const MESSAGE =
+  "Verify first: commit, call `verify`, then push as a separate command. The push needs a green bundle for this exact commit."
 const GH_MESSAGE =
   "Verify first: call `verify` for a green bundle on this exact commit, then push the branch with `git`, or run the exact `gh` command through `approve_command`."
 const MAIN = new Set(["main", "master"])

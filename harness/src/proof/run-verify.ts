@@ -9,6 +9,7 @@ import { seed } from "../ledger/registry.ts"
 import { deliver } from "../waker/deliver.ts"
 import type { HostTool } from "../types.ts"
 import type { Bundle } from "./bundle.ts"
+import { freshRetryInstruction, retryArmFor, type RetryArm } from "./retry-trial.ts"
 import { TEST_GLOBS, verify } from "./verify.ts"
 
 export function parseWorkerAcceptance(raw: string | null): { commands: string[]; testsIntended: string[] } {
@@ -34,6 +35,8 @@ interface Worker {
   worktree_id: string | null
   base_sha: string | null
   acceptance: string | null
+  agent: string | null
+  retry_of_worker_id: string | null
 }
 
 // Short verdict summary for the parent: who, verdict, head, acceptance result, bundle, known gaps,
@@ -78,7 +81,7 @@ export const VERIFIER_NEXT =
 export async function runVerify(db: Database, workerId: string, cwdArg?: string): Promise<void> {
   const w = db
     .query(
-      "select id, parent_session_id, worker_session_id, worktree_id, base_sha, acceptance from workers where id = ?",
+      "select id, parent_session_id, worker_session_id, worktree_id, base_sha, acceptance, agent, retry_of_worker_id from workers where id = ?",
     )
     .get(workerId) as Worker | null
   if (!w) throw new Error(`unknown worker: ${workerId}`)
@@ -95,6 +98,7 @@ export async function runVerify(db: Database, workerId: string, cwdArg?: string)
   let text: string
   let data: Record<string, unknown>
   let outcome: string
+  let arm: RetryArm | null = null
   try {
     const parsed = parseWorkerAcceptance(w.acceptance)
     const b = await verify(db, {
@@ -109,6 +113,8 @@ export async function runVerify(db: Database, workerId: string, cwdArg?: string)
     })
     text = summaryOf(w.id, b)
     outcome = b.verdict
+    arm = retryArmFor(db, w, b.verdict)
+    if (arm === "fresh") text += "\n" + freshRetryInstruction(w.id)
     data = { workerId: w.id, bundleId: b.id, verdict: b.verdict, head_sha: b.headSha }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -130,6 +136,13 @@ export async function runVerify(db: Database, workerId: string, cwdArg?: string)
       }
     } catch {
       // metrics stamping must never break verify
+    }
+  }
+  if (arm) {
+    try {
+      append(db, { session_id: w.parent_session_id, event: "retry.arm", data: { workerId: w.id, arm } })
+    } catch {
+      // trial bookkeeping must never block the verdict message
     }
   }
   await deliver(db, { session: w.parent_session_id, tool, text, kind: "worker.verified" })
