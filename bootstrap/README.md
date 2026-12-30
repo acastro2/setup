@@ -285,7 +285,7 @@ den never enables Developer Tools mode, never calls `tccutil`, and never edits t
 | `DEN_TOUCHID_SUDO` | Touch ID for sudo |
 | `DEN_REX` | the Rex app, its skill, Rex Agent Restore, VM Rex config and upgrades |
 | `DEN_AGENTS` | the agent CLIs: a list (`opencode claude cortex`), or `0` to turn the phase off |
-| `DEN_OPENCODE_WEB` | the OpenCode web UI on the tailnet |
+| `DEN_OPENCODE_WEB` | the OpenCode web UI on the tailnet (it listens on `127.0.0.1`; `tailscale serve` forwards the tailnet port, so OpenCode starts with Tailscale off) |
 | `DEN_VM` | the agent VM and its login agent |
 | `DEN_BROWSE_TUNNEL` | VM agents driving the Mac browser |
 | `DEN_NIGHTLY` | the 04:00 nightly update agent (macOS LaunchAgent / EC2 systemd timer; `0` disables it) |

@@ -48,14 +48,9 @@ phase_opencode_web() {
 
   set_service password "$pw"
 
-  if command -v tailscale >/dev/null 2>&1; then
-    ip=$(tailscale ip -4 2>/dev/null | head -n 1 || true) || ip=""
-  fi
-  if [ -n "$ip" ]; then
-    set_service hostname "$ip"
-  else
-    ui_warn "Tailscale is not running; the web server stays on localhost"
-  fi
+  # Never bind to the Tailscale IP: it does not exist while Tailscale is
+  # stopped, so opencode cannot start, and it reports "port already in use".
+  set_service hostname 127.0.0.1
   if [ -n "$port" ]; then
     set_service port "$port"
   else
@@ -67,6 +62,19 @@ phase_opencode_web() {
       ui_ok "started the OpenCode service"
     else
       ui_warn "the OpenCode service did not start"
+    fi
+  fi
+
+  # Tailscale forwards its own IP to localhost, so the phone URL stays the same.
+  # --bg saves the forward, so it comes back after a restart.
+  if [ -n "$port" ] && command -v tailscale >/dev/null 2>&1; then
+    if ! tailscale status >/dev/null 2>&1; then
+      ui_warn "Tailscale is not running, so phone access was not checked; start it, then run den up --only=opencode-web"
+    elif tailscale serve --bg --tcp="$port" "tcp://127.0.0.1:$port" </dev/null >/dev/null 2>&1; then
+      ip=$(tailscale ip -4 2>/dev/null | head -n 1 || true) || ip=""
+      ui_ok "tailnet access: http://$ip:$port"
+    else
+      ui_warn "tailscale serve could not forward port $port; OpenCode works on this Mac only"
     fi
   fi
 
