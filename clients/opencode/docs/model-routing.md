@@ -18,7 +18,7 @@ flowchart TD
   C -->|other L2-L3, docs, discovery, default| G[Helium High]
   N -->|L4-L5 bugfix retry fails| NH[Neon High]
   G -->|Cursor down or errors, OpenCode Go| M[Muse Ember 1.1 high]
-  H & N & T -->|Cursor down or errors| D[DeepSeek v4.1 Flash high or max]
+  H & N & T -->|Cursor down or errors| D[DeepSeek v4.1 Flash high; max only if listed and high failed]
 ```
 
 ## One config, two machines
@@ -77,8 +77,8 @@ OPENCODE_PROFILE=home opencode --standalone debug agents
 | Cheap on OpenCode Go | `opencode-go/muse-ember-1.1#high` | The cheap lane and Helium-pinned subagents on OpenCode Go (single personal account used on both work and home machines), or whenever Cursor is unavailable | `AGENTS.md`, `plugins/provider-profile.ts`, `opencode.jsonc` |
 | Strong: initial | `cursor/gemini-4-neon#Medium` | Bugfixes, L4 to L5 multi-file features, behavior changes in auth, money, data, or security, IaC that changes resources, behavior, or prod risk, security audits, debugging, and retries after Haiku or Helium fail. Mechanical edits (dead-code deletes, renames, formatting, comments) stay in Cheap or inline even in those areas | `opencode.jsonc` |
 | Strong: retry | `cursor/gemini-4-neon#High` | Only on retry after `#Medium` fails an L4 to L5 bugfix | `AGENTS.md` |
-| Fallback: other lanes and roles | `opencode-go/deepseek-v4.1-flash#high` | On OpenCode Go (single personal account on both machines) when a `cursor/*` model is missing or fails, or when `claude-agent` is inactive at home | `plugins/provider-profile.ts`, `opencode.jsonc` |
-| Fallback: `#max` | `opencode-go/deepseek-v4.1-flash#max` | Only when `#high` fails to deliver, or as fallback for `smart` | `agents/smart.md` |
+| Fallback: other lanes and roles | `opencode-go/deepseek-v4.1-flash#high` | On OpenCode Go (single personal account on both machines) when a `cursor/*` model is missing or fails, or when `claude-agent` is inactive at home. At work when Cursor is missing or fails, check the local model catalog first and use `opencode-go/muse-ember-1.1#high` for cheap/Helium lanes and `babysitter`, or `opencode-go/deepseek-v4.1-flash#high` for strong lanes, `verifier`, `test-writer`, `advisor`, `blog_writer`, and `smart` | `plugins/provider-profile.ts`, `opencode.jsonc` |
+| Fallback: `#max` | `opencode-go/deepseek-v4.1-flash#max` | Only when `#high` fails to deliver, the local model catalog lists `#max`, and the call is an explicit work dispatch; never pass `#max` blind, and never substitute personal Claude automatically | `agents/smart.md` |
 | Spec test author | `cursor/claude-sonnet-5-5#High` | `test-writer`, when `coding` part 3 allows a test | `agents/test-writer.md` |
 | Independent verifier | `cursor/claude-sonnet-5-5#Medium` | `verifier`, after a green builder verdict except L1 trivial | `agents/verifier.md` |
 | Adversarial advisor panel | `ask-claude` + `advisor-astra` | Hard unresolved choices; `ask-claude` uses `cursor/gemini-helium#High` (or `opencode-go/muse-ember-1.1#high` at home) to relay to Opus, `advisor-astra` uses `github-copilot/gpt-6.3-astra#high` | `agents/ask-claude.md`, `plugins/provider-profile.ts`, `opencode.jsonc` |
@@ -104,6 +104,7 @@ Cursor models draw on the flat-rate Cursor plan instead of billing Opus tokens. 
 - **Child worker lane cap via `spawn-lane`:** a `general` worker may start its own subagents only on `cursor/claude-haiku-5-5#High`, `cursor/gemini-helium#High`, `opencode-go/muse-ember-1.1#high` when Cursor is unavailable, or `opencode-go/deepseek-v4.1-flash#high` as the non-cheap fallback, and only for files in its own allowlist.
 - **Muse Ember 1.1 is Responses-only on OpenCode Go:** its catalog model uses `openai-responses`. `cursor-opencode-provider` 0.10.0 adds Cursor-only request options (`opencodeCompaction`, `opencodeHostAgent`, `opencodeSessionEditsDenied`) to every provider, and Responses rejects them. `plugin-extras/cursor-options-scope` strips those options for non-Cursor providers and is listed after `cursor-opencode-provider` in `opencode.jsonc`. Remove it when an npm release includes `oakimov/cursor-opencode-provider#307`. Verify: `opencode run --standalone --model 'opencode-go/muse-ember-1.1#high' "Reply with exactly OK"`.
 - **Say why in one line:** state the effort variant you picked and why on every worker call, and state when you fell back to Muse Ember or DeepSeek and why.
+- **Explicit model dispatch checks the local catalog first:** before an explicit `model` override, confirm the exact model ID and effort variant exist in the local model catalog. Never pass a blind `#max` on OpenCode Go DeepSeek; use `#max` only when the catalog lists it and `#high` failed to deliver. Never switch to a personal Claude model automatically.
 
 ## What not to do and why
 
