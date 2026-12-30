@@ -1,6 +1,6 @@
 # Compaction and model windows
 
-Sessions compact at OpenCode's native point: 85% of the model's window. We pin a window only where a provider reports the wrong one. The verifier runs on `cursor/claude-sonnet-5-5#Medium` (`claude-agent/sonnet#medium` in the home profile via `plugins/provider-profile.ts`).
+Sessions compact at OpenCode's native point: 85% of the model's window. We pin a window only where a provider reports the wrong one. The verifier runs on the `verifier` role in `plugins/provider-profile.ts`: `cursor/claude-sonnet-5-5#Medium` at work, `openai/gpt-6.3-astra#medium` at home.
 
 Set on 2026-12-17. Commits: `8210f7c` (compaction), `af011d8` (verifier).
 
@@ -29,9 +29,9 @@ Cost note: Sonnet 5.5 and Opus 5.5 have no long-context price tier. Cost grows l
 
 ## Verifier model
 
-`agents/verifier.md` pins `cursor/claude-sonnet-5-5#Medium` on work (`plugins/provider-profile.ts` overrides it to `claude-agent/sonnet#medium` at home when `claude-agent` is active, or `opencode-go/deepseek-v4.1-flash#high` otherwise).
+`agents/verifier.md` keeps `cursor/claude-sonnet-5-5#Medium` as its fallback pin; the `verifier` role in `plugins/provider-profile.ts` sets `cursor/claude-sonnet-5-5#Medium` on work and `openai/gpt-6.3-astra#medium` at home.
 
-- `opencode-go/deepseek-v4.1-flash` ships in the catalog with package `openai/responses`, which the opencode-go gateway rejects on the first request (`opencodeCompaction: requires a native Responses target`). The `providers.opencode-go.models.deepseek-v4.1-flash` block in `opencode.jsonc` overrides its package to `openai-compatible`; the model works again at $0.15 / $0.60 per M tokens (half of `-fast`, $0.30 / $1.20). Verified 2026-12-17 with a one-word `opencode run` (`OK`). `verifier` stays on `cursor/claude-sonnet-5-5#Medium` on work and `claude-agent/sonnet#medium` at home.
+- `opencode-go/deepseek-v4.1-flash` ships in the catalog with package `openai/responses`, which the opencode-go gateway rejects on the first request (`opencodeCompaction: requires a native Responses target`). The `providers.opencode-go.models.deepseek-v4.1-flash` block in `opencode.jsonc` overrides its package to `openai-compatible`; the model works again at $0.15 / $0.60 per M tokens (half of `-fast`, $0.30 / $1.20). Verified 2026-12-17 with a one-word `opencode run` (`OK`). `verifier` stays on the `verifier` role: `cursor/claude-sonnet-5-5#Medium` on work and `openai/gpt-6.3-astra#medium` at home.
 - An `agent.verifier.model` key in `opencode.jsonc` does not override the frontmatter. Change the `.md` file.
 
 ## Verify

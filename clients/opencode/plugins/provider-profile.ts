@@ -36,6 +36,73 @@ async function isActive(ctx: any, id: string): Promise<boolean> {
 
 const WORK_PERSONAL_ALIASES = ["opus-personal", "sonnet-personal", "fable-personal", "haiku-personal"]
 
+// One editable work/home role map. Change a model here, not in prompts.
+export const ROLE_MAP = {
+  manual: { work: "cursor/claude-haiku-5-5#High", home: "opencode-go/muse-ember-1.1#high", agents: ["babysitter"] },
+  workhorse: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["general"] },
+  strong: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["blog_writer"] },
+  smart: { work: "cursor/gemini-4-neon#High", home: "openai/gpt-6.3-astra#high", agents: ["smart"] },
+  scout: { work: "cursor/gemini-helium#High", home: "opencode-go/muse-ember-1.1#high", agents: ["scout"] },
+  verifier: { work: "cursor/claude-sonnet-5-5#Medium", home: "openai/gpt-6.3-astra#medium", agents: ["verifier"] },
+} satisfies Record<string, { work: string; home: string; agents: string[] }>
+
+type ProfileName = "work" | "home"
+
+const variantIds = (m: any) =>
+  (m?.variants ?? []).map((v: any) => (typeof v === "string" ? v : v?.id)).filter(Boolean)
+const activeModel = (m: any) =>
+  Boolean(m) && (m.status ?? "active") === "active" && m.enabled !== false
+
+// Some work accounts list only cursor/gemini-4-neon-1m (no effort variants) and
+// not cursor/gemini-4-neon. Keep Neon pins on the same provider then, with no
+// effort; never substitute another provider and never touch explicit non-Neon pins.
+const isNeon = (ref: any) => {
+  if (ref?.providerID !== "cursor") return false
+  const id = ref?.id ?? ref?.modelID
+  if (id === "gemini-4-neon") return true
+  return id === "gemini-4-neon-1m" && ref?.variant != null
+}
+
+async function readCatalog(ctx: any) {
+  try {
+    const res = await ctx.model.list?.()
+    return Array.isArray(res) ? res : res?.data ?? []
+  } catch {
+    return []
+  }
+}
+
+// Resolve a role ref against the local catalog on the same provider only:
+// match the model id (exact, else same family spelling such as -1m) and the
+// variant casing. If the matched model has no effort variants, drop the effort.
+function resolveRoleRef(ref: string, catalog: any[]): ModelRef {
+  const wanted = parseModel(ref)
+  const family = (id: string) => id.toLowerCase().replace(/-1m$/, "")
+  const pool = catalog.filter((m: any) => m?.providerID === wanted.providerID && activeModel(m))
+  const exact = pool.find((m: any) => (m.id ?? m.modelID)?.toLowerCase() === wanted.id.toLowerCase())
+  const picked =
+    exact ?? pool.find((m: any) => family(m.id ?? m.modelID ?? "") === family(wanted.id))
+  if (!picked) return wanted
+  const out: ModelRef = { providerID: wanted.providerID, id: picked.id ?? picked.modelID }
+  if (!wanted.variant) return out
+  const variants = variantIds(picked) as string[]
+  const match =
+    variants.find((v) => v === wanted.variant) ??
+    variants.find((v) => v.toLowerCase() === wanted.variant!.toLowerCase())
+  if (match) out.variant = match
+  else if (variants.length > 0) out.variant = wanted.variant
+  return out
+}
+
+function roleOverrides(profile: ProfileName, catalog: any[]): Record<string, ModelRef> {
+  const out: Record<string, ModelRef> = {}
+  for (const role of Object.values(ROLE_MAP)) {
+    const ref = resolveRoleRef(role[profile], catalog)
+    for (const agent of role.agents) out[agent] = { ...ref }
+  }
+  return out
+}
+
 export default {
   id: "provider-profile",
   async setup(ctx: any) {
@@ -94,27 +161,6 @@ export default {
         cleanups.push(() => controller.abort())
       }
 
-      // Some work accounts list only cursor/gemini-4-neon-1m (no effort variants) and
-      // not cursor/gemini-4-neon. Keep Neon pins on the same provider then, with no
-      // effort; never substitute another provider and never touch explicit non-Neon pins.
-      const isNeon = (ref: any) => {
-        if (ref?.providerID !== "cursor") return false
-        const id = ref?.id ?? ref?.modelID
-        if (id === "gemini-4-neon") return true
-        return id === "gemini-4-neon-1m" && ref?.variant != null
-      }
-      const variantIds = (m: any) =>
-        (m?.variants ?? []).map((v: any) => (typeof v === "string" ? v : v?.id)).filter(Boolean)
-      const activeModel = (m: any) =>
-        Boolean(m) && (m.status ?? "active") === "active" && m.enabled !== false
-      const readCatalog = async () => {
-        try {
-          const res = await ctx.model.list?.()
-          return Array.isArray(res) ? res : res?.data ?? []
-        } catch {
-          return []
-        }
-      }
       const readAgents = async () => {
         try {
           const res = await ctx.agent.list?.()
@@ -130,19 +176,23 @@ export default {
           return undefined
         }
       }
-      const catalogMode = async () => {
-        const list = await readCatalog()
+      const catalogMode = (list: any[]) => {
         const cursor = list.filter((m: any) => m?.providerID === "cursor" && activeModel(m))
-        const exact = cursor.find((m: any) => m.id === "gemini-4-neon")
-        if (exact) return "exact"
+        if (cursor.find((m: any) => m.id === "gemini-4-neon")) return "exact"
         const oneM = cursor.find((m: any) => m.id === "gemini-4-neon-1m")
-        if (oneM && variantIds(oneM).length === 0) return "oneM"
-        return "none"
+        return oneM && variantIds(oneM).length === 0 ? "oneM" : "none"
       }
-      const rewriteAgent = (editor: any) => {
-        for (const listed of editor.list?.() ?? []) {
-          const agent = editor.get?.(listed?.id) ?? listed
-          if (isNeon(agent?.model)) agent.model = { providerID: "cursor", id: "gemini-4-neon-1m" }
+      const applyWorkAgents = (roles: Record<string, ModelRef>, mode: string) => (editor: any) => {
+        for (const [id, ref] of Object.entries(roles)) {
+          const agent = editor.get?.(id)
+          if (!agent) continue
+          agent.model = { ...ref }
+        }
+        if (mode === "oneM") {
+          for (const listed of editor.list?.() ?? []) {
+            const agent = editor.get?.(listed?.id) ?? listed
+            if (isNeon(agent?.model)) agent.model = { providerID: "cursor", id: "gemini-4-neon-1m" }
+          }
         }
       }
       const rewriteDefault = (editor: any) => {
@@ -150,33 +200,35 @@ export default {
       }
       let agentSub: any
       let modelSub: any
-      const syncNeon = async () => {
-        const mode = await catalogMode()
-        if (mode !== "oneM") {
-          if (agentSub) {
-            await agentSub.dispose?.()
-            agentSub = undefined
-          }
-          if (modelSub) {
-            await modelSub.dispose?.()
-            modelSub = undefined
-          }
-          return
-        }
+      let registered: { mode: string; roles: Record<string, ModelRef> } | undefined
+      const syncWork = async () => {
+        const catalog = await readCatalog(ctx)
+        const mode = catalogMode(catalog)
+        const roles = roleOverrides("work", catalog)
         const agents = await readAgents()
-        const agentsWrong = agents.some((a: any) => isNeon(a?.model))
-        if (!agentSub || agentsWrong) {
+        const agentsWrong = agents.some((a: any) => {
+          if (roles[a?.id] && !sameModel(a.model, roles[a.id])) return true
+          return mode === "oneM" && isNeon(a?.model)
+        })
+        const changed = !registered || registered.mode !== mode || JSON.stringify(registered.roles) !== JSON.stringify(roles)
+        if (!agentSub || agentsWrong || changed) {
           await agentSub?.dispose?.()
-          agentSub = await ctx.agent.transform(rewriteAgent)
+          agentSub = await ctx.agent.transform(applyWorkAgents(roles, mode))
+          registered = { mode, roles }
         }
-        if (!modelSub || agentsWrong || isNeon(await readDefault())) {
-          await modelSub?.dispose?.()
-          modelSub = await ctx.model.transform(rewriteDefault)
+        if (mode === "oneM") {
+          if (!modelSub || agentsWrong || isNeon(await readDefault())) {
+            await modelSub?.dispose?.()
+            modelSub = await ctx.model.transform(rewriteDefault)
+          }
+        } else if (modelSub) {
+          await modelSub.dispose?.()
+          modelSub = undefined
         }
       }
       let syncChain: Promise<void> = Promise.resolve()
       const scheduleSync = () => {
-        syncChain = syncChain.then(syncNeon, syncNeon)
+        syncChain = syncChain.then(syncWork, syncWork)
         return syncChain
       }
       if (typeof ctx.event?.subscribe === "function") {
@@ -213,24 +265,22 @@ export default {
     const claudeOrDeepseek = (claudeRef: string) =>
       claude ? claudeRef : "opencode-go/deepseek-v4.1-flash#high"
 
-    const overrides: Record<string, string> = {
+    const roleRefs = roleOverrides("home", await readCatalog(ctx))
+    const homeRefs: Record<string, string> = {
       build: claudeOrDeepseek("claude-agent/sonnet#high"),
-      general: "opencode-go/muse-ember-1.1#high",
       explore: "opencode-go/muse-ember-1.1#high",
-      scout: "opencode-go/muse-ember-1.1#high",
       archeologist: "opencode-go/muse-ember-1.1#high",
       gh_issue_creator: "opencode-go/muse-ember-1.1#high",
       sharepoint: "opencode-go/muse-ember-1.1#high",
       ad_dns_updater: "opencode-go/muse-ember-1.1#high",
       "ask-claude": "opencode-go/muse-ember-1.1#high",
-      babysitter: "opencode-go/muse-ember-1.1#high",
-      blog_writer: "opencode-go/deepseek-v4.1-flash#high",
-      verifier: claudeOrDeepseek("claude-agent/sonnet#medium"),
       "test-writer": claudeOrDeepseek("claude-agent/sonnet#high"),
       advisor: claudeOrDeepseek("claude-agent/sonnet#high"),
-      smart: claudeOrDeepseek("claude-agent/opus#high"),
       ...(copilot ? {} : { "advisor-astra": "opencode-go/deepseek-v4.1-flash#high" }),
     }
+    const overrides: Record<string, ModelRef> = {}
+    for (const [id, ref] of Object.entries(homeRefs)) overrides[id] = parseModel(ref)
+    Object.assign(overrides, roleRefs)
 
     const defaultProvider = claude ? "claude-agent" : "opencode-go"
     const defaultModel = claude ? "sonnet" : "deepseek-v4.1-flash"
@@ -240,7 +290,7 @@ export default {
       for (const [id, ref] of Object.entries(overrides)) {
         const agent = editor.get(id)
         if (!agent) continue
-        agent.model = parseModel(ref)
+        agent.model = { ...ref }
       }
     }
 
@@ -248,7 +298,7 @@ export default {
       try {
         const res = await ctx.agent.list?.()
         const list = Array.isArray(res) ? res : res?.data ?? []
-        return list.some((a: any) => overrides[a?.id] && !sameModel(a.model, parseModel(overrides[a.id])))
+        return list.some((a: any) => overrides[a?.id] && !sameModel(a.model, overrides[a.id]))
       } catch {
         return false
       }

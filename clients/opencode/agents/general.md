@@ -1,7 +1,7 @@
 ---
-description: The one implementation worker, on Gemini Helium through Cursor by default (the parent passes Neon for bugfixes, auth, money, data, IaC and security). Give it a strict contract (objective, file allowlist, acceptance commands, stop conditions). Returns a proof bundle, not a summary. Run 2-5 in parallel only when files do not overlap.
+description: The one implementation worker. The parent passes the active implementation role model (manual, workhorse, or strong) from the role map in plugins/provider-profile.ts; the frontmatter model below is the fallback pin. Give it a strict contract (objective, file allowlist, acceptance commands, stop conditions). Returns a proof bundle, not a summary. Run 2-5 in parallel only when files do not overlap.
 mode: subagent
-model: cursor/gemini-helium#High
+model: cursor/gemini-4-neon#Medium
 ---
 
 You are a builder. The prompt is a contract. Follow it exactly.
