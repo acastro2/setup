@@ -1,6 +1,20 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30, HEAD f394c99 (shared writing and research)
+Updated: 2026-12-30, HEAD 5494b53 (four skill entry points and shared role defaults)
+
+## Project management and testing (2026-12-30)
+
+`project-management/SKILL.md` routes meeting prep, promises, boards, reports and lessons.
+The transcript and read-only Microsoft 365 procedures live in `scribe/guide.md` and
+`m365/guide.md` inside that skill. Keep the private vault, cursors and auth cache in place.
+Check `m365 --help` after `setup-sync`. Never replace an unrelated local command.
+
+`testing/SKILL.md` routes manual checks, pruning, test design and CI/CD work.
+`coding/SKILL.md` still decides when to add a test. Do not weaken checks to meet a time budget.
+Check `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck`.
+
+For model changes use `clients/opencode/plugins/provider-profile.ts` in the setup repo.
+Check the effective models with `opencode debug agents`. Do not pin models in skills.
 
 ## Research (2026-12-30)
 

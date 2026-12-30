@@ -2,16 +2,25 @@
 
 Each file in `commands/` is one OpenCode slash command. The file name is the command name. The body is a prompt, and `$ARGUMENTS` is what you type after the command.
 
-`/research` and `/writing` come from skills. Do not add duplicate command files.
-`/research` handles lookups, grilling, broad searches (50 scouts by default, or `--lanes N`),
-measured loops and offline proposals. `/writing` handles text for other people, not private replies.
+These four commands come from skills. Do not add duplicate command files.
+
+| Skill | What to ask for |
+|---|---|
+| `/writing` | Text for other people, including shared documents, messages, PRs, decks and tickets. Not private notes. |
+| `/research` | Lookups, grilling, broad searches (50 scouts by default, or `--lanes N`), measured loops and offline proposals. |
+| `/project-management` | Meeting prep, transcripts, Microsoft 365 lookups, commitments, boards, Jira, Confluence, reports and lessons. |
+| `/testing` | Test design, manual checks, pruning, and CI/CD audits and improvements. |
+
+The `m365` shell command stays read-only. The model for each role comes from
+`plugins/provider-profile.ts`, not from any skill.
+
+## Command files
 
 | Command | What it does | Calls |
 |---|---|---|
 | `/wrap-up [note]` | Checks that the work is live in prod, then closes the session and shows the overview. | harness `wrap_up` MCP tool |
 | `/status-report [focus]` | Reports done, in progress, live subagents, next, blocked, and why work is not running in parallel. Agents may also call it on their own. | harness `status_report` MCP tool |
 | `/open-chats [--hours N] [--dry-run]` | Opens in-progress OpenCode chats as Rex tabs, waiting chats first. | harness `open_chats` MCP tool |
-| `/desk` | Asks which desk job to run: promises, board, weekly report, lessons, spend. | `desk` skill |
 | `/cc-restore <claude-session-id>` | Restores a Claude Code session as a new resumable OpenCode session and prints its id (primary build agent only). | `~/.config/opencode/scripts/cc_restore.py` |
 
 ## `/wrap-up`

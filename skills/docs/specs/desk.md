@@ -1,4 +1,8 @@
-# Spec: desk, one skill for Alex's three outcomes
+# Desk workflows in project management
+
+Use `/project-management` for the workflows below. This design records the earlier
+`/desk` names. Use the same arguments with `/project-management` and the paths in
+`skills/project-management/SKILL.md`. The `Desk/` vault folder and `desk.py` do not change.
 
 `desk` tracks Alex's promises (both his own and Waiting on delegations), prepares 1:1 and meeting briefs, runs project upkeep, and distills lessons.
 One skill keeps private promises, meeting prep, and org-visible writes in separate references so each run loads only what it needs.
