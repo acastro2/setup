@@ -8,7 +8,7 @@ import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
 import { defaultOpenCodeDbPath } from "../cost/usage.ts"
 import { openLedger } from "../ledger/db.ts"
-import { append } from "../ledger/journal.ts"
+import { append, upsertSession } from "../ledger/journal.ts"
 
 export const RESET_TRIAL_DAYS = 30
 export const RESET_TRIAL_MS = RESET_TRIAL_DAYS * 86_400_000
@@ -63,7 +63,7 @@ export function readRootContextTokens(
       .query(
         `select data from session_message
          where session_id = ? and type = 'assistant'
-         order by time_created desc, rowid desc limit 1`,
+         order by rowid desc limit 1`,
       )
       .get(sessionID) as { data: string } | null
     if (!row?.data) return 0
@@ -125,10 +125,10 @@ function ensureTrialStart(db: Database, now: number): number {
   return now
 }
 
-function pendingWorkerVerdict(db: Database, sessionID: string, afterSeq: number): boolean {
-  const r = db
-    .query("select max(seq) as s from journal where session_id = ? and event = 'worker.verified'")
-    .get(sessionID) as { s: number | null } | null
+function pendingEventAfter(db: Database, sessionID: string, event: string, afterSeq: number): boolean {
+  const r = db.query("select max(seq) as s from journal where session_id = ? and event = ?").get(sessionID, event) as {
+    s: number | null
+  } | null
   return r?.s != null && r.s > afterSeq
 }
 
@@ -150,12 +150,12 @@ export async function checkResetTrial(input: ResetCheckInput): Promise<ResetChec
     const rows = trialRows(db, sessionID)
     const assigned = rows.find((r) => r.event === `${RESET_EVENT}.assigned`)
     let arm: ResetArm
-    let crossingSeq: number
-    let cycle = 1
 
     if (!assigned) {
       if (tokens < RESET_CROSS_THRESHOLD) return { action: "not-crossed", tokens }
       arm = resetArmFor(sessionID)
+      const known = db.query("select 1 as x from sessions where id = ?").get(sessionID)
+      if (!known) upsertSession(db, { id: sessionID, tool: "opencode" })
       const seq = append(db, {
         session_id: sessionID,
         time: now,
@@ -165,61 +165,87 @@ export async function checkResetTrial(input: ResetCheckInput): Promise<ResetChec
       })
       if (arm !== "treat") return { action: "assigned-control", arm, cycle: 1, tokens }
       rows.push({ seq, event: `${RESET_EVENT}.assigned`, data: { arm, tokens, cycle: 1 } })
-      crossingSeq = seq
     } else {
       arm = assigned.data.arm === "treat" ? "treat" : "control"
       if (arm !== "treat") return { action: "control", arm, tokens }
-      cycle = 1 + rows.filter((r) => r.event === `${RESET_EVENT}.completed`).length
-      if (rows.some((r) => r.event === `${RESET_EVENT}.attempt` && Number(r.data.cycle) === cycle)) {
-        return { action: "locked", arm, cycle, tokens }
+    }
+    const assignedRow = rows.find((r) => r.event === `${RESET_EVENT}.assigned`)!
+    const cycle = 1 + rows.filter((r) => r.event === `${RESET_EVENT}.completed`).length
+    if (rows.some((r) => r.event === `${RESET_EVENT}.attempt` && Number(r.data.cycle) === cycle)) {
+      return { action: "locked", arm, cycle, tokens }
+    }
+
+    const crossed = rows.find((r) => r.event === `${RESET_EVENT}.crossed` && Number(r.data.cycle) === cycle)
+    const rearmed = rows.find((r) => r.event === `${RESET_EVENT}.rearmed` && Number(r.data.cycle) === cycle)
+    const stale = rows.find((r) => r.event === `${RESET_EVENT}.stale` && Number(r.data.cycle) === cycle)
+    let crossingSeq: number
+    if (crossed) {
+      crossingSeq = crossed.seq
+    } else if (cycle === 1 && !rearmed && !stale) {
+      if (tokens < RESET_CROSS_THRESHOLD) {
+        append(db, {
+          session_id: sessionID,
+          time: now,
+          event: `${RESET_EVENT}.rearmed`,
+          reason: `context reset trial: cycle ${cycle} below threshold after assignment`,
+          data: { cycle, tokens },
+        })
+        return { action: "rearmed", arm, cycle, tokens }
       }
-      if (cycle === 1) {
-        crossingSeq = assigned.seq
-      } else {
-        const crossed = rows.find((r) => r.event === `${RESET_EVENT}.crossed` && Number(r.data.cycle) === cycle)
-        if (crossed) {
-          crossingSeq = crossed.seq
-        } else {
-          const rearmed = rows.find((r) => r.event === `${RESET_EVENT}.rearmed` && Number(r.data.cycle) === cycle)
-          if (!rearmed) {
-            if (tokens < RESET_CROSS_THRESHOLD) {
-              append(db, {
-                session_id: sessionID,
-                time: now,
-                event: `${RESET_EVENT}.rearmed`,
-                reason: `context reset trial: cycle ${cycle} below threshold after compaction`,
-                data: { cycle, tokens },
-              })
-              return { action: "rearmed", arm, cycle, tokens }
-            }
-            return { action: "awaiting-rearm", arm, cycle, tokens }
-          }
-          if (tokens < RESET_CROSS_THRESHOLD) return { action: "awaiting-cross", arm, cycle, tokens }
-          crossingSeq = append(db, {
+      crossingSeq = assignedRow.seq
+    } else {
+      if (!rearmed) {
+        if (tokens < RESET_CROSS_THRESHOLD) {
+          append(db, {
             session_id: sessionID,
             time: now,
-            event: `${RESET_EVENT}.crossed`,
-            reason: `context reset trial: cycle ${cycle} crossed ${RESET_CROSS_THRESHOLD}`,
-            data: { cycle, tokens, threshold: RESET_CROSS_THRESHOLD },
+            event: `${RESET_EVENT}.rearmed`,
+            reason: `context reset trial: cycle ${cycle} below threshold after compaction`,
+            data: { cycle, tokens },
           })
+          return { action: "rearmed", arm, cycle, tokens }
         }
+        return { action: "awaiting-rearm", arm, cycle, tokens }
       }
+      if (tokens < RESET_CROSS_THRESHOLD) return { action: "awaiting-cross", arm, cycle, tokens }
+      crossingSeq = append(db, {
+        session_id: sessionID,
+        time: now,
+        event: `${RESET_EVENT}.crossed`,
+        reason: `context reset trial: cycle ${cycle} crossed ${RESET_CROSS_THRESHOLD}`,
+        data: { cycle, tokens, threshold: RESET_CROSS_THRESHOLD },
+      })
     }
+    if (tokens < RESET_CROSS_THRESHOLD) return { action: "below-threshold", arm, cycle, tokens }
 
     let trigger: string | null = null
     if (tokens >= RESET_CAP_THRESHOLD) trigger = "cap"
-    else if (input.trigger !== "none") trigger = input.trigger
-    else if (pendingWorkerVerdict(db, sessionID, crossingSeq)) trigger = "verdict"
+    else if (input.trigger === "prompt" || input.trigger === "wrapup" || input.trigger === "verdict") {
+      trigger = input.trigger
+    } else if (pendingEventAfter(db, sessionID, "commit.created", crossingSeq)) {
+      trigger = "commit"
+    } else if (pendingEventAfter(db, sessionID, "worker.verified", crossingSeq)) trigger = "verdict"
     if (!trigger) return { action: "trigger-wait", arm, cycle, tokens }
 
-    append(db, {
-      session_id: sessionID,
-      time: now,
-      event: `${RESET_EVENT}.attempt`,
-      outcome: "request",
-      reason: `context reset trial: ${arm} cycle ${cycle} trigger ${trigger}`,
-      data: { arm, cycle, trigger, tokens, cap: RESET_CAP_THRESHOLD },
-    })
+    const conn = db
+    const claimed = conn
+      .transaction(() => {
+        const fresh = trialRows(conn, sessionID)
+        const freshCycle = 1 + fresh.filter((r) => r.event === `${RESET_EVENT}.completed`).length
+        if (freshCycle !== cycle) return false
+        if (fresh.some((r) => r.event === `${RESET_EVENT}.attempt` && Number(r.data.cycle) === cycle)) return false
+        append(conn, {
+          session_id: sessionID,
+          time: now,
+          event: `${RESET_EVENT}.attempt`,
+          outcome: "request",
+          reason: `context reset trial: ${arm} cycle ${cycle} trigger ${trigger}`,
+          data: { arm, cycle, trigger, tokens, cap: RESET_CAP_THRESHOLD },
+        })
+        return true
+      })
+      .immediate()
+    if (!claimed) return { action: "locked", arm, cycle, tokens }
     try {
       await Promise.resolve(input.compact({ sessionID }))
       return { action: "requested", arm, cycle, tokens, trigger }
@@ -254,7 +280,17 @@ export function noteResetCompactionEnded(sessionID: string, now = Date.now()): R
     if (!assigned || assigned.data.arm !== "treat") return { action: "ignored" }
     const cycle = 1 + rows.filter((r) => r.event === `${RESET_EVENT}.completed`).length
     if (!rows.some((r) => r.event === `${RESET_EVENT}.attempt` && Number(r.data.cycle) === cycle)) {
-      return { action: "no-open-attempt", arm: "treat", cycle }
+      // A native compaction before our request makes the current crossing stale.
+      if (!rows.some((r) => r.event === `${RESET_EVENT}.stale` && Number(r.data.cycle) === cycle)) {
+        append(db, {
+          session_id: sessionID,
+          time: now,
+          event: `${RESET_EVENT}.stale`,
+          reason: `context reset trial: compaction ended before cycle ${cycle} request`,
+          data: { cycle },
+        })
+      }
+      return { action: "stale", arm: "treat", cycle }
     }
     append(db, {
       session_id: sessionID,

@@ -9,7 +9,7 @@ import {
   RESET_TRIAL_DAYS,
   RESET_TRIAL_MS,
 } from "../adapters/reset-trial.ts"
-import { defaultOpenCodeDbPath, readSessionTreeCost } from "../cost/usage.ts"
+import { defaultOpenCodeDbPath } from "../cost/usage.ts"
 import { parseMergedPrFromCommand } from "../jobs/cost.ts"
 
 const round4 = (v: number): number => Math.round(v * 10_000) / 10_000
@@ -36,9 +36,12 @@ export interface ResetTrialRootRow {
   later_root_calls: number
   weighted_tokens_after_assignment: number
   weighted_tokens_per_later_call: number | null
+  tree_weighted_tokens: number
   tree_cost_usd: number | null
+  compaction_cost_usd: number | null
   reported_cash_usd: number | null
   wrapup_at: number | null
+  last_activity_at: number
   elapsed_ms: number
   evidence: ResetEvidence
   merged: boolean
@@ -52,6 +55,7 @@ export interface ResetMissingCoverage {
   no_opencode_session: number
   no_later_calls: number
   missing_tree_cost: number
+  missing_compaction_cost: number
   missing_reported_cash: number
   unknown_evidence: number
   roots_with_missing: number
@@ -71,8 +75,11 @@ export interface ResetArmReport {
   later_root_calls: number
   weighted_tokens_after_assignment: number
   weighted_tokens_per_later_call: number | null
+  tree_weighted_tokens: number
   tree_cost_usd: number
   tree_cost_known_roots: number
+  compaction_cost_usd: number
+  compaction_cost_known_roots: number
   reported_cash_usd: number
   reported_cash_known_roots: number
   elapsed_ms_total: number
@@ -138,6 +145,13 @@ interface OpenCodeTrialData {
   existingRoots: Set<string>
   tokensAfter: Map<string, number>
   callsAfter: Map<string, number>
+  treeWeighted: Map<string, number>
+  treeCost: Map<string, number>
+  treeCostKnown: Set<string>
+  compactionCost: Map<string, number>
+  compactionCostKnown: Set<string>
+  compactionSeen: Set<string>
+  lastMessageAt: Map<string, number>
   verdictByParent: Map<string, { verdict: "PASS" | "FAIL"; time: number }>
 }
 
@@ -150,9 +164,17 @@ function readOpenCodeData(
   const existingRoots = new Set<string>()
   const tokensAfter = new Map<string, number>()
   const callsAfter = new Map<string, number>()
+  const treeWeighted = new Map<string, number>()
+  const treeCost = new Map<string, number>()
+  const treeCostKnown = new Set<string>()
+  const compactionCost = new Map<string, number>()
+  const compactionCostKnown = new Set<string>()
+  const compactionSeen = new Set<string>()
+  const lastMessageAt = new Map<string, number>()
   const verdictByParent = new Map<string, { verdict: "PASS" | "FAIL"; time: number }>()
 
   const rootSet = new Set(rootIds)
+  const children = new Map<string, string[]>()
   const verifierChildren = new Map<string, string[]>()
   try {
     const rows = oc.query("select id, parent_id, agent from session_v2").all() as {
@@ -162,49 +184,93 @@ function readOpenCodeData(
     }[]
     for (const r of rows) {
       if (rootSet.has(r.id)) existingRoots.add(r.id)
-      if (!r.parent_id || r.agent !== "verifier") continue
-      const vList = verifierChildren.get(r.parent_id)
-      if (vList) vList.push(r.id)
-      else verifierChildren.set(r.parent_id, [r.id])
+      if (!r.parent_id) continue
+      const list = children.get(r.parent_id)
+      if (list) list.push(r.id)
+      else children.set(r.parent_id, [r.id])
+      if (r.agent === "verifier") {
+        const vList = verifierChildren.get(r.parent_id)
+        if (vList) vList.push(r.id)
+        else verifierChildren.set(r.parent_id, [r.id])
+      }
     }
   } catch {}
 
+  const sessionToRoot = new Map<string, string>()
+  for (const root of rootIds) {
+    const queue: [string, number][] = [[root, 0]]
+    const seen = new Set<string>()
+    while (queue.length) {
+      const [id, depth] = queue.shift()!
+      if (seen.has(id)) continue
+      seen.add(id)
+      if (!sessionToRoot.has(id)) sessionToRoot.set(id, root)
+      if (depth >= 10) continue
+      for (const c of children.get(id) ?? []) queue.push([c, depth + 1])
+    }
+  }
+  const treeIds = [...sessionToRoot.keys()]
   const minAssigned = Math.min(...rootIds.map((id) => assignedAt.get(id) ?? until))
-  for (let i = 0; i < rootIds.length; i += 400) {
-    const chunk = rootIds.slice(i, i + 400)
+  for (let i = 0; i < treeIds.length; i += 400) {
+    const chunk = treeIds.slice(i, i + 400)
     try {
       const rows = oc
         .query(
-          `select session_id, time_created, data
+          `select session_id, type, time_created, data
            from session_message
-           where type = 'assistant'
+           where type in ('assistant', 'compaction')
              and time_created >= ?
              and time_created <= ?
              and session_id in (${chunk.map(() => "?").join(",")})
            order by time_created asc`,
         )
-        .all(minAssigned, until, ...chunk) as { session_id: string; time_created: number; data: string | null }[]
+        .all(minAssigned, until, ...chunk) as {
+        session_id: string
+        type: string
+        time_created: number
+        data: string | null
+      }[]
       for (const r of rows) {
-        const start = assignedAt.get(r.session_id)
+        const root = sessionToRoot.get(r.session_id)
+        if (!root) continue
+        const start = assignedAt.get(root)
         if (start == null || r.time_created < start) continue
-        callsAfter.set(r.session_id, (callsAfter.get(r.session_id) ?? 0) + 1)
-        if (!r.data) continue
-        let d: any
-        try {
-          d = JSON.parse(r.data)
-        } catch {
-          continue
+        lastMessageAt.set(root, Math.max(lastMessageAt.get(root) ?? 0, r.time_created))
+        let d: any = null
+        if (r.data) {
+          try {
+            d = JSON.parse(r.data)
+          } catch {}
         }
         const tokens = d?.tokens
-        if (!tokens || typeof tokens !== "object") continue
-        const w = weightedTokens({
-          input: nonNeg(tokens.input),
-          output: nonNeg(tokens.output),
-          reasoning: nonNeg(tokens.reasoning),
-          cacheRead: nonNeg(tokens.cache?.read),
-          cacheWrite: nonNeg(tokens.cache?.write),
-        })
-        tokensAfter.set(r.session_id, (tokensAfter.get(r.session_id) ?? 0) + w)
+        let w = 0
+        if (tokens && typeof tokens === "object") {
+          w = weightedTokens({
+            input: nonNeg(tokens.input),
+            output: nonNeg(tokens.output),
+            reasoning: nonNeg(tokens.reasoning),
+            cacheRead: nonNeg(tokens.cache?.read),
+            cacheWrite: nonNeg(tokens.cache?.write),
+          })
+        }
+        if (w) treeWeighted.set(root, (treeWeighted.get(root) ?? 0) + w)
+        if (r.session_id === root && r.type === "assistant") {
+          callsAfter.set(root, (callsAfter.get(root) ?? 0) + 1)
+          if (w) tokensAfter.set(root, (tokensAfter.get(root) ?? 0) + w)
+        }
+        const rawCost = d?.cost
+        const hasCost = typeof rawCost === "number" && Number.isFinite(rawCost) && rawCost >= 0
+        if (hasCost) {
+          treeCost.set(root, (treeCost.get(root) ?? 0) + rawCost)
+          treeCostKnown.add(root)
+        }
+        if (r.type === "compaction") {
+          compactionSeen.add(root)
+          if (hasCost) {
+            compactionCost.set(root, (compactionCost.get(root) ?? 0) + rawCost)
+            compactionCostKnown.add(root)
+          }
+        }
       }
     } catch {}
   }
@@ -231,6 +297,10 @@ function readOpenCodeData(
         .all(...chunk) as { session_id: string; data: string | null; time_created: number | null }[]
       for (const r of rows) {
         if (!r.data) continue
+        const parent = childToParent.get(r.session_id)
+        const start = parent != null ? assignedAt.get(parent) : undefined
+        const time = typeof r.time_created === "number" ? r.time_created : 0
+        if (start == null || time < start || time > until) continue
         let text = ""
         try {
           const parsed = JSON.parse(r.data) as { text?: unknown }
@@ -240,10 +310,7 @@ function readOpenCodeData(
         }
         const verdict = verdictOfText(text)
         if (!verdict) continue
-        lastVerdict.set(r.session_id, {
-          verdict,
-          time: typeof r.time_created === "number" ? r.time_created : 0,
-        })
+        lastVerdict.set(r.session_id, { verdict, time })
       }
     } catch {}
   }
@@ -254,7 +321,19 @@ function readOpenCodeData(
     if (!prev || v.time >= prev.time) verdictByParent.set(parent, v)
   }
 
-  return { existingRoots, tokensAfter, callsAfter, verdictByParent }
+  return {
+    existingRoots,
+    tokensAfter,
+    callsAfter,
+    treeWeighted,
+    treeCost,
+    treeCostKnown,
+    compactionCost,
+    compactionCostKnown,
+    compactionSeen,
+    lastMessageAt,
+    verdictByParent,
+  }
 }
 
 export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, now = Date.now()): ResetTrialReport {
@@ -278,6 +357,7 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
 
   const assignments = new Map<string, { arm: ResetArm; time: number; tokens: number | null }>()
   for (const r of assignmentRows) {
+    if (r.time > observationEnd) continue
     if (assignments.has(r.session_id)) continue
     let arm: ResetArm = "control"
     let tokens: number | null = null
@@ -291,47 +371,65 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
     assignments.set(r.session_id, { arm, time: r.time, tokens })
   }
   const rootsIds = [...assignments.keys()]
+  const assignedAt = new Map<string, number>()
+  for (const [id, a] of assignments) assignedAt.set(id, a.time)
+  const inWindow = (session: string, time: number): boolean => {
+    const start = assignedAt.get(session)
+    return start != null && time >= start && time <= observationEnd
+  }
 
-  const trialRows: { session_id: string; event: string; data_json: string | null }[] = []
+  const trialRows: { session_id: string; event: string; time: number; data_json: string | null }[] = []
   for (let i = 0; i < rootsIds.length; i += 400) {
     const chunk = rootsIds.slice(i, i + 400)
     try {
       trialRows.push(
         ...(db
           .query(
-            `select session_id, event, data_json
+            `select session_id, event, time, data_json
              from journal
              where session_id in (${chunk.map(() => "?").join(",")})
                and event in ('reset.trial.attempt', 'reset.trial.completed', 'reset.trial.failed')
              order by seq asc`,
           )
-          .all(...chunk) as { session_id: string; event: string; data_json: string | null }[]),
+          .all(...chunk) as { session_id: string; event: string; time: number; data_json: string | null }[]),
       )
     } catch {}
   }
 
-  const attemptsByRoot = new Map<string, number[]>()
+  const attemptsByRoot = new Map<string, number>()
   const completionsByRoot = new Map<string, number>()
   const failuresByRoot = new Map<string, number>()
-  const cyclesByRoot = new Map<string, Map<number, number>>()
   for (const r of trialRows) {
-    let cycle = 0
-    if (r.data_json) {
-      try {
-        const d = JSON.parse(r.data_json) as { cycle?: unknown }
-        cycle = typeof d.cycle === "number" && Number.isFinite(d.cycle) ? d.cycle : 0
-      } catch {}
-    }
+    if (!inWindow(r.session_id, r.time)) continue
     if (r.event === "reset.trial.attempt") {
-      attemptsByRoot.set(r.session_id, [...(attemptsByRoot.get(r.session_id) ?? []), cycle])
-      const cycles = cyclesByRoot.get(r.session_id) ?? new Map<number, number>()
-      cycles.set(cycle, (cycles.get(cycle) ?? 0) + 1)
-      cyclesByRoot.set(r.session_id, cycles)
+      attemptsByRoot.set(r.session_id, (attemptsByRoot.get(r.session_id) ?? 0) + 1)
     } else if (r.event === "reset.trial.completed") {
       completionsByRoot.set(r.session_id, (completionsByRoot.get(r.session_id) ?? 0) + 1)
     } else if (r.event === "reset.trial.failed") {
       failuresByRoot.set(r.session_id, (failuresByRoot.get(r.session_id) ?? 0) + 1)
     }
+  }
+
+  const retryArmsByRoot = new Map<string, number>()
+  const activityByRoot = new Map<string, number>()
+  for (let i = 0; i < rootsIds.length; i += 400) {
+    const chunk = rootsIds.slice(i, i + 400)
+    const placeholders = chunk.map(() => "?").join(",")
+    try {
+      const rows = db
+        .query(
+          `select session_id, time, event
+           from journal
+           where session_id in (${placeholders})
+             and time <= ?`,
+        )
+        .all(...chunk, observationEnd) as { session_id: string; time: number; event: string }[]
+      for (const r of rows) {
+        if (!inWindow(r.session_id, r.time)) continue
+        if (r.event === "retry.arm") retryArmsByRoot.set(r.session_id, (retryArmsByRoot.get(r.session_id) ?? 0) + 1)
+        activityByRoot.set(r.session_id, Math.max(activityByRoot.get(r.session_id) ?? 0, r.time))
+      }
+    } catch {}
   }
 
   const wrapupByRoot = new Map<string, { time: number; costUsd: number | null }>()
@@ -350,6 +448,7 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
       .all(...chunk) as { session_id: string; time: number; data_json: string | null }[]
     for (const r of wrapupRows) {
       if (wrapupByRoot.has(r.session_id)) continue
+      if (!inWindow(r.session_id, r.time)) continue
       let costUsd: number | null = null
       if (r.data_json) {
         try {
@@ -377,6 +476,7 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
       verified_json: string | null
     }[]
     for (const r of bundleRows) {
+      if (!inWindow(r.session_id, r.time)) continue
       let dataVerdict: string | null = null
       if (r.data_json) {
         try {
@@ -413,6 +513,7 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
       .all(...chunk) as { session_id: string; event: string; time: number; data_json: string | null }[]
     for (const r of commandRows) {
       if (r.event !== "command.done" || !r.data_json) continue
+      if (!inWindow(r.session_id, r.time)) continue
       let d: Record<string, unknown>
       try {
         d = JSON.parse(r.data_json) as Record<string, unknown>
@@ -430,14 +531,18 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
     }
   }
 
-  const assignedAt = new Map<string, number>()
-  for (const [id, a] of assignments) assignedAt.set(id, a.time)
-
   const oc = openOpenCode(ocPath)
   let ocData: OpenCodeTrialData = {
     existingRoots: new Set(),
     tokensAfter: new Map(),
     callsAfter: new Map(),
+    treeWeighted: new Map(),
+    treeCost: new Map(),
+    treeCostKnown: new Set(),
+    compactionCost: new Map(),
+    compactionCostKnown: new Set(),
+    compactionSeen: new Set(),
+    lastMessageAt: new Map(),
     verdictByParent: new Map(),
   }
   if (oc) {
@@ -474,26 +579,32 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
 
   const rows: ResetTrialRootRow[] = []
   for (const [id, a] of assignments) {
-    const attemptCycles = attemptsByRoot.get(id) ?? []
-    const attempts = attemptCycles.length
+    const attempts = attemptsByRoot.get(id) ?? 0
     const completions = completionsByRoot.get(id) ?? 0
     const failedAttempts = failuresByRoot.get(id) ?? 0
-    let retries = 0
-    for (const count of (cyclesByRoot.get(id) ?? new Map<number, number>()).values()) {
-      if (count > 1) retries += count - 1
-    }
+    const retries = retryArmsByRoot.get(id) ?? 0
     const laterCalls = ocData.callsAfter.get(id) ?? 0
     const weightedAfter = round4(ocData.tokensAfter.get(id) ?? 0)
-    const treeCost = ocPath && existsSync(ocPath) ? readSessionTreeCost(id, ocPath) : null
-    const treeCostUsd = treeCost ? treeCost.total_usd : null
+    const treeWeighted = round4(ocData.treeWeighted.get(id) ?? 0)
+    const treeCostUsd = ocData.treeCostKnown.has(id) ? round4(ocData.treeCost.get(id) ?? 0) : null
+    const compactionCostUsd = ocData.compactionCostKnown.has(id) ? round4(ocData.compactionCost.get(id) ?? 0) : null
     const wrapup = wrapupByRoot.get(id)
     const reportedCash = wrapup?.costUsd ?? null
     const evidence = evidenceFor(id)
+    const lastActivity = Math.max(
+      a.time,
+      activityByRoot.get(id) ?? 0,
+      ocData.lastMessageAt.get(id) ?? 0,
+      wrapup?.time ?? 0,
+    )
     const missing: string[] = []
     if (!oc) missing.push("no_opencode_db")
     else if (!ocData.existingRoots.has(id)) missing.push("no_opencode_session")
     if (laterCalls === 0) missing.push("no_later_calls")
     if (treeCostUsd === null) missing.push("missing_tree_cost")
+    if ((completions > 0 || ocData.compactionSeen.has(id)) && compactionCostUsd === null) {
+      missing.push("missing_compaction_cost")
+    }
     if (reportedCash === null) missing.push("missing_reported_cash")
     if (evidence === "unknown") missing.push("unknown_evidence")
 
@@ -511,10 +622,13 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
       later_root_calls: laterCalls,
       weighted_tokens_after_assignment: weightedAfter,
       weighted_tokens_per_later_call: laterCalls > 0 ? round4(weightedAfter / laterCalls) : null,
+      tree_weighted_tokens: treeWeighted,
       tree_cost_usd: treeCostUsd,
+      compaction_cost_usd: compactionCostUsd,
       reported_cash_usd: reportedCash,
       wrapup_at: wrapup?.time ?? null,
-      elapsed_ms: Math.max(0, observationEnd - a.time),
+      last_activity_at: Math.min(lastActivity, observationEnd),
+      elapsed_ms: Math.max(0, Math.min(lastActivity, observationEnd) - a.time),
       evidence,
       merged: evidence === "merged",
       verified: evidence === "verified",
@@ -530,7 +644,9 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
     const completions = armRows.reduce((acc, r) => acc + r.completions, 0)
     const laterCalls = armRows.reduce((acc, r) => acc + r.later_root_calls, 0)
     const weighted = sum(armRows.map((r) => r.weighted_tokens_after_assignment))
+    const treeTokens = sum(armRows.map((r) => r.tree_weighted_tokens))
     const treeKnown = armRows.filter((r) => r.tree_cost_usd !== null)
+    const compactionKnown = armRows.filter((r) => r.compaction_cost_usd !== null)
     const cashKnown = armRows.filter((r) => r.reported_cash_usd !== null)
     const elapsedTotal = armRows.reduce((acc, r) => acc + r.elapsed_ms, 0)
     const merged = armRows.filter((r) => r.merged).length
@@ -552,8 +668,11 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
       later_root_calls: laterCalls,
       weighted_tokens_after_assignment: weighted,
       weighted_tokens_per_later_call: laterCalls > 0 ? round4(weighted / laterCalls) : null,
+      tree_weighted_tokens: treeTokens,
       tree_cost_usd: sum(treeKnown.map((r) => r.tree_cost_usd!)),
       tree_cost_known_roots: treeKnown.length,
+      compaction_cost_usd: sum(compactionKnown.map((r) => r.compaction_cost_usd!)),
+      compaction_cost_known_roots: compactionKnown.length,
       reported_cash_usd: sum(cashKnown.map((r) => r.reported_cash_usd!)),
       reported_cash_known_roots: cashKnown.length,
       elapsed_ms_total: elapsedTotal,
@@ -569,6 +688,7 @@ export function resetTrialReport(db: Database, opts: ResetTrialReportOpts = {}, 
         no_opencode_session: armRows.filter((r) => r.missing.includes("no_opencode_session")).length,
         no_later_calls: armRows.filter((r) => r.missing.includes("no_later_calls")).length,
         missing_tree_cost: armRows.filter((r) => r.missing.includes("missing_tree_cost")).length,
+        missing_compaction_cost: armRows.filter((r) => r.missing.includes("missing_compaction_cost")).length,
         missing_reported_cash: armRows.filter((r) => r.missing.includes("missing_reported_cash")).length,
         unknown_evidence: unknownEvidence,
         roots_with_missing: armRows.filter((r) => r.missing.length > 0).length,

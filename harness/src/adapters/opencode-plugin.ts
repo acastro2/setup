@@ -247,11 +247,10 @@ export default {
     }
 
     // Context reset trial work is background only: it never delays or changes a hook decision.
-    const resetTriggerFor = (tool: unknown, input: unknown): ResetTrigger => {
-      if (tool === "harness_wrapup") return "wrapup"
-      if (!isShellTool(tool)) return "none"
-      const command = input && typeof input === "object" ? (input as { command?: unknown }).command : undefined
-      return typeof command === "string" && /\bgit\b[^;&|]*\scommit\b/.test(command) ? "commit" : "none"
+    const WRAPUP_TOOLS = new Set(["harness_wrap_up", "harness_wrapup", "wrap_up"])
+    const resetTriggerFor = (e: any): ResetTrigger => {
+      if (e.status === "error" || e.error) return "none"
+      return typeof e.tool === "string" && WRAPUP_TOOLS.has(e.tool) ? "wrapup" : "none"
     }
     const resetTrial = (sessionID: string, trigger: ResetTrigger) => {
       if (!sessionID || typeof ctx.session.compact !== "function") return
@@ -380,7 +379,7 @@ export default {
         })
         if (d.context) texts.push(d.context)
       } catch {}
-      resetTrial(e.sessionID, resetTriggerFor(e.tool, e.input))
+      resetTrial(e.sessionID, resetTriggerFor(e))
       if (!texts.length || !e.result) return
       if (!Array.isArray(e.result.content)) e.result.content = []
       for (const text of texts) e.result.content.push({ type: "text", text })
@@ -402,7 +401,8 @@ export default {
             type !== "session.execution.succeeded" &&
             type !== "session.compaction.ended" &&
             type !== "session.compaction.failed" &&
-            type !== "session.synthetic"
+            type !== "session.synthetic" &&
+            type !== "session.step.ended"
           )
             continue
           // One plugin instance loads per location: only the owner answers.
@@ -426,7 +426,7 @@ export default {
             noteReset(sessionID, false)
             continue
           }
-          if (type === "session.synthetic") {
+          if (type === "session.synthetic" || type === "session.step.ended") {
             resetTrial(sessionID, "none")
             continue
           }
