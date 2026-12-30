@@ -473,7 +473,11 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
           const parsed = JSON.parse(r.verified_json) as { reruns?: unknown }
           if (Array.isArray(parsed?.reruns)) {
             hasCommand = parsed.reruns.some(
-              (x) => x && typeof x === "object" && typeof (x as { command?: unknown }).command === "string" && (x as { command: string }).command.trim() !== "",
+              (x) =>
+                x &&
+                typeof x === "object" &&
+                typeof (x as { command?: unknown }).command === "string" &&
+                (x as { command: string }).command.trim() !== "",
             )
           }
         } catch {}

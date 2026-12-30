@@ -26,7 +26,9 @@ export function retryArmFor(
   // One arm per worker: a follow-up verifies the same row again and must not be assigned again.
   try {
     const armed = db
-      .query("select 1 from journal where session_id = ? and event = 'retry.arm' and json_extract(data_json, '$.workerId') = ?")
+      .query(
+        "select 1 from journal where session_id = ? and event = 'retry.arm' and json_extract(data_json, '$.workerId') = ?",
+      )
       .get(w.parent_session_id, w.id)
     if (armed) return null
   } catch {
