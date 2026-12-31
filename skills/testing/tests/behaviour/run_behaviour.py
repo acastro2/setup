@@ -21,8 +21,11 @@ from claude_stream import final_result, skills_invoked  # noqa: E402
 
 LIVE = Path(__file__).resolve().parents[2]
 EVALS = LIVE / "evals" / "behaviour"
-# Absolute paths need a leading // in Claude Code permission syntax; LIVE already starts with "/".
-DENY = ["--disallowedTools", f"Skill(testing),Read(/{LIVE}/**)"]
+# Absolute paths need a leading // in Claude Code permission syntax; each root already starts with "/".
+ROOTS = [Path.home() / ".agents" / "skills", Path.home() / ".claude" / "skills", LIVE.parent]
+# improve-cicd is the retired route: a stale install there would leak the same content into the baseline.
+SKILLS = ("testing", "improve-cicd")
+DENY = ["--disallowedTools", ",".join([*[f"Skill({s})" for s in SKILLS], *[f"Read(/{r}/{s}/**)" for r in ROOTS for s in SKILLS]])]
 TOOLS = "Skill,Read"
 CONFIGS = ("with_skill", "without_skill")
 

@@ -22,8 +22,10 @@ from claude_stream import final_result, skills_invoked  # noqa: E402
 EVALS = Path(__file__).resolve().parents[2] / "evals" / "behaviour"
 # Deny the live skill twice: the Skill tool, and Read on its folder. A baseline that could not load
 # the skill read the live SKILL.md instead (iteration test-ban-2), which made the comparison meaningless.
-LIVE = Path(__file__).resolve().parents[2]
-DENY = ["--disallowedTools", f"Skill(coding),Skill(testing),Read(/{LIVE}/**),Read(/{LIVE.parent / 'testing'}/**)"]
+# Absolute paths need a leading // in Claude Code permission syntax; each root already starts with "/".
+ROOTS = [Path.home() / ".agents" / "skills", Path.home() / ".claude" / "skills", Path(__file__).resolve().parents[3]]
+SKILLS = ("coding", "testing")
+DENY = ["--disallowedTools", ",".join([*[f"Skill({s})" for s in SKILLS], *[f"Read(/{r}/{s}/**)" for r in ROOTS for s in SKILLS]])]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")

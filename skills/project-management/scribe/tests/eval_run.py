@@ -13,11 +13,13 @@ EVALS = pathlib.Path(__file__).resolve().parent.parent / "evals"
 # No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 MODEL = os.environ.get("ANTHROPIC_MODEL")
 HOME = pathlib.Path.home()
+ROOTS = [HOME / ".agents" / "skills", HOME / ".claude" / "skills", pathlib.Path(__file__).resolve().parents[3]]
+# scribe is the retired route: a stale install there must not load either.
+SKILLS = ("project-management", "scribe")
 # A typed `/scribe` loads the skill as a slash command, which a Skill deny does not block: iteration-1's
 # first baseline read references/voicememos.md (2026-11-12). So the baseline drops the slash and is also
 # denied every read of the skill's files.
-DENY = ["--disallowedTools", "Skill(project-management)",
-        f"Read({HOME}/.claude/skills/project-management/**)", f"Read({HOME}/.agents/skills/project-management/**)"]
+DENY = ["--disallowedTools", *[f"Skill({s})" for s in SKILLS], *[f"Read(/{r}/{s}/**)" for r in ROOTS for s in SKILLS]]
 
 
 def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
@@ -26,7 +28,10 @@ def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
     json.dump({"eval_id": ev["id"], "eval_name": ev["name"], "prompt": ev["prompt"],
                "assertions": [c["text"] for c in ev["checks"]]},
               open(d.parent.parent / "eval_metadata.json", "w"), indent=2)
-    prompt = ev["prompt"] if cfg == "with_skill" else re.sub(r"^/(?:scribe|project-management)\b", "Scribe", ev["prompt"])
+    if cfg == "with_skill":
+        prompt = re.sub(r"^/scribe\b", "/project-management scribe", ev["prompt"])
+    else:
+        prompt = re.sub(r"^/(?:project-management(?:\s+scribe)?|scribe)\b", "Scribe", ev["prompt"])
     cmd = ["claude", "-p", prompt, *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     t0 = time.time()

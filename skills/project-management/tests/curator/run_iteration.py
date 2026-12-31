@@ -10,17 +10,19 @@ Both configs are denied the real ledger (curated.json holds org facts) and this 
 expectations). old_skill is also denied the live skill, and its prompt points at a snapshot of <ref> written
 outside every skill source, so OpenCode never discovers it as a live skill.
 """
-import argparse, json, os, pathlib, shutil, subprocess, time, uuid, concurrent.futures as cf
+import argparse, json, os, pathlib, shutil, subprocess, sys, time, uuid, concurrent.futures as cf
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parents[2]
 REPO = SKILL_DIR.parent
 EVALS = SKILL_DIR / "evals" / "curator"
 # No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 MODEL = os.environ.get("ANTHROPIC_MODEL")
-HOME = str(pathlib.Path.home())
-LIVE = [f"/{HOME}/.agents/skills/project-management", f"/{HOME}/.claude/skills/project-management"]
+ROOTS = [pathlib.Path.home() / ".agents" / "skills", pathlib.Path.home() / ".claude" / "skills", REPO]
+# desk is the retired route: the untracked ledger or a stale install can still be there.
+SKILLS = ("project-management", "desk")
+LIVE = [f"/{r}/{s}" for r in ROOTS for s in SKILLS]
 DENY_BOTH = [x for p in LIVE for x in (f"Read({p}/curated.json)", f"Read({p}/evals/**)")]
-DENY_OLD = ["Skill(project-management)", *[f"Read({p}/**)" for p in LIVE]]
+DENY_OLD = [*[f"Skill({s})" for s in SKILLS], *[f"Read({p}/**)" for p in LIVE]]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")
@@ -37,20 +39,24 @@ FIX = IT / "fixtures"
 shutil.copytree(EVALS / "files", FIX, dirs_exist_ok=True)
 
 # Snapshot the skill at --ref. Only tracked files exist at a ref; the ledger never does.
-SNAP = IT / "old-skill" / "project-management"
-if "old_skill" in a.configs and not SNAP.exists():
+# A new folder per run: a rerun never reuses or removes an earlier snapshot.
+SNAP = IT / "old-skill" / uuid.uuid4().hex / "project-management"
+if "old_skill" in a.configs:
     # A ref from before the consolidation holds the skill under desk/.
     for root in ("project-management/", "desk/"):
         files = subprocess.run(["git", "ls-tree", "-r", "--name-only", a.ref, root],
                                cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
-        if files:
+        if f"{root}SKILL.md" in files:
             break
+    else:
+        sys.exit(f"no skill at ref {a.ref}")
+    SNAP.mkdir(parents=True)
     for f in files:
         if "/evals/" in f or "/tests/" in f:
             continue
         out = SNAP / f.removeprefix(root)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(subprocess.run(["git", "show", f"{a.ref}:{f}"], cwd=REPO, capture_output=True, check=True).stdout)
+        out.write_bytes(subprocess.run(["git", "show", f"{a.ref}:./{f}"], cwd=REPO, capture_output=True, check=True).stdout)
 
 
 def prompt_for(ev, cfg):

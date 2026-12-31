@@ -28,7 +28,6 @@ from claude_stream import final_result, skills_invoked, triggered  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EVALS_DIR = REPO_ROOT / "coding" / "evals" / "manual-test"
-LIVE_CODING = Path("/home/acastro20.guest/.agents/skills/coding")
 THRESHOLD = 0.5
 
 
@@ -89,10 +88,9 @@ def build_config_dir(dest: Path, include_skills: bool) -> None:
 
 def deny_flags() -> list[str]:
     # Absolute paths need a leading // in Claude Code permission syntax; these start with "/".
+    roots = [Path.home() / ".agents" / "skills", Path.home() / ".claude" / "skills", REPO_ROOT]
     read_rules = [
-        f"Read(/{LIVE_CODING}/**)",
-        f"Read(/{LIVE_CODING.with_name('testing')}/**)",
-        f"Read(/{LIVE_CODING.with_name('manual-test')}/**)",
+        *[f"Read(/{r}/{s}/**)" for r in roots for s in ("coding", "testing", "manual-test")],
         f"Read(/{REPO_ROOT}/**)",
     ]
     # Deduplicate while preserving order.
