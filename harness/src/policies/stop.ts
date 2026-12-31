@@ -2,9 +2,11 @@
 import type { Database } from "bun:sqlite"
 import { judge, type ChoiceQuestion, type Question } from "../judgment.ts"
 import { mode } from "../ledger/registry.ts"
+
 import { parse } from "../shell/parse.ts"
 import { turnOf, type Turn } from "../turn.ts"
 import { allow, hit, q1, type Env, type Out } from "./util.ts"
+import { promptContractIssue, strictOutputIssue } from "./contracts.ts"
 import { liveUnkeptProcesses } from "./processes.ts"
 import { hasPendingQuestion, sinceResumeSeq } from "./root.ts"
 import { hasRealWorkThisTurn, LIVE_WORK_MS, ownLiveWork, wrappedThisTurn } from "./wrapup.ts"
@@ -107,6 +109,7 @@ const FINISH_STATE_CHARS = 1500
 const FINISH_MAX_STATE_CHARS = 2500
 const SELF_DO_THRESHOLD = 0.8
 const GOAL_GAP_THRESHOLD = 0.8
+const FINISH_CONFIDENCE_MIN = 0.8
 
 export type FinishClass = "announced" | "wait_own" | "ask_go" | "needs_alex" | "done"
 
@@ -333,9 +336,23 @@ async function finishCheck(c: StopCtx): Promise<Check | null> {
     { timeoutMs: FINISH_TIMEOUT_MS, failFast: true, maxState: FINISH_MAX_STATE_CHARS },
   )
   const clsAns = answers.cls!
-  const cls = (clsAns.choice as FinishClass | undefined) ?? classifyFinishFallback(replyTail)
+  // An actual Jev label drives a send-back only at >= 0.80. Below that, or with an invalid confidence,
+  // the label is unsure and only the independent fallback classification may decide.
+  const confidenceRuleOn = mode(c.env.db, "jev-confidence") !== "off"
+  const clsSure =
+    clsAns.source === "jev" &&
+    !clsAns.invalidConfidence &&
+    typeof clsAns.choice === "string" &&
+    (!confidenceRuleOn || clsAns.value >= FINISH_CONFIDENCE_MIN)
+  const cls = (clsSure ? clsAns.choice : classifyFinishFallback(replyTail)) as FinishClass
   c.data.finish_class = cls
-  c.data.finish_source = clsAns.source
+  c.data.finish_source = clsSure ? "jev" : "fallback"
+  if (clsAns.source === "jev") {
+    c.data.finish_confidence_checked = true
+    c.data.finish_confidence = clsAns.value
+    if (!clsSure) c.data.finish_unsure = true
+    if (clsAns.invalidConfidence) c.data.finish_confidence_invalid = true
+  }
   const goalGap = answers.goal_gap
   if (goalGap) {
     c.data.goal_gap = goalGap.value
@@ -428,6 +445,58 @@ export const STOP_CHECKS: StopCheck[] = [
     (c) => finishCheck(c),
     (c) => !c.worker && !wrappedThisTurn(c.env.db, c.env.ev.session, c.env.turn),
   ),
+  {
+    name: "prompt-contract",
+    rules: ["prompt-contract"],
+    run: (c) => {
+      if (!on(c.env, "prompt-contract")) return []
+      const issue = promptContractIssue(c.env, c.env.ev.visibleText, c.reply)
+      if (!issue) return []
+      c.data.prompt_contract_checked = true
+      c.data.prompt_contract = issue.status
+      if (issue.status === "ok") return []
+      return [
+        {
+          id: "prompt-contract",
+          message:
+            issue.status === "missing"
+              ? "Prompt preview: no visible `Prompt:` line was shown for this substantial request."
+              : "Prompt preview: the visible `Prompt:` line omits short input values from the request.",
+          advise: true,
+          data: { prompt_contract: issue.status, prompt_contract_omitted: issue.omitted },
+        },
+      ]
+    },
+  },
+  {
+    name: "strict-output",
+    rules: ["strict-output"],
+    run: (c) => {
+      if (!on(c.env, "strict-output")) return []
+      const issue = strictOutputIssue(c.env, c.env.ev.visibleText, c.reply)
+      if (!issue) return []
+      c.data.strict_output = issue.status
+      c.data.strict_output_coverage = issue.coverage
+      if (issue.status === "ok") return []
+      const buffered =
+        c.env.ev.buffered === true && issue.coverage === "full" && mode(c.env.db, "strict-output") === "enforce"
+      return [
+        {
+          id: "strict-output",
+          message:
+            issue.status === "invalid"
+              ? "Strict whole-output reply is not one clean value across the visible turn."
+              : "Strict-output coverage unavailable: full visible turn text was not captured.",
+          advise: !buffered,
+          data: {
+            strict_output: issue.status,
+            strict_output_reason: issue.reason,
+            strict_output_coverage: issue.coverage,
+          },
+        },
+      ]
+    },
+  },
 ]
 
 // A rule sends back once per turn, except these, which may repeat up to their count.
@@ -534,13 +603,18 @@ export async function stopChecks(env: Env): Promise<Out> {
     ...data,
     checks: enforced.map((c) => c.id),
     ...Object.assign({}, ...enforced.map((c) => c.data ?? {})),
+    ...Object.assign({}, ...advised.map((c) => c.data ?? {})),
   }
   if (!enforced.length) {
     return allow({
       ruleId: advised[0].id,
       outcome: "advise",
       reason: advised.map((c) => `${c.id}: ${c.message}`).join(" | "),
-      data: { ...data, advised: advised.map((c) => c.id) },
+      data: {
+        ...data,
+        advised: advised.map((c) => c.id),
+        ...Object.assign({}, ...advised.map((c) => c.data ?? {})),
+      },
     })
   }
   const message = enforced.map((c) => `[${c.id}] ${c.message}`).join("\n")

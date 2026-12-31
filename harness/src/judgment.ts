@@ -8,7 +8,13 @@ export interface Answer {
   value: number // noul: probability of yes; choice: confidence
   choice?: string // choice: selected key
   source: "jev" | "fallback"
+  // Telemetry only when Jev returned a choice with a missing, nonnumeric or out-of-range confidence.
+  // Never present on a valid answer; value is 0 so it can never be read as certain.
+  invalidConfidence?: boolean
 }
+
+export const validChoiceConfidence = (c: unknown): c is number =>
+  typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 1
 export interface NoulQuestion {
   type?: "noul"
   q: string
@@ -48,7 +54,7 @@ async function callJev(
   state: string,
   deadline: number,
   maxState = STATE_MAX,
-): Promise<Record<string, { value: number; choice?: string }>> {
+): Promise<Record<string, { value: number; choice?: string; invalidConfidence?: boolean }>> {
   const bin = jevPath()
   verifyJevBinary(bin)
   const child = Bun.spawn([bin], { stdin: "pipe", stdout: "pipe", stderr: "ignore" })
@@ -122,13 +128,15 @@ async function callJev(
       string,
       { noul?: number; choice?: string; confidence?: number }
     >
-    const out: Record<string, { value: number; choice?: string }> = {}
+    const out: Record<string, { value: number; choice?: string; invalidConfidence?: boolean }> = {}
     for (const [id, q] of Object.entries(questions)) {
       const a = answers?.[id]
       if (q.type === "choice") {
         if (typeof a?.choice === "string" && Object.prototype.hasOwnProperty.call(q.criteria, a.choice)) {
           const c = a.confidence
-          out[id] = { value: typeof c === "number" && c >= 0 && c <= 1 ? c : 1, choice: a.choice }
+          out[id] = validChoiceConfidence(c)
+            ? { value: c, choice: a.choice }
+            : { value: 0, choice: a.choice, invalidConfidence: true }
         }
       } else {
         const v = a?.noul
@@ -183,7 +191,7 @@ export async function judge(
         : { value: spec.fallback(summary), source: "fallback" }
   }
 
-  let jev: Record<string, { value: number; choice?: string }> = {}
+  let jev: Record<string, { value: number; choice?: string; invalidConfidence?: boolean }> = {}
   if (ids.length && process.env.HARNESS_JUDGE !== "fallback" && !(opts.failFast && breakerOpen())) {
     const deadline = Date.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS)
     let timer: ReturnType<typeof setTimeout> | undefined

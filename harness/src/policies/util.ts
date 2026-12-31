@@ -55,16 +55,37 @@ export interface Todo {
   status: string
 }
 
+export const isJevTool = (name: string | null | undefined): boolean =>
+  !!name && /^(?:mcp:jev:|jev[_.])?ask_jev$/i.test(name)
+
+function safeShellArg(command: string): string {
+  if (!/\bscout\.ts\b/.test(command)) return command
+  const idx = command.indexOf("scout.ts") + "scout.ts".length
+  const head = command.slice(0, idx)
+  const tail = command.slice(idx).replace(/<<['"]?[A-Za-z_][\w-]*['"]?[\s\S]*$/i, "<<'JSON'\n[scout payload redacted]")
+  if (tail !== command.slice(idx)) return head + tail
+  const stripped = command.replace(/\{[\s\S]*"(?:check|records)"[\s\S]*\}/i, "[scout payload redacted]")
+  return stripped !== command ? stripped : `${head} [scout payload redacted]`
+}
+
 // What a tool row carries in data_json: the waker and the stop checks read these fields.
 export function toolData(ev: HarnessEvent): Record<string, any> {
   const i = (ev.input ?? {}) as Record<string, any>
   const d: Record<string, any> = { tool: ev.toolName }
-  if (ev.toolName === "shell") {
-    d.arg = shortArg(String(i.command ?? ""), 600)
+  if (isJevTool(ev.toolName)) {
+    d.arg = "jev ask_jev [payload redacted]"
+  } else if (ev.toolName === "shell") {
+    d.arg = shortArg(safeShellArg(String(i.command ?? "")), 600)
     if (i.run_in_background === true) d.run_in_background = true
   } else if (typeof i.path === "string") {
     d.path = i.path
     d.arg = i.path
+  } else if (
+    ev.toolName === "subtask" ||
+    (ev.toolName === "subagent" && (!i.agent || String(i.agent).toLowerCase() === "scout"))
+  ) {
+    // A fork or unnamed agent has no role in its tool arguments. It can still carry a scout's records.
+    d.arg = `${i.agent || ev.toolName} [prompt redacted]`
   } else d.arg = shortArg(JSON.stringify(i) ?? "", 160)
   if (Array.isArray(i.todos)) {
     d.todos = i.todos.map((t: any) => ({

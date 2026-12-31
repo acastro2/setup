@@ -2,6 +2,7 @@
 import { grant } from "../ledger/authority.ts"
 import { addWatch } from "../waker/waker.ts"
 import { toolKind } from "../turn.ts"
+import { guardJevRepeat } from "./contracts.ts"
 import { hasPendingQuestion, isWorker } from "./root.ts"
 import { allow, q1, toolData, type Env, type Out } from "./util.ts"
 
@@ -328,6 +329,7 @@ export function afterTool(env: Env): Out {
   const { db, ev } = env
   const base = toolData(ev)
   const kind = toolKind(ev.toolName)
+  const jev = guardJevRepeat(env)
 
   // gh pr create: watch the new PR so the waker can wake this session.
   if (kind === "shell" && !ev.failed && /\bgh\s+pr\s+create\b/.test(String(ev.input?.command ?? ""))) {
@@ -353,5 +355,6 @@ export function afterTool(env: Env): Out {
     return { decision, data: base }
   }
 
+  if (jev) return { ...jev, data: { ...base, ...jev.data } }
   return allow({ data: base })
 }

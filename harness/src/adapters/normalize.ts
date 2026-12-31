@@ -1,3 +1,4 @@
+import { closeSync, fstatSync, lstatSync, openSync, readSync } from "node:fs"
 import type { EventName, HarnessEvent, ToolName } from "../types.ts"
 
 type Obj = Record<string, any>
@@ -149,8 +150,83 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
   if (name === "stop") {
     ev.reply = str(s.last_assistant_message) ?? ""
     ev.stopActive = s.stop_hook_active === true
+    if (s.buffered === true) ev.buffered = true
+    // Subagent stops do not read transcripts; only bounded root Claude turns do.
+    const visible = s.agent_id ? undefined : claudeTurnText(str(s.transcript_path))
+    if (visible) ev.visibleText = visible
   }
   return ev
+}
+
+const TRANSCRIPT_TAIL_BYTES = 512_000
+
+// Visible assistant text after the last real user prompt in a bounded tail of a regular Claude transcript.
+// Tool results, sidechains and non-text blocks are hidden; a missing current prompt yields no coverage.
+function claudeTurnText(path: string | undefined): string | undefined {
+  if (!path) return undefined
+  try {
+    const st = lstatSync(path)
+    if (!st.isFile() || st.size <= 0) return undefined
+    const start = Math.max(0, st.size - TRANSCRIPT_TAIL_BYTES)
+    const fd = openSync(path, "r")
+    let raw = ""
+    try {
+      const cur = fstatSync(fd)
+      const readStart = start > 0 ? start - 1 : 0 // one byte before the tail tells us if start is a line boundary
+      const length = Math.max(0, Math.min(TRANSCRIPT_TAIL_BYTES + (start > 0 ? 1 : 0), cur.size - readStart))
+      if (!length) return undefined
+      const buf = Buffer.alloc(length)
+      readSync(fd, buf, 0, length, readStart)
+      raw = buf.toString("utf8")
+      if (start > 0) {
+        if (raw.startsWith("\r\n")) raw = raw.slice(2)
+        else if (raw.startsWith("\n") || raw.startsWith("\r")) raw = raw.slice(1)
+        else {
+          const nl = raw.indexOf("\n")
+          raw = nl >= 0 ? raw.slice(nl + 1) : ""
+        }
+      }
+    } finally {
+      closeSync(fd)
+    }
+    let lastUser = -1
+    const parsed: any[] = []
+    for (const line of raw.split(/\r?\n/).filter(Boolean)) {
+      let d: any
+      try {
+        d = JSON.parse(line)
+      } catch {
+        // A malformed or truncated line means the visible turn cannot be trusted as complete.
+        return undefined
+      }
+      if (!d || typeof d !== "object") return undefined
+      parsed.push(d)
+      if (d?.isSidechain === true) continue
+      if (d?.type === "user") {
+        const content = d?.message?.content
+        const isReal =
+          typeof content === "string"
+            ? content.trim().length > 0
+            : Array.isArray(content) && content.some((b: any) => b?.type === "text" && typeof b.text === "string")
+        if (isReal) lastUser = parsed.length - 1
+      }
+    }
+    if (lastUser < 0) return undefined
+    const parts: string[] = []
+    for (const d of parsed.slice(lastUser + 1)) {
+      if (!d || d.isSidechain === true || d.type !== "assistant") continue
+      const content = d?.message?.content
+      if (typeof content === "string") {
+        if (content.trim()) parts.push(content)
+        continue
+      }
+      if (!Array.isArray(content)) continue
+      for (const b of content) if (b?.type === "text" && typeof b.text === "string" && b.text.trim()) parts.push(b.text)
+    }
+    return parts.length ? parts.join("\n\n") : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -185,6 +261,9 @@ export function fromOpenCode(name: EventName, data: any): HarnessEvent {
   if (name === "stop") {
     ev.reply = str(d.reply) ?? ""
     ev.stopActive = d.stopActive === true
+    const visible = str(d.visibleText)
+    if (visible !== undefined && visible.length > 0) ev.visibleText = visible
+    if (d.buffered === true) ev.buffered = true
   }
   return ev
 }

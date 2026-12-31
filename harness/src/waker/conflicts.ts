@@ -80,7 +80,7 @@ export async function checkConflicts(
     .all() as Worktree[]
   const results: ConflictResult[] = []
   if (!rows.length) return results
-  const live: Worktree[] = []
+  const live: { w: Worktree; ahead: number | null }[] = []
   const fetchedByRepo = new Map<string, { code: number; stdout: string; stderr: string }>()
   const failedSync = new Map<string, number[]>()
   for (const r of db
@@ -122,10 +122,18 @@ export async function checkConflicts(
       failedSync.set(w.id, v)
       continue
     }
-    live.push(w)
     const mt = await git(["git", "-C", w.path, "merge-tree", "--write-tree", "--name-only", base, "HEAD"])
-    if (mt.code > 1) continue
-    const behind = Number((await git(["git", "-C", w.path, "rev-list", "--count", `HEAD..${base}`])).stdout.trim()) || 0
+    if (mt.code > 1) {
+      live.push({ w, ahead: null })
+      continue
+    }
+    // --left-right --count base...HEAD gives "<behind>\t<ahead>" in one call. A single integer (older
+    // runners) keeps behind but leaves ahead unknown, which stays eligible for overlap alerts.
+    const rl = await git(["git", "-C", w.path, "rev-list", "--left-right", "--count", `${base}...HEAD`])
+    const counts = rl.code === 0 ? /^(\d+)\s+(\d+)$/.exec(rl.stdout.trim()) : null
+    const behind = counts ? Number(counts[1]) : Number(rl.stdout.trim()) || 0
+    const ahead = counts ? Number(counts[2]) : null
+    live.push({ w, ahead })
     let state: ConflictResult["sync_state"] = mt.code === 1 ? "conflict" : behind > 0 ? "behind" : "current"
     const files = mt.code === 1 ? conflictedPaths(mt.stdout) : []
     const res: ConflictResult = { worktree: w.id, sync_state: state, files }
@@ -224,12 +232,28 @@ export async function checkConflicts(
     return overlap
   }
 
+  // A worktree with no unique commits relative to the fetched base and a known clean status (untracked
+  // included) cannot conflict with peers. Unknown, dirty, or ahead stays eligible.
+  const excludedCache = new Map<string, boolean>()
+  const excludedFromOverlap = async (l: { w: Worktree; ahead: number | null }): Promise<boolean> => {
+    if (l.ahead !== 0) return false
+    const cached = excludedCache.get(l.w.id)
+    if (cached !== undefined) return cached
+    const st = await git(["git", "-C", l.w.path, "status", "--porcelain", "--untracked-files=all"])
+    const excluded = st.code === 0 && st.stdout.trim() === ""
+    excludedCache.set(l.w.id, excluded)
+    return excluded
+  }
+
   // D82: two live branches in one repo that cannot merge cleanly.
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
-      const a = live[i]!
-      const b = live[j]!
+      const ai = live[i]!
+      const bj = live[j]!
+      const a = ai.w
+      const b = bj.w
       if (!a.repo || a.repo !== b.repo || !a.branch || !b.branch || a.branch === b.branch) continue
+      if ((await excludedFromOverlap(ai)) || (await excludedFromOverlap(bj))) continue
       const mt = await git(["git", "-C", a.path, "merge-tree", "--write-tree", "--name-only", a.branch, b.branch])
       if (mt.code !== 1) continue
       const files = conflictedPaths(mt.stdout)

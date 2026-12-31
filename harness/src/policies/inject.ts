@@ -4,6 +4,8 @@
 // Claude gets the edit rules on PreToolUse. OpenCode has no before-context channel, so it gets them on that call's tool.after.
 import { mode } from "../ledger/registry.ts"
 import { toolKind } from "../turn.ts"
+import { PROMPTING_TEXT } from "./contracts.ts"
+import { nonRoot } from "./root.ts"
 import { q1, type Env } from "./util.ts"
 
 export interface Injection {
@@ -74,6 +76,11 @@ export function injections(env: Env): Injection[] {
     out.push({ ruleId, text, advise: m === "advise" })
   }
   const edits = toolKind(ev.toolName) === "edit"
+  // Root prompt construction/delegation reminder; workers never get it.
+  const PROMPT_RELEVANT =
+    /\b(?:delegate|delegation|subagent|worker|scout|verifier|brief|briefing|task prompt|write (?:a )?prompt|draft (?:a )?prompt|prompt for|prompt construction|worker contract|HARNESS-CONTRACT)\b/i
+  if (ev.event === "prompt" && !nonRoot(db, ev) && PROMPT_RELEVANT.test(ev.prompt ?? ""))
+    want("inject-prompting", PROMPTING_TEXT)
   // Claude: before the edit. OpenCode: after it.
   const editNow = ev.tool === "claude" ? ev.event === "tool.before" : ev.event === "tool.after"
   if (editNow && ev.toolName !== "skill" && isCodingWorker(env))

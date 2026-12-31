@@ -16,6 +16,7 @@ import { guardNewSurface } from "./newsurface.ts"
 import { guardPagePort } from "./pageport.ts"
 import { guardPoll } from "./poll.ts"
 import { guardPrBody } from "./prbody.ts"
+import { guardJevQuality, guardScoutIsolation } from "./contracts.ts"
 import { guardRoundCap } from "./roundcap.ts"
 import { guardSpawn } from "./spawn.ts"
 import { guardTurnBudget } from "./turnbudget.ts"
@@ -110,10 +111,12 @@ export const GUARDS: Guard[] = [
   },
   { name: "path", kinds: ["edit"], rules: ["ledger-write", "harness-config-write"], pure: true, run: guardPath },
   { name: "new-surface", kinds: ["edit"], rules: ["new-surface"], run: guardNewSurface },
+  { name: "scout-isolation", kinds: ["subagent"], rules: ["scout-isolation"], run: guardScoutIsolation },
   { name: "spawn", kinds: ["subagent"], rules: ["spawn-model", "spawn-lane", "spawn-acceptance"], run: spawn },
   { name: "workstream-cap", kinds: ["subagent"], rules: ["workstream-cap"], run: guardWorkstreamCap },
   { name: "round-cap", kinds: ["subagent"], rules: ["round-cap"], run: guardRoundCap },
   { name: "mcp", kinds: ["harness"], rules: ["mcp-session"], run: guardMcp },
+  { name: "jev-quality", kinds: ["mcp", "other"], rules: ["jev-quality"], run: guardJevQuality },
   { name: "page-port", kinds: ["shell", "browse", "fetch"], rules: ["page-port"], pure: true, run: guardPagePort },
   { name: "push", kinds: ["shell"], rules: ["push-gate"], run: guardPush },
   { name: "pr-body", kinds: ["shell"], rules: ["pr-body"], run: guardPrBody },

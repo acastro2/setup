@@ -57,9 +57,9 @@ flowchart LR
 | `harness/eval-fixtures/` | Labeled guard fixtures (`labeled.jsonl`, `labeled-v2.jsonl`), `reviewed-relaxations.jsonl`, `prices.json` |
 | `harness/tests/` | Bun test files covering guards, ledger, approvals, verify, apply, jobs, roster, and resource limits |
 
-## 4. All 37 rules
+## 4. Rules
 
-`harness/src/ledger/registry.ts` defines the 37 rules seeded into the `rules` table.
+`harness/src/ledger/registry.ts` defines the rules and their default modes.
 
 | Rule ID | Event(s) | Module | Default | What it does | Why |
 | --- | --- | --- | --- | --- | --- |
@@ -82,6 +82,13 @@ flowchart LR
 | `deploy-auto` | `tool.before` | `worktree` | `enforce` | Auto-approves `tf-production` when same-run dev apply passed and prod plan matches dev | Speeds up matching dev-to-prod Terraform rolls |
 | `cleanup-auto` | `tool.before` | `worktree` | `enforce` | Auto-runs proven-safe `branch -D` (merged/pushed) and `worktree remove --force` (clean pushed) | Removes manual approval friction on lossless cleanups |
 | `mcp-session` | `tool.before` | `mcp` | `enforce` | Binds MCP calls to the real session ID | Stops one session from borrowing another session's grant |
+| `inject-prompting` | `prompt` | `contracts` | `inject` | Reminds the parent how to brief a worker | Keeps the active inputs with the task |
+| `prompt-contract` | `stop` | `contracts` | `advise` | Flags missing or incomplete previews | Does not force another reply |
+| `scout-isolation` | `tool.before` | `contracts` | `enforce` | Blocks native scouts for private or strict checks of supplied records | Use the same-host helper with only the allowed fields |
+| `strict-output` | `stop` | `contracts` | `enforce` | Checks the full visible turn before release only when the host buffers it | Reports extra text without a second reply on streaming hosts |
+| `jev-confidence` | `stop` | `contracts` | `enforce` | Keeps invalid or uncertain choices from driving a retry | A missing number is not certainty |
+| `jev-quality` | `tool.before` | `contracts` | `advise` | Flags suspect questions and choices | The caller checks the evidence |
+| `jev-repeat` | `tool.after` | `contracts` | `advise` | Compares repeated judgments with the first result | A retry can cross the cutoff |
 | `stop-proof` | `stop` | `stop` | `enforce` | Denies stop when code changed with no observed run output | Ensures done means shown, not claimed |
 | `stop-links` | `stop` | `stop` | `enforce` | Denies stop when an outward change (PR, push, ticket) lacks its URL | Makes every outward change one click to verify |
 | `stop-finish` | `stop` | `stop` | `enforce` | Sends a root session back up to the per-phase send-back cap (5) when work looks unfinished; skips only after `session.wrapup` in this turn, and logs `advise` while a tracked worker is running or a question/approval is pending | Drives work to `wrap_up` (live prod proof) instead of stopping after one nudge |
@@ -191,6 +198,29 @@ Use `harness_query(report="self_eval")` to separate proof for a user request fro
 The `goals` field measures time to proof. `totals` still describes sessions, not user success.
 Use `days` to set the window (1 to 90, default 14) and `limit` for session rows (1 to 200, default 50).
 
+`task_contracts` reports preview gaps, strict reply errors, blocked scout calls and Jev observations.
+Check coverage before comparing runs. A missing transcript is not a clean reply. A `null` count means no measurement.
+The report counts explicit user corrections (`harness.wrong`), not guesses from later prompts.
+`false_positives_by_rule` groups those reports by rule. It is not an error rate.
+The ratios use completed sessions with `verified` evidence. The token average also needs recorded token use.
+
+The harness compares each repeated Jev request with its first valid result in the same turn.
+Reordering options makes a different request. A change from 0.80 to 0.72 crosses the Choice threshold.
+A label below 0.80 cannot trigger a retry on its own. Other stop checks still run.
+
+```mermaid
+flowchart LR
+    A[Supplied records] -->|Explicit exclusions or strict reply| B[Isolated scout helper]
+    A -->|Ordinary check| C[Native scout allowed]
+    B -->|Result| D[Parent checks answer]
+    C -->|Result| D
+```
+
+The parent selects the allowed fields. The helper cannot detect every secret in free text.
+An instruction to end with a specific line does not require the entire reply to be one value.
+For example, “check the code that reads private rows” supplies no rows. A repository scout can do that work.
+“Check A=3 and B=5, but do not send my label to the scout” requires the isolated helper.
+
 Each eligible user prompt starts a goal. The next user prompt or the report cutoff closes its evidence window.
 Internal notices do not split a goal. Trials under `.agents/skill-workspace` stay in session totals but not goal counts.
 The report skips replies that were still in progress at the cutoff. It reads each final verifier answer as one message.
@@ -278,6 +308,10 @@ How it works:
 | `agent_message` | Sends a short scrubbed note (1 to 1500 chars) to an active peer session |
 
 ## 10. Agent roster, inter-agent messaging, and waker
+
+`src/waker/conflicts.ts` checks each branch against its base even when the branch has no work of its own.
+It skips peer overlap notices only when Git confirms a clean worktree with no commits ahead of that base.
+If either check fails, the branch stays in the comparison.
 
 - **`agents` (`harness/src/mcp/roster.ts`):** Lists root sessions seen in the window (default 24 h), filtering out stale worktree branches. Status rules: `off` (`ended_at != null` or idle `>= 30` min), `waiting` (unanswered `question.asked`), `working` (last event is not `stop` and work event within 2 min), else `idle`. Nested `workers[]` include only active (non-`off`) workers. Each row carries a concise data-built `summary` (objective, next step, last tool call age), never LLM-generated prose.
 - **`open_chats` / `harness open` (`harness/src/open/chats.ts`):** Opens every in-progress OpenCode chat in Rex session `opencode-chats` (one tab per chat) and leaves `opencode.db` and `ledger.db` read-only. In-progress means a root session, not archived, updated in the last N hours (1 to 720, default 24), and not already open locally or the caller's own session. Idle, off, or unknown chats are checked with Jev and skipped into `skipped_completed` when finished (`done_p >= 0.60`) unless `include_completed=true`, while `waiting`, `working`, and open-question chats always open. "Open locally" means a `opencode -s <id>` process, or a live pid in `~/.cache/opencode/open-sessions/<pid>.json`, which the `open-sessions` TUI plugin in `~/.config/opencode` writes for plain `opencode` TUIs. Tabs sort by roster status (`waiting`, `working`, `idle`, `off`, `unknown`), then most recently updated. A tab opens in the session's own directory, else its active worktree, else `$HOME`. Tab labels (`tabLabel`) match the `rex-opencode-tab-label` plugin in `~/.config/opencode`: the title's leading emoji, then `?` when the chat has an open question, then 3 lowercase hyphen words, for example `🔧 ? fix-flaky-bt`.

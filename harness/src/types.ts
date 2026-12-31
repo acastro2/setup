@@ -29,6 +29,8 @@ export interface HarnessEvent {
   failed?: boolean // tool.after only
   prompt?: string // prompt only
   reply?: string // stop only: the last assistant message
+  visibleText?: string // stop only: all visible assistant text in the current user turn, when the host supplies it
+  buffered?: boolean // stop only: host holds the reply before display, so a format send-back can still change it
   stopActive?: boolean // stop only: the tool already sent the agent back this turn
   source?: string // session.start only: "startup", "resume", "clear" or "compact"
 }

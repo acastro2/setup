@@ -76,6 +76,23 @@ export interface SelfEvalGoals {
   p90_ms: number | null
 }
 
+export interface SelfEvalTaskContracts {
+  prompt_contract: { missing: number | null; incomplete: number | null }
+  strict_output: { failures: number | null; unavailable: number | null }
+  scout_isolation: number | null
+  jev: {
+    invalid_confidence: number | null
+    uncertain: number | null
+    repeated: number | null
+    cutoff_crossings: number | null
+    quality_flags: number | null
+  }
+  explicit_corrections: number | null
+  corrections_per_verified_completion: number | null
+  false_positives_by_rule: Record<string, number>
+  tokens_per_verified_completion: number | null
+}
+
 export interface SelfEvalReport {
   report: "self_eval"
   days: number
@@ -86,6 +103,7 @@ export interface SelfEvalReport {
   by_day: SelfEvalDayRow[]
   by_tool: SelfEvalToolRow[]
   sessions: SelfEvalSessionRow[]
+  task_contracts: SelfEvalTaskContracts
 }
 
 const TEMP_PREFIXES = ["/tmp", "/private/tmp", "/var/folders", "/private/var"]
@@ -242,6 +260,159 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
     if (visible.includes(hit.token)) found = { verdict: hit.verdict, start: hit.start, end: hit.end }
   }
   return found
+}
+
+function emptyTaskContracts(): SelfEvalTaskContracts {
+  return {
+    prompt_contract: { missing: null, incomplete: null },
+    strict_output: { failures: null, unavailable: null },
+    scout_isolation: null,
+    jev: { invalid_confidence: null, uncertain: null, repeated: null, cutoff_crossings: null, quality_flags: null },
+    explicit_corrections: null,
+    corrections_per_verified_completion: null,
+    false_positives_by_rule: {},
+    tokens_per_verified_completion: null,
+  }
+}
+
+function taskContracts(db: Database, since: number, until: number, rows: SelfEvalSessionRow[]): SelfEvalTaskContracts {
+  const ids = [...new Set(rows.map((r) => r.session).filter(Boolean))]
+  if (!ids.length) return emptyTaskContracts()
+  // One query over the eligible cohort. JSON predicates filter in SQLite, so unrelated tool rows never reach JS.
+  const journalRows = db
+    .query(
+      `select event, rule_id, outcome, data_json from journal
+       where session_id in (select value from json_each(?))
+         and time >= ? and time < ?
+         and event in ('stop', 'stop.sendback', 'tool.before', 'tool.after', 'harness.wrong')
+         and (
+           event = 'harness.wrong'
+           or rule_id in ('scout-isolation', 'jev-quality', 'jev-repeat')
+           or json_extract(data_json, '$.scout_isolation_checked') = 1
+           or json_extract(data_json, '$.jev_quality_checked') = 1
+           or json_extract(data_json, '$.prompt_contract_checked') = 1
+           or json_extract(data_json, '$.prompt_contract') in ('missing', 'incomplete', 'ok')
+           or json_extract(data_json, '$.strict_output') is not null
+           or (json_extract(data_json, '$.jev_request_hash') is not null and json_extract(data_json, '$.jev_ok') = 1)
+           or json_extract(data_json, '$.finish_confidence_checked') = 1
+           or json_extract(data_json, '$.finish_unsure') = 1
+           or json_extract(data_json, '$.finish_confidence_invalid') = 1
+         )
+       order by seq asc`,
+    )
+    .all(JSON.stringify(ids), since, until) as {
+    event: string
+    rule_id: string | null
+    outcome: string | null
+    data_json: string | null
+  }[]
+
+  let pcObserved = 0
+  let pcMissing = 0
+  let pcIncomplete = 0
+  let strictObserved = 0
+  let strictInvalid = 0
+  let strictUnavailable = 0
+  let scoutObserved = 0
+  let scoutDenied = 0
+  let qualityObserved = 0
+  let qualityFlags = 0
+  let directObserved = 0
+  let directInvalid = 0
+  let directUnsure = 0
+  let directRepeated = 0
+  let directCutoff = 0
+  let stopObserved = 0
+  let stopInvalid = 0
+  let stopUnsure = 0
+  let corrections = 0
+  const falsePositives: Record<string, number> = {}
+
+  for (const r of journalRows) {
+    if (r.event === "harness.wrong") {
+      corrections++
+      if (r.rule_id) falsePositives[r.rule_id] = (falsePositives[r.rule_id] ?? 0) + 1
+      continue
+    }
+    let d: Record<string, any> = {}
+    if (r.data_json) {
+      try {
+        d = JSON.parse(r.data_json) as Record<string, any>
+      } catch {
+        d = {}
+      }
+    }
+    const isStop = r.event === "stop" || r.event === "stop.sendback"
+    if (r.event === "tool.before") {
+      if (d.scout_isolation_checked === true || r.rule_id === "scout-isolation") {
+        scoutObserved++
+        if (r.rule_id === "scout-isolation" && r.outcome === "deny") scoutDenied++
+      }
+      if (d.jev_quality_checked === true || r.rule_id === "jev-quality") {
+        qualityObserved++
+        if ((Array.isArray(d.jev_quality) && d.jev_quality.length > 0) || r.rule_id === "jev-quality") qualityFlags++
+      }
+    }
+    if (r.event === "tool.after" && d.jev_request_hash !== undefined && d.jev_ok === true) {
+      directObserved++
+      if (d.jev_invalid_confidence === true) directInvalid++
+      if (d.jev_unsure === true) directUnsure++
+      if (d.jev_repeat === true) directRepeated++
+      if (d.jev_cutoff_crossing === true) directCutoff++
+    }
+    if (isStop) {
+      if (d.prompt_contract_checked === true || d.prompt_contract === "missing" || d.prompt_contract === "incomplete") {
+        pcObserved++
+        if (d.prompt_contract === "missing") pcMissing++
+        if (d.prompt_contract === "incomplete") pcIncomplete++
+      } else if (d.prompt_contract === "ok") {
+        pcObserved++
+      }
+      if (d.strict_output !== undefined && d.strict_output !== null) {
+        strictObserved++
+        if (d.strict_output === "invalid") strictInvalid++
+        if (d.strict_output === "unavailable") strictUnavailable++
+      }
+      if (d.finish_confidence_checked === true || d.finish_unsure === true || d.finish_confidence_invalid === true) {
+        stopObserved++
+        if (d.finish_confidence_invalid === true) stopInvalid++
+        if (d.finish_unsure === true) stopUnsure++
+      }
+    }
+  }
+
+  const verified = rows.filter((r) => r.completed && r.evidence === "verified")
+  const verifiedWithTokens = verified.filter((r) => r.weighted_tokens > 0)
+  const verifiedTokens = verifiedWithTokens.length
+    ? round4(verifiedWithTokens.reduce((a, r) => a + r.weighted_tokens, 0) / verifiedWithTokens.length)
+    : null
+  const correctionsPerVerified = verified.length ? round4(corrections / verified.length) : null
+  const strictValidated = strictObserved - strictUnavailable
+  const jevObserved = directObserved + stopObserved
+  const directValidated = directObserved > 0
+
+  return {
+    prompt_contract: {
+      missing: pcObserved === 0 ? null : pcMissing,
+      incomplete: pcObserved === 0 ? null : pcIncomplete,
+    },
+    strict_output: {
+      failures: strictValidated > 0 ? strictInvalid : null,
+      unavailable: strictObserved === 0 ? null : strictUnavailable,
+    },
+    scout_isolation: scoutObserved === 0 ? null : scoutDenied,
+    jev: {
+      invalid_confidence: jevObserved === 0 ? null : directInvalid + stopInvalid,
+      uncertain: jevObserved === 0 ? null : directUnsure + stopUnsure,
+      repeated: directValidated ? directRepeated : null,
+      cutoff_crossings: directValidated ? directCutoff : null,
+      quality_flags: qualityObserved === 0 ? null : qualityFlags,
+    },
+    explicit_corrections: corrections,
+    corrections_per_verified_completion: correctionsPerVerified,
+    false_positives_by_rule: falsePositives,
+    tokens_per_verified_completion: verifiedTokens,
+  }
 }
 
 function openOpenCode(): Database | null {
@@ -511,6 +682,7 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       by_day: [],
       by_tool: [],
       sessions: [],
+      task_contracts: taskContracts(db, since, until, []),
     }
     return empty as unknown as Record<string, unknown>
   }
@@ -896,6 +1068,7 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
     by_day,
     by_tool,
     sessions: cohortRows.slice(0, limit),
+    task_contracts: taskContracts(db, since, until, cohortRows),
   }
   return report as unknown as Record<string, unknown>
 }

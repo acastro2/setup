@@ -1,6 +1,22 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 13:33 CST, HEAD [b0ace32](https://github.com/acastro2/setup/commit/b0ace32ccb1633f9dc8a49a7c29a4075c4bc54b1) (check multiline summaries and proof)
+Updated: 2026-12-31 14:17 CST, base [fbe75df](https://github.com/acastro2/setup/commit/fbe75df2a3cb7713ba8b9a6698972b7bc502713f) (prompting, Jev and worktree checks)
+
+## 2026-12-31: Prompting, Jev and worktree overlap
+
+A missing confidence must not trigger a retry. A correct last message does not prove that the user got one JSON answer.
+See the [rule table](README.md#4-rules) and [self-evaluation report](README.md#self-evaluation-report).
+
+`src/policies/contracts.ts` checks the request and reply. OpenCode uses the current context. Claude Code uses the end of the transcript.
+Neither live hook holds back the reply. Check `strict_output.unavailable` before comparing error counts.
+
+Run `cd harness && bun test tests/task-contracts.test.ts tests/smart-stop.test.ts tests/self-eval-evidence.test.ts`.
+Expect zero failures. Use synthetic records only. A finish choice at 0.79 cannot force another reply on its own. At 0.80 it can.
+Try an ordinary repository scout and a supplied-record check with an explicit exclusion. Only the second must use the isolated helper.
+Never send a second answer to repair text that already reached the user.
+
+Run `bun src/eval/stress.ts` from `harness/` to check notice delivery and retries. A clean branch at the base needs no peer alert.
+Keep dirty and untracked work in the comparison. Do not suppress conflicts with the base.
 
 ## 2026-12-31: Short terminal wrap-up
 

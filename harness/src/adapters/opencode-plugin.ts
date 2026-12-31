@@ -36,17 +36,52 @@ type Ctx = {
   }
 }
 
-function lastAssistantText(messages: any[]): string {
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content.trim()
+  if (!Array.isArray(content)) return ""
+  const parts: string[] = []
+  for (const p of content) {
+    if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) parts.push(p.text.trim())
+  }
+  return parts.join("\n\n")
+}
+
+function isUserMessage(m: any): boolean {
+  return m?.type === "user" || m?.role === "user"
+}
+
+function isAssistantMessage(m: any): boolean {
+  return m?.type === "assistant" || m?.role === "assistant"
+}
+
+function hasUserText(content: unknown): boolean {
+  if (typeof content === "string") return content.trim().length > 0
+  if (!Array.isArray(content)) return false
+  return content.some((p: any) => p?.type === "text" && typeof p.text === "string" && p.text.trim().length > 0)
+}
+
+// One current-turn read for reply and visible text. No prior-turn fallback, and string content is handled
+// like text parts. Reasoning and tool parts stay hidden.
+function currentTurnText(messages: any[]): { reply: string; visibleText: string } {
+  if (!Array.isArray(messages)) return { reply: "", visibleText: "" }
+  let lastUser = -1
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
-    if (m?.type !== "assistant") continue
-    const text = (m.content ?? [])
-      .filter((p: any) => p?.type === "text" && p.text?.trim())
-      .map((p: any) => p.text.trim())
-      .join("\n\n")
-    if (text) return text
+    if (!isUserMessage(m) || !hasUserText(m.content)) continue
+    lastUser = i
+    break
   }
-  return ""
+  if (lastUser < 0) return { reply: "", visibleText: "" }
+  const parts: string[] = []
+  let reply = ""
+  for (const m of messages.slice(lastUser + 1)) {
+    if (!isAssistantMessage(m)) continue
+    const text = messageText(m.content)
+    if (!text) continue
+    parts.push(text)
+    reply = text
+  }
+  return { reply, visibleText: parts.length ? parts.join("\n\n") : "" }
 }
 
 export default {
@@ -432,10 +467,18 @@ export default {
           }
           try {
             let reply = ""
+            let visibleText = ""
             try {
-              reply = lastAssistantText(await ctx.session.context({ sessionID }))
+              const turnText = currentTurnText(await ctx.session.context({ sessionID }))
+              reply = turnText.reply
+              visibleText = turnText.visibleText
             } catch {}
-            const d = await ask("stop", { sessionID, reply, stopActive: sentBack.has(sessionID) })
+            const d = await ask("stop", {
+              sessionID,
+              reply,
+              ...(visibleText ? { visibleText } : {}),
+              stopActive: sentBack.has(sessionID),
+            })
             if (d.outcome === "deny" && d.message) {
               sentBack.add(sessionID)
               await ctx.session.synthetic({ sessionID, text: d.message })

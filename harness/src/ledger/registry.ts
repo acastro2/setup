@@ -43,6 +43,13 @@ export const RULES: Rule[] = [
   rule("deploy-auto", "tool.before", "worktree", "9", "enforce"), // Alex 2026-12-12: auto-approve tf-production when same-run dev apply OK and prod plan matches dev
   rule("cleanup-auto", "tool.before", "worktree", "9", "enforce"), // Alex 2026-12-13: auto-run proven-safe cleanups (branch -D of merged/pushed branches, worktree remove --force of clean pushed worktrees)
   rule("mcp-session", "tool.before", "mcp", "3"),
+  rule("inject-prompting", "prompt", "contracts", "9", "inject"),
+  rule("prompt-contract", "stop", "contracts", "9", "advise"),
+  rule("scout-isolation", "tool.before", "contracts", "9", "enforce"),
+  rule("strict-output", "stop", "contracts", "9", "enforce"),
+  rule("jev-confidence", "stop", "contracts", "9", "enforce"),
+  rule("jev-quality", "tool.before", "contracts", "9", "advise"),
+  rule("jev-repeat", "tool.after", "contracts", "9", "advise"),
   rule("stop-proof", "stop", "stop", "3"),
   rule("stop-links", "stop", "stop", "9"), // Alex 2026-12-04: an outward change needs its URL in the reply
   rule("stop-finish", "stop", "stop", "9"), // Alex 2026-11-30: drives to wrap_up; the send-back cap is FINISH_NUDGES = SENDBACK_CAP (5)
