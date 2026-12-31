@@ -34,8 +34,11 @@ function isStrictWholePrompt(text: string): boolean {
 
 // Remove instructions aimed at another agent or a worker task, so the parent's own reply rules are the only ones read.
 function parentOutputPrompt(prompt: string): string {
-  // A comma can switch from a worker instruction to an explicit constraint on *your* answer.
-  let p = prompt.replace(/[,;]\s*(?=[^.\n,;]{0,80}\byour (?:reply|response|output|answer)\b)/gi, "\n")
+  // Split a handoff from the parent's next instruction before removing worker-only clauses.
+  let p = prompt.replace(
+    /[;]|\b(?:and\s+)?then\b|,\s*(?=(?:and\s+)?(?:reply|respond|answer|return|output)\b|[^.\n,;]{0,80}\byour (?:reply|response|output|answer)\b)/gi,
+    "\n",
+  )
   p = p.replace(/\b(?:task|prompt|brief|contract|message|instructions?)\s*(?::|=)\s*(["'`])[\s\S]*?\1/gi, " ")
   p = p.replace(/\b(?:says?|saying|tells?|telling)\b[^.\n]{0,40}?(["'`])[\s\S]*?\1/gi, " ")
   p = p.replace(
