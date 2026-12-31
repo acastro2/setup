@@ -9,7 +9,7 @@ import { upsertSession } from "../ledger/journal.ts"
 import { pushGate } from "../proof/gate.ts"
 import { TEST_GLOBS } from "../proof/verify.ts"
 import { git, hit, q1, type Env, type Out } from "./util.ts"
-import { isGeneral, isReadOnly } from "./spawn.ts"
+import { configuredModel, isGeneral, isReadOnly } from "./spawn.ts"
 import { parseAcceptance } from "./acceptance.ts"
 import { agentOf } from "./staleworker.ts"
 
@@ -168,6 +168,7 @@ export function recordWorker(env: Env): void {
           acceptance,
         )?.id ?? null
     }
+    const explicit = typeof i.model === "string" && i.model.trim() ? i.model : null
     db.query(
       `insert into workers(id, parent_session_id, worktree_id, model, base_sha, test_hashes, acceptance, ladder_round, complexity, task_kind, retry_of_worker_id, agent)
        values(?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
@@ -175,7 +176,7 @@ export function recordWorker(env: Env): void {
       ulid(ev.time),
       ev.session,
       wtId,
-      typeof i.model === "string" ? i.model : null,
+      explicit ?? configuredModel(ev),
       head.ok ? head.out : null,
       JSON.stringify(head.ok ? testHashes(targetCwd) : {}),
       acceptance,

@@ -10,6 +10,33 @@ export type HostTool = "claude" | "opencode"
 // Agent, Task / subagent -> "subagent"; MCP tools -> "mcp:<server>:<tool>"; anything else as-is, lowercase.
 export type ToolName = "shell" | "edit" | "write" | "read" | "subagent" | (string & {})
 
+export interface ModelRef {
+  providerID: string
+  id: string
+  variant?: string
+}
+
+// Trusted model data the adapter read from the host at this call (never from tool input).
+export interface AgentModelInfo {
+  id: string
+  model: ModelRef | null
+}
+
+// Bounded result metadata for coding-evidence classification. No result text or arguments.
+export interface ToolResultInfo {
+  status?: string
+  success?: boolean
+  name?: string
+  path?: string
+  startLine?: number
+  numLines?: number
+  totalLines?: number
+  offset?: number
+  plainText?: boolean
+  truncated?: boolean
+  hasContent?: boolean
+}
+
 export interface HarnessEvent {
   v: 1
   event: EventName
@@ -27,6 +54,9 @@ export interface HarnessEvent {
   input?: Record<string, unknown>
   output?: string // tool.after only
   failed?: boolean // tool.after only
+  callId?: string // host tool call id, when supplied
+  agentModels?: AgentModelInfo[] // trusted adapter lookup (OpenCode agent.list)
+  resultInfo?: ToolResultInfo // tool.after only: bounded metadata from the host result shape
   prompt?: string // prompt only
   reply?: string // stop only: the last assistant message
   visibleText?: string // stop only: all visible assistant text in the current user turn, when the host supplies it

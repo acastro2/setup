@@ -18,6 +18,14 @@ Never send a second answer to repair text that already reached the user.
 Run `bun src/eval/stress.ts` from `harness/` to check notice delivery and retries. A clean branch at the base needs no peer alert.
 Keep dirty and untracked work in the comparison. Do not suppress conflicts with the base.
 
+## 2026-12-31: Configured spawn model and coding load evidence
+
+- **Why:** OpenCode 2.7 selects an omitted `model` as override > agent > inherited, so a new `general` call needs a role contract instead of a copied model string. The old `inject-coding` counted attempts, parent loads and partial reads as a load and did not isolate Claude subagents.
+- **What changed:** `harness/src/policies/spawn.ts` (`ROLE:` lookup against trusted `ctx.agent.list()`), `harness/src/adapters/opencode-plugin.ts` (trusted agent list and call ids), `harness/src/policies/worker.ts` (records effective model), `harness/src/policies/coding-evidence.ts`, `harness/src/policies/inject.ts`, `harness/src/core.ts` (successful `tool.after` evidence, actor isolation, compaction reset). `harness/README.md` updated.
+- **Limits:** A missing or throwing agent list denies the spawn with no fallback model. Hosts without `tool.after`/PostToolUse success metadata leave coding load unknown (advisory reminder may repeat). Reload the OpenCode plugin before live use.
+- **Check:** `cd harness && HARNESS_STATE_DIR=$(mktemp -d) bun test tests/configured-spawn.test.ts tests/coding-evidence.test.ts tests/inject-compaction.test.ts`, then from the repository root: `./mise-tasks/check harness-check && ./mise-tasks/check harness-lint && ./mise-tasks/check harness-fmt && git diff --check`.
+- **Do not:** add a fallback model when the lookup fails; make coding evidence block edits; edit tests.
+
 ## 2026-12-31: Short terminal wrap-up
 
 State: the terminal shows the result, proof, shipped links and any open or later work. The `session.wrapup` record keeps the details. On 2026-12-31, six display checks failed on the old format. All 18 wrap-up tests passed on the new format. All 24 synthetic replay decisions matched.

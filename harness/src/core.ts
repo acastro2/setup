@@ -7,6 +7,7 @@ import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
 import { append, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState, isCompact } from "./policies/compact.ts"
+import { classifyCoding } from "./policies/coding-evidence.ts"
 import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
@@ -507,16 +508,17 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     const base = out.decision
 
     // Phase 7 injections ride on the call's decision. Each gets its own journal row, so "once per session" can be checked.
-    const inj =
-      base.outcome === "deny" || base.outcome === "ask"
-        ? []
-        : [
-            ...injections(env),
-            ...staleInjections(env),
-            ...runtimeInjections(env),
-            ...focusInjections(env),
-            ...agentMessageInjections(env),
-          ]
+    const denied = base.outcome === "deny" || base.outcome === "ask"
+    const coding = denied ? null : classifyCoding(db, ev)
+    const inj = denied
+      ? []
+      : [
+          ...injections(env, coding),
+          ...staleInjections(env),
+          ...runtimeInjections(env),
+          ...focusInjections(env),
+          ...agentMessageInjections(env),
+        ]
     const sent = inj.filter((i) => !i.advise).map((i) => i.text)
     // The outcome stays as it was: an allow that carries context is an allow with a note.
     const d: Decision = sent.length ? { ...base, context: joinContext([base.context, ...sent]) } : base
@@ -525,7 +527,11 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     const stopData = ev.event === "stop" ? { reply: (ev.reply ?? "").slice(0, 4000), ...(out.data ?? {}) } : out.data
     const tag = agentData(db, ev, procMark)
     const tagged = Object.keys(tag).length ? { ...(stopData ?? {}), ...tag } : stopData
-    const data = { ...(tagged ?? {}), ms: Math.max(0, Math.round(performance.now() - t0)) }
+    const data = {
+      ...(tagged ?? {}),
+      ...(coding ? { coding } : {}),
+      ms: Math.max(0, Math.round(performance.now() - t0)),
+    }
     append(db, {
       session_id: ev.session,
       turn,
@@ -539,6 +545,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
       output: ev.output,
       data,
     })
+    const injectData = ev.agentId ? { agent_id: ev.agentId } : undefined
     for (const i of inj) {
       append(db, {
         session_id: ev.session,
@@ -548,6 +555,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
         rule_id: i.ruleId,
         outcome: i.advise ? "advise" : "inject",
         reason: i.text,
+        ...(injectData ? { data: injectData } : {}),
       })
     }
     return d

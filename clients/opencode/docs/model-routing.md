@@ -1,6 +1,6 @@
 # Model routing and effort
 
-This doc sets the model, effort variant, and fallback rule for every subagent call in this config.
+This doc sets the role, model, and effort variant for every subagent call in this config.
 It moves benchmark numbers and routing rationale out of `AGENTS.md` so the main rules stay short and one source holds the evidence.
 
 Decisions recorded here use data from 2026-11-30 to 2026-12-07 and were updated on 2026-12-21 by `@acastro2`.
@@ -9,15 +9,15 @@ Decisions recorded here use data from 2026-11-30 to 2026-12-07 and were updated 
 
 ```mermaid
 flowchart TD
-  A[Task needs a subagent] --> B{Hard decision?}
-  B -->|yes| P[ask-claude + advisor-astra; fallback advisor or smart]
-  B -->|no| C{Role for this call}
-  C -->|mechanical changes| M[manual: explicit general model, lookup babysitter]
-  C -->|routine implementation| W[workhorse: explicit general model, lookup general]
-  C -->|bug fixes, risky builds| S[strong: explicit general model, lookup blog_writer]
-  C -->|pinned specialist| X[smart, scout, verifier: use configured role]
-  M & W & S & X --> R[ROLE_MAP in plugins/provider-profile.ts: work or home model]
-  R -->|Cursor down or fails at work| D[Exact OpenCode Go fallback; see table]
+  A["New OpenCode general call"] --> B{"Role for the work"}
+  B -->|manual| M["ROLE: manual; lookup babysitter"]
+  B -->|workhorse| W["ROLE: workhorse; lookup general"]
+  B -->|strong| S["ROLE: strong; lookup blog_writer"]
+  M & W & S --> R["ROLE_MAP: work or home model"]
+  R --> N["Omit model; OpenCode 2.7 selects override > agent > inherited"]
+  N --> V{"GET /api/agent general equals the lookup in provider, id, variant?"}
+  V -->|yes| OK["Run on general"]
+  V -->|no or missing| STOP["Stop; ask Alex for an explicit model"]
 ```
 
 ## One config, two machines
@@ -51,7 +51,7 @@ flowchart LR
 
 The plugin applies the map after config pins in both profiles, so the map wins at runtime. Each role agent keeps its `agents/*.md` frontmatter pin as the fallback pin; keep that pin equal to the work model when you change a role.
 
-`manual`, `workhorse`, and `strong` are the three choices for the explicit `model` on a `general` implementation call. Their effective model values appear on `babysitter`, `general`, and `blog_writer` respectively; read those agents with `GET /api/agent` only as lookup keys. Implementation always runs on `general`, never on `babysitter` or `blog_writer`. Keep the roles distinct even when two have the same model today. `verifier` and `smart` use their configured role.
+`manual`, `workhorse`, and `strong` are the three `ROLE` values for a new OpenCode `general` implementation call; see `AGENTS.md` for the rule, lookup match and exceptions. Implementation always runs on `general`, never on the lookup agents `babysitter` or `blog_writer`. Keep the roles distinct even when two have the same model today. `verifier` and `smart` use their configured role.
 
 | Other agents (not in the role map) | Home (`claude-agent` active) | Home fallback (`claude-agent` inactive) |
 |---|---|---|
@@ -63,11 +63,11 @@ The plugin applies the map after config pins in both profiles, so the map wins a
 ### How to change, check, and exceptions
 
 - **Change a role:** edit one entry in `ROLE_MAP` in `plugins/provider-profile.ts` (`work`, `home`, `agents`), and keep the agent frontmatter pin in sync as the fallback pin. Change nothing in skills or prompts.
-- **Check a role:** run `bun test clients/opencode/tests/provider-profile.test.ts`, then `opencode --standalone debug agents` for work and `OPENCODE_PROFILE=home opencode --standalone debug agents` for home. `GET /api/agent` returns the effective model for each agent.
-- **Work catalog spelling and 1m-only exception:** the plugin resolves a role ref on the same provider only: exact or same-family model id (for example `gemini-4-neon` to `gemini-4-neon-1m`) and catalog variant casing. If the matched model has no effort variants, the effort is dropped, as with work accounts that list only `cursor/gemini-4-neon-1m`. A missing catalog model leaves the ref unchanged; the plugin never substitutes another provider. For an explicit override on that catalog, pass `cursor/gemini-4-neon-1m` without an effort suffix.
+- **Check a role:** run `bun test clients/opencode/tests/provider-profile.test.ts`, then `opencode --standalone debug agents` for work and `OPENCODE_PROFILE=home opencode --standalone debug agents` for home. `GET /api/agent` returns the effective model for each agent. A single startup listing or frontmatter pin alone is not proof: config plugins and `ROLE_MAP` can rewrite the agent model at runtime. Prove the model the session used from its session row (see Verify).
+- **Work catalog spelling and 1m-only exception:** the plugin resolves a role ref on the same provider only: exact or same-family model id (for example `gemini-4-neon` to `gemini-4-neon-1m`) and catalog variant casing. If the matched model has no effort variants, the effort is dropped, as with work accounts that list only `cursor/gemini-4-neon-1m`. A missing catalog model leaves the ref unchanged; the plugin never substitutes another provider. For an explicit override on that catalog, pass `cursor/gemini-4-neon-1m` without an effort suffix, only when Alex requests that specific model and variant.
 - **Selected model unchanged:** the plugin never changes the model the user picks in `/models`; it only rewrites a Neon default when the catalog lists only `gemini-4-neon-1m`, as before.
 - **Verifier, smart, and test gates unchanged:** `verifier` uses only the configured verifier role model (`cursor/claude-sonnet-5-5#Medium` on work, `openai/gpt-6.3-astra#medium` at home); `smart` uses only the configured smart role; `test-writer` and `advisor` keep their pins. Child workers keep the cheap-only `spawn-lane` cap below.
-- **`general` still requires an explicit `model`:** choose the active role for the work (`manual` for mechanical changes, `workhorse` for routine implementation, `strong` for bug fixes and risky builds), then pass that role's effective model for the active profile from `GET /api/agent` for the lookup agent (`babysitter`, `general`, or `blog_writer`) or from the role map table. The lookup agent is not the implementation owner; keep the three roles distinct even when models match.
+- **New OpenCode `general` calls:** record one `ROLE` line and omit `model` by default (rule in `AGENTS.md`). Use an explicit `model` only when Alex requests that specific model and variant, after checking the local catalog.
 
 ### Personal Claude account at work
 
@@ -77,7 +77,7 @@ The work machine has the corp Claude login in `~/.claude`. To add the personal C
 CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude auth login
 ```
 
-Then pick `claude-agent/opus-personal`, `sonnet-personal`, `fable-personal`, or `haiku-personal` in `/models` when corp Claude credits run out. These aliases read `~/.claude-personal` (`settings.configDir` in `opencode.jsonc`). Each uses the rolling Claude Code model alias (`opus`, `sonnet`, `fable`, `haiku`), so it follows new Claude releases without a config edit. They are manual only: they do not change work pins, and OpenCode Go stays the first fallback when Cursor fails. The home machine uses `~/.claude` for its personal login, so the home profile removes these aliases from `/models`.
+Then pick `claude-agent/opus-personal`, `sonnet-personal`, `fable-personal`, or `haiku-personal` in `/models` when corp Claude credits run out. These aliases read `~/.claude-personal` (`settings.configDir` in `opencode.jsonc`). Each uses the rolling Claude Code model alias (`opus`, `sonnet`, `fable`, `haiku`), so it follows new Claude releases without a config edit. They are manual only: they do not change work pins, are never selected automatically, and OpenCode Go stays the first fallback when Cursor fails on explicit request only. The home machine uses `~/.claude` for its personal login, so the home profile removes these aliases from `/models`.
 
 Verify both profiles from the config directory:
 
@@ -99,8 +99,8 @@ OPENCODE_PROFILE=home opencode --standalone debug agents
 | `scout` → `scout` | `cursor/gemini-helium#High` | `opencode-go/muse-ember-1.1#high` | Read-only discovery, audits, independent evidence lanes | `ROLE_MAP`, `agents/scout.md` |
 | `verifier` → `verifier` | `cursor/claude-sonnet-5-5#Medium` | `openai/gpt-6.3-astra#medium` | Independent check after a green builder verdict except L1 trivial | `ROLE_MAP`, `agents/verifier.md` |
 | Other home pins | keep Cursor pins from `opencode.jsonc` and `agents/*.md` | See the other-agents table above | `explore`, `archeologist`, `ask-claude`, `advisor-astra`, `test-writer`, `advisor`, `build`, root default | `plugins/provider-profile.ts`, `opencode.jsonc` |
-| Work fallback for roles | `opencode-go/muse-ember-1.1#high` for `manual`/`scout`; `opencode-go/deepseek-v4.1-flash#high` for `workhorse`, `strong`, `verifier`, `blog_writer`, `smart` | n/a | Only when a `cursor/*` model is missing or fails and the local catalog lists it; never another provider automatically | `AGENTS.md`, `plugins/provider-profile.ts` |
-| Fallback: `#max` | `opencode-go/deepseek-v4.1-flash#max` | n/a | Only when `#high` fails to deliver, the catalog lists `#max`, and the call is an explicit work dispatch; never pass `#max` blind, and never substitute personal Claude automatically | `agents/smart.md` |
+| Explicit request only: work fallback | `opencode-go/muse-ember-1.1#high` for `manual`/`scout`; `opencode-go/deepseek-v4.1-flash#high` for `workhorse`, `strong`, `verifier`, `blog_writer`, `smart` | n/a | Only when Alex explicitly requests that fallback for a call, a `cursor/*` model is missing or fails, and the local catalog lists it; never another provider automatically | `AGENTS.md`, `plugins/provider-profile.ts` |
+| Explicit request only: `#max` | `opencode-go/deepseek-v4.1-flash#max` | n/a | Only when Alex requests it, `#high` fails to deliver, the catalog lists `#max`, and the call is an explicit work dispatch; never pass `#max` blind, and never substitute personal Claude automatically | `agents/smart.md` |
 | Spec test author | `cursor/claude-sonnet-5-5#High` | `claude-agent/sonnet#high` (or DeepSeek high when inactive) | `test-writer`, when `coding` part 3 allows a test | `agents/test-writer.md` |
 | Adversarial advisor panel | `ask-claude` + `advisor-astra` | `ask-claude` on `opencode-go/muse-ember-1.1#high`; `advisor-astra` keeps `github-copilot` if active else DeepSeek high | Hard unresolved choices; `ask-claude` uses `cursor/gemini-helium#High` to relay to Opus, `advisor-astra` uses `github-copilot/gpt-6.3-astra#high` | `agents/ask-claude.md`, `plugins/provider-profile.ts`, `opencode.jsonc` |
 | Panel fallback | `advisor` or `smart` | `advisor` on `claude-agent/sonnet#high` when active else DeepSeek high; `smart` as in the role map | When Opus and Astra are unavailable or the panel is down | `ROLE_MAP`, `opencode.jsonc`, `agents/smart.md` |
@@ -120,12 +120,12 @@ Cursor models draw on the flat-rate Cursor plan instead of billing Opus tokens. 
 
 ## Current state and invariants
 
-- **Always pass `model` on `general` calls:** the harness rule `spawn-model` requires an explicit `model` on every `general` or `general-purpose` call. Choose the active role (`manual` for mechanical changes, `workhorse` for routine implementation, `strong` for bug fixes and risky builds) and use that role's effective model for the active profile from `GET /api/agent` for its lookup agent (`babysitter`, `general`, or `blog_writer`) or from the role map table. The lookup agent is not the implementation owner; keep the roles distinct even when models match.
-- **Pinned subagents use the role map, frontmatter, or `opencode.jsonc`:** `ask-claude`, `advisor-astra`, `advisor`, `verifier`, `babysitter`, `scout`, `explore`, `archeologist`, and `test-writer` omit `model` in normal calls. `smart` and `verifier` use their configured role model; `manual`, `workhorse`, and `strong` are explicit `general` model choices whose values are read from `ROLE_MAP` through the lookup agents. Frontmatter pins are the fallback. Pass `model` on `subagent` only to override the pin for fallback, because OpenCode V2 has no per-agent fallback field.
+- **New OpenCode `general` calls record `ROLE` and omit `model` by default:** see the role rule above. Never build on a lookup agent and never fall back silently. The lookup agent is not the implementation owner; keep the roles distinct even when models match.
+- **Pinned specialists, follow-ups, Claude, and subtask are separate:** pinned subagents (`ask-claude`, `advisor-astra`, `advisor`, `verifier`, `babysitter`, `scout`, `explore`, `archeologist`, `test-writer`) omit `model` in normal calls; `smart` and `verifier` use their configured role model and `test-writer` keeps its pin. A follow-up to a running worker (`sessionID`) keeps the worker's model and needs no new `ROLE` line. Claude Code `Agent`/`general-purpose` calls and OpenCode `subtask` still pass an explicit `model`. Do not override a pinned specialist for fallback. Frontmatter pins are fallback pins only; they are not proof of the runtime model.
 - **Child worker lane cap via `spawn-lane`:** a `general` worker may start its own subagents only on `cursor/claude-haiku-5-5#High`, `cursor/gemini-helium#High`, `opencode-go/muse-ember-1.1#high` when Cursor is unavailable, or `opencode-go/deepseek-v4.1-flash#high` as the non-cheap fallback, and only for files in its own allowlist.
 - **Muse Ember 1.1 is Responses-only on OpenCode Go:** its catalog model uses `openai-responses`. `cursor-opencode-provider` 0.10.0 adds Cursor-only request options (`opencodeCompaction`, `opencodeHostAgent`, `opencodeSessionEditsDenied`) to every provider, and Responses rejects them. `plugin-extras/cursor-options-scope` strips those options for non-Cursor providers and is listed after `cursor-opencode-provider` in `opencode.jsonc`. Remove it when an npm release includes `oakimov/cursor-opencode-provider#307`. Verify: `opencode run --standalone --model 'opencode-go/muse-ember-1.1#high' "Reply with exactly OK"`.
-- **Say why in one line:** state the effort variant you picked and why on every worker call, and state when you fell back to Muse Ember or DeepSeek and why.
-- **Explicit model dispatch checks the local catalog first:** before an explicit `model` override, confirm the exact model ID and effort variant exist in the local model catalog. Never pass a blind `#max` on OpenCode Go DeepSeek; use `#max` only when the catalog lists it and `#high` failed to deliver. Never switch to a personal Claude model automatically.
+- **Say why in one line:** state the role and the effort variant you picked and why on every worker call. If a model is missing or mismatched, stop and ask Alex for an explicit model; do not fall back silently.
+- **Explicit `model` only on request, and check the local catalog first:** pass an explicit `model` only when Alex requests that specific model and variant. Confirm the exact model ID and effort variant exist in the local model catalog. Never pass a blind `#max` on OpenCode Go DeepSeek; use `#max` only when the catalog lists it and `#high` failed to deliver. Never switch to a personal Claude model automatically.
 
 ## What not to do and why
 
@@ -139,7 +139,7 @@ Cursor models draw on the flat-rate Cursor plan instead of billing Opus tokens. 
 
 ## Verify
 
-Run these commands to check loaded agent pins and prove which model a session used:
+Run these commands to check loaded agent pins and prove which model a session used. A startup listing or agent frontmatter alone is not proof: config plugins and `ROLE_MAP` can rewrite the agent model at runtime, so read the session row for proof.
 
 ```sh
 # Role map regression test

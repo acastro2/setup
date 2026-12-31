@@ -4,6 +4,7 @@
 // Claude gets the edit rules on PreToolUse. OpenCode has no before-context channel, so it gets them on that call's tool.after.
 import { mode } from "../ledger/registry.ts"
 import { toolKind } from "../turn.ts"
+import { lastCompaction, type CodingEvidence } from "./coding-evidence.ts"
 import { PROMPTING_TEXT } from "./contracts.ts"
 import { nonRoot } from "./root.ts"
 import { q1, type Env } from "./util.ts"
@@ -27,50 +28,53 @@ const CODING_TEXT = `Code change: load the \`coding\` skill first (AGENTS.md). $
 // 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker is a full agent: tell it at once.
 const WORKER_TEXT = `You are a worker with every skill and MCP tool the root has, harness included. Load the \`coding\` skill now, before you read or edit code. ${UNTIL_LOADED}`
 
+// Claude's agent_id names its tracked worker; OpenCode uses the worker session id.
+const actorId = (env: Env): string => env.ev.agentId ?? env.ev.session
+
 const isCodingWorker = (env: Env): boolean =>
   !!q1(
     env.db,
     "select 1 as x from workers where worker_session_id = ? and (agent is null or agent in ('general', 'general-purpose')) and (agent is null or acceptance is not null) limit 1",
-    env.ev.session,
+    actorId(env),
   )
 
-// A compaction drops the context that loaded `coding`, so inject-coding looks only after the session's last compaction.
-const lastCompaction = (env: Env): number =>
-  q1<{ seq: number | null }>(
-    env.db,
-    "select max(seq) as seq from journal where session_id = ? and event = 'session.start' and json_extract(data_json, '$.source') = 'compact'",
-    env.ev.session,
-  )?.seq ?? 0
+// Root/OpenCode rows have no agent_id; Claude subagent rows carry theirs.
+const actorClause = (env: Env): string =>
+  env.ev.agentId ? "json_extract(data_json, '$.agent_id') = ?" : "json_extract(data_json, '$.agent_id') is null"
+
+const actorParams = (env: Env): string[] => (env.ev.agentId ? [env.ev.agentId] : [])
 
 const fired = (env: Env, ruleId: string, afterSeq: number): boolean =>
   !!q1(
     env.db,
-    "select 1 as x from journal where session_id = ? and rule_id = ? and seq > ? limit 1",
+    `select 1 as x from journal where session_id = ? and rule_id = ? and seq > ? and ${actorClause(env)} limit 1`,
     env.ev.session,
     ruleId,
     afterSeq,
+    ...actorParams(env),
   )
 
-// `coding` counts as loaded when a skill call named it, or its SKILL.md was read.
+// Credit needs the actor's own recorded successful coding evidence (skill id or whole SKILL.md read).
 function codingLoaded(env: Env, afterSeq: number): boolean {
   return !!q1(
     env.db,
-    `select 1 as x from journal where session_id = ? and seq > ? and data_json is not null
-       and ((data_json like '%"tool":"skill"%' and data_json like '%coding%') or (data_json like '%"tool":"read"%' and data_json like '%coding/SKILL.md%')) limit 1`,
+    `select 1 as x from journal where session_id = ? and seq > ? and json_extract(data_json, '$.coding.credit') = 1
+       and ${actorClause(env)} limit 1`,
     env.ev.session,
     afterSeq,
+    ...actorParams(env),
   )
 }
 
 // Which injections this call earns. Each rule shows up once per session.
-export function injections(env: Env): Injection[] {
+export function injections(env: Env, coding: CodingEvidence | null = null): Injection[] {
   const { ev, db } = env
   if (!ev.session) return []
   const out: Injection[] = []
   const want = (ruleId: string, text: string, guard?: (afterSeq: number) => boolean) => {
     const m = mode(db, ruleId)
     if (m === "off" || out.some((x) => x.ruleId === ruleId)) return
-    const afterSeq = ruleId === "inject-coding" ? lastCompaction(env) : 0
+    const afterSeq = ruleId === "inject-coding" ? lastCompaction(db, ev.session) : 0
     if (fired(env, ruleId, afterSeq)) return
     if (guard && !guard(afterSeq)) return
     out.push({ ruleId, text, advise: m === "advise" })
@@ -83,12 +87,15 @@ export function injections(env: Env): Injection[] {
     want("inject-prompting", PROMPTING_TEXT)
   // Claude: before the edit. OpenCode: after it.
   const editNow = ev.tool === "claude" ? ev.event === "tool.before" : ev.event === "tool.after"
+  // A worker's own successful load in this call counts before its journal row is appended.
+  const creditNow = coding?.credit === true
+  const loaded = (afterSeq: number) => creditNow || codingLoaded(env, afterSeq)
   if (editNow && ev.toolName !== "skill" && isCodingWorker(env))
-    want("inject-coding", WORKER_TEXT, (afterSeq) => !codingLoaded(env, afterSeq))
+    want("inject-coding", WORKER_TEXT, (afterSeq) => !loaded(afterSeq))
   if (edits && editNow && !ev.failed) {
     const path = String(ev.input?.path ?? "")
     if (UI_FILE.test(path)) want("inject-ui", UI_TEXT)
-    if (CODE_FILE.test(path)) want("inject-coding", CODING_TEXT, (afterSeq) => !codingLoaded(env, afterSeq))
+    if (CODE_FILE.test(path)) want("inject-coding", CODING_TEXT, (afterSeq) => !loaded(afterSeq))
   }
   return out
 }

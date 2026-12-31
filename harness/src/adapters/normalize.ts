@@ -1,5 +1,5 @@
 import { closeSync, fstatSync, lstatSync, openSync, readSync } from "node:fs"
-import type { EventName, HarnessEvent, ToolName } from "../types.ts"
+import type { EventName, HarnessEvent, ToolName, ToolResultInfo } from "../types.ts"
 
 type Obj = Record<string, any>
 
@@ -98,6 +98,54 @@ function normalizeInput(tool: ToolName, raw: Obj, cwd: string, opencode: boolean
   }
 }
 
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined)
+
+// Bounded coding evidence metadata from an OpenCode 2.7 result ({ output, metadata }) and status.
+function opencodeResultInfo(result: any, status: unknown): ToolResultInfo | undefined {
+  const info: ToolResultInfo = {}
+  if (typeof status === "string") info.status = status
+  const res = result && typeof result === "object" ? result : {}
+  const meta = res.metadata && typeof res.metadata === "object" ? res.metadata : {}
+  const output = typeof result === "string" ? result : res.output
+  if (typeof meta.name === "string") info.name = meta.name
+  // Some plain text results carry only the native input id. Never ignore a conflicting result name.
+  if (typeof output === "string" && output.trim()) {
+    info.hasContent = true
+    if (res.metadata === undefined) info.plainText = true
+  }
+  if (typeof meta.truncated === "boolean") info.truncated = meta.truncated
+  if (output && typeof output === "object") {
+    if (typeof output.content === "string" && output.content.trim()) info.hasContent = true
+    if (typeof output.path === "string") info.path = output.path
+    else if (typeof output.filePath === "string") info.path = output.filePath
+    const offset = output.type === "text" ? num(output.offset) : undefined
+    if (offset !== undefined) info.offset = offset
+    if (output.next !== undefined || output.truncated === true) info.truncated = true
+  }
+  return Object.keys(info).length ? info : undefined
+}
+
+// Bounded coding evidence metadata from Claude PostToolUse tool_response.
+function claudeResultInfo(response: any): ToolResultInfo | undefined {
+  if (!response || typeof response !== "object") return undefined
+  const info: ToolResultInfo = {}
+  if (typeof response.success === "boolean") info.success = response.success
+  if (typeof response.commandName === "string") info.name = response.commandName
+  const file = response.file && typeof response.file === "object" ? response.file : null
+  if (response.type === "text" && file) {
+    if (typeof file.filePath === "string") info.path = file.filePath
+    const startLine = num(file.startLine)
+    const totalLines = num(file.totalLines)
+    if (startLine !== undefined) info.startLine = startLine
+    if (totalLines !== undefined) info.totalLines = totalLines
+    const numLines = num(file.numLines)
+    if (typeof file.content === "string" && file.content.trim() && file.content.split("\n").length === numLines)
+      info.hasContent = true
+    if (numLines !== undefined) info.numLines = numLines
+  }
+  return Object.keys(info).length ? info : undefined
+}
+
 function flatten(v: unknown): string {
   if (v == null) return ""
   if (typeof v === "string") return v
@@ -129,11 +177,13 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
     ev.agentType = str(s.agent_type)
   }
   if (str(s.model)) ev.model = str(s.model)
+  if (str(s.tool_use_id)) ev.callId = str(s.tool_use_id)
   if (name === "tool.before" || name === "tool.after") {
     const toolName = claudeToolName(str(s.tool_name) ?? "")
     ev.toolName = toolName
     ev.input = normalizeInput(toolName, s.tool_input ?? {}, cwd, false)
     if (name === "tool.after") {
+      if (toolName === "read" || toolName === "skill") ev.resultInfo = claudeResultInfo(s.tool_response)
       ev.output = flatten(s.tool_response)
       // Verified on Claude Code 2.1.332: a background Agent answers with an object ({agentId, status: "async_launched"}),
       // and a background Bash with {backgroundTaskId, stdout: ""}. The id is the task_id TaskStop takes. Put it in the text.
@@ -247,11 +297,13 @@ export function fromOpenCode(name: EventName, data: any): HarnessEvent {
   }
   if (str(d.agentType)) ev.agentType = str(d.agentType)
   if (str(d.model)) ev.model = str(d.model)
+  if (str(d.id)) ev.callId = str(d.id)
   if (name === "tool.before" || name === "tool.after") {
     const toolName = opencodeToolName(str(d.tool) ?? "")
     ev.toolName = toolName
     ev.input = normalizeInput(toolName, d.input ?? {}, cwd, true)
     if (name === "tool.after") {
+      if (toolName === "read" || toolName === "skill") ev.resultInfo = opencodeResultInfo(d.result, d.status)
       ev.output = flatten(d.result?.output ?? d.result ?? d.error)
       ev.failed = d.failed === true || d.status === "error"
     }

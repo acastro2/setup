@@ -4,7 +4,7 @@ import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { closeCore, DECIDE_TIMEOUT_MS, decideWithFallback, setHookBusyTimeout } from "../core.ts"
-import type { Decision, EventName, HarnessEvent } from "../types.ts"
+import type { AgentModelInfo, Decision, EventName, HarnessEvent } from "../types.ts"
 import { fromOpenCode, patchPaths } from "./normalize.ts"
 import {
   checkResetTrial,
@@ -29,6 +29,7 @@ type Ctx = {
     synthetic: (input: { sessionID: string; text: string }) => Promise<unknown>
     compact: (input: { sessionID: string }) => Promise<unknown>
   }
+  agent?: { list: () => Promise<any> }
   event: {
     subscribe: (options?: {
       signal?: AbortSignal
@@ -202,6 +203,48 @@ export default {
       }
     }
 
+    // Trusted current model data for configured-model spawns. Read from the host on every call, never from tool input.
+    async function listAgentModels(): Promise<AgentModelInfo[] | undefined> {
+      try {
+        const res = await ctx.agent?.list?.()
+        const raw = Array.isArray(res) ? res : res?.data
+        if (!Array.isArray(raw)) return undefined
+        const out: AgentModelInfo[] = []
+        for (const a of raw) {
+          if (!a || typeof a.id !== "string") continue
+          const m = a.model
+          let model: AgentModelInfo["model"] = null
+          if (m && typeof m === "object") {
+            const hasVariant = Object.hasOwn(m, "variant") && m.variant !== undefined
+            const ok =
+              typeof m.providerID === "string" &&
+              m.providerID.trim() !== "" &&
+              typeof m.id === "string" &&
+              m.id.trim() !== "" &&
+              (!hasVariant || (typeof m.variant === "string" && m.variant.trim() !== ""))
+            if (ok)
+              model = {
+                providerID: m.providerID,
+                id: m.id,
+                ...(hasVariant ? { variant: m.variant } : {}),
+              }
+          }
+          out.push({ id: a.id, model })
+        }
+        return out
+      } catch {
+        return undefined
+      }
+    }
+
+    // The trusted agent list is only read for a new OpenCode general call that may use ROLE-based selection.
+    const needsAgentModels = (tool: unknown, input: Record<string, unknown>): boolean =>
+      tool === "subagent" &&
+      input.agent === "general" &&
+      input.model === undefined &&
+      !(typeof input.sessionID === "string" && input.sessionID) &&
+      /^\s*ROLE\s*:/m.test(String(input.prompt ?? ""))
+
     async function ask(
       name: EventName,
       data: Record<string, unknown>,
@@ -332,8 +375,9 @@ export default {
           : [{ resources: e.resources }]
       if (!inputs.length) inputs.push(shell ? { command: undefined } : { filePath: undefined })
       const contexts: string[] = []
+      const callId = typeof e.source?.id === "string" ? e.source.id : e.id
       for (const input of inputs) {
-        const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.action, input })
+        const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.action, input, id: callId })
         if (d.outcome === "deny") {
           e.effect = "deny"
           e.message = d.message ?? ""
@@ -394,7 +438,10 @@ export default {
         input.session = e.sessionID // fill when omitted; never overwrite a caller-supplied session so guardMcp denies mismatches
         e.input = input
       }
-      const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.tool, input })
+      const extra: Partial<HarnessEvent> = needsAgentModels(e.tool, input)
+        ? { agentModels: await listAgentModels() }
+        : {}
+      const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.tool, input, id: e.id }, extra)
       // OpenCode cannot change the input here; a thrown error stops the call and the agent reads the message.
       if (d.outcome === "deny") throw new Error(d.message ?? "Blocked by the harness.")
       if (d.outcome === "ask") throw new Error(d.message ? `${ASK_PREFIX} ${d.message}` : ASK_PREFIX)
@@ -406,6 +453,7 @@ export default {
       try {
         const d = await ask("tool.after", {
           sessionID: e.sessionID,
+          id: e.id,
           tool: e.tool,
           input: e.input,
           result: e.result,

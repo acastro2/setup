@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { mode } from "../ledger/registry.ts"
+import type { ModelRef } from "../types.ts"
 import { CONTRACT, CONTRACT_LINES, CONTRACT_MARKER, parseAcceptanceDetailed } from "./acceptance.ts"
 import { nonRoot } from "./root.ts"
 import { hit, type Env, type Out } from "./util.ts"
@@ -32,6 +33,59 @@ export const LANE_MSG =
 const isWorker = (env: Env): boolean => nonRoot(env.db, env.ev) !== null
 
 export const isGeneral = (agent: unknown) => agent === "general" || agent === "general-purpose"
+
+export type Role = "manual" | "workhorse" | "strong"
+export const ROLE_LOOKUP: Record<Role, string> = { manual: "babysitter", workhorse: "general", strong: "blog_writer" }
+
+// One valid ROLE line in the contract. Missing, repeated, or unknown values resolve to null.
+export function parseRole(prompt: string): Role | null {
+  const values: string[] = []
+  for (const line of prompt.split(/\r?\n/)) {
+    const m = /^\s*ROLE\s*:\s*(.*?)\s*$/.exec(line)
+    if (m) values.push(m[1]!)
+  }
+  if (values.length !== 1) return null
+  const v = values[0]!
+  return v === "manual" || v === "workhorse" || v === "strong" ? v : null
+}
+
+const validModel = (m: unknown): m is ModelRef => {
+  if (!m || typeof m !== "object") return false
+  const rec = m as Record<string, unknown>
+  if (typeof rec.providerID !== "string" || rec.providerID.trim() === "") return false
+  if (typeof rec.id !== "string" || rec.id.trim() === "") return false
+  if (Object.hasOwn(rec, "variant") && rec.variant !== undefined)
+    return typeof rec.variant === "string" && rec.variant.trim() !== ""
+  return true
+}
+
+export const modelString = (m: ModelRef): string =>
+  `${m.providerID}/${m.id}${typeof m.variant === "string" && m.variant ? `#${m.variant}` : ""}`
+
+export const sameModel = (a: ModelRef | null | undefined, b: ModelRef | null | undefined): boolean =>
+  !!a && !!b && a.providerID === b.providerID && a.id === b.id && (a.variant ?? null) === (b.variant ?? null)
+
+// Effective model for a new OpenCode general call that omits model. Trusted host agent list only:
+// one valid ROLE must match exactly one general and exactly one lookup entry in provider, id and variant.
+export function configuredModel(ev: Env["ev"]): string | null {
+  if (ev.tool !== "opencode" || ev.event !== "tool.before" || ev.toolName !== "subagent") return null
+  const i = ev.input ?? {}
+  if (i.agent !== "general") return null
+  if (typeof i.sessionID === "string" && i.sessionID) return null
+  if (i.model !== undefined) return null
+  const role = parseRole(String(i.prompt ?? ""))
+  if (!role) return null
+  const all = Array.isArray(ev.agentModels) ? ev.agentModels : []
+  const matches = (id: string) => all.filter((a) => a && typeof a.id === "string" && a.id === id)
+  const generals = matches("general")
+  const lookups = matches(ROLE_LOOKUP[role])
+  if (generals.length !== 1 || lookups.length !== 1) return null
+  const generalModel = generals[0]!.model
+  const lookupModel = lookups[0]!.model
+  if (!validModel(generalModel) || !validModel(lookupModel)) return null
+  if (!sameModel(generalModel, lookupModel)) return null
+  return modelString(generalModel)
+}
 
 const SAFE_AGENT = /^[A-Za-z0-9_-]+$/
 
@@ -94,10 +148,15 @@ export function guardSpawn(env: Env): Out | null {
   if (typeof i.sessionID === "string" && i.sessionID) return null
   const prompt = String(i.prompt ?? "")
   const rawModel = typeof i.model === "string" ? i.model.trim() : ""
-  const model = rawModel || (!isGeneral(i.agent) ? resolvePinnedModel(i.agent) : null)
+  const model = rawModel || configuredModel(env.ev) || (!isGeneral(i.agent) ? resolvePinnedModel(i.agent) : null)
 
   if (!model) {
-    const o = hit(env, "spawn-model", "Set `model`, see AGENTS.md Execution.")
+    const opencodeGeneral =
+      env.ev.tool === "opencode" && env.ev.toolName === "subagent" && i.agent === "general" && !rawModel
+    const message = opencodeGeneral
+      ? "ROLE missing, repeated, or invalid, or the general model does not match the role's lookup agent in provider, id and variant. Stop and ask Alex; do not set an unrequested model."
+      : "Set `model`, see AGENTS.md Execution."
+    const o = hit(env, "spawn-model", message)
     if (o) return o
   }
   if (model && !CHEAP_LANE.test(model) && isWorker(env)) {
