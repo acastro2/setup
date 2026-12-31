@@ -181,11 +181,19 @@ function parseCommandGroup(text: string): { commands?: string[]; error?: string 
   return { commands: [p] }
 }
 
+// A status description, plain or wrapped, is never a legacy label.
+function isStatusLabel(text: string): boolean {
+  let s = (/^`([^`]+)`$/.exec(text)?.[1] ?? text).trim()
+  const marker = /^(?:expected|expect|prints?|outputs?|returns?|shows?)\b\s*:?\s+(.+)$/i.exec(s)
+  if (marker) s = marker[1]!.trim()
+  return EXIT_STATUS_ONLY.test(s) || isStatusOnly(s)
+}
+
 // A legacy pre-command label holds plain descriptive words only, optionally backticked.
 // Shell syntax and exit status descriptions are not labels.
 function isSimpleLabel(text: string): boolean {
   const label = (/^`([^`]+)`$/.exec(text)?.[1] ?? text).trim()
-  return /^[A-Za-z][A-Za-z0-9 ]*$/.test(label) && !EXIT_STATUS_ONLY.test(label)
+  return /^[A-Za-z][A-Za-z0-9 ]*$/.test(label) && !isStatusLabel(label)
 }
 
 // Never search the expected output for a runnable command. A description may precede
@@ -217,6 +225,7 @@ function isSimpleResult(text: string): boolean {
   const ticked = /^`([^`]+)`$/.exec(s)
   if (ticked) s = ticked[1]!.trim()
   if (s.startsWith("(") && s.endsWith(")")) s = s.slice(1, -1).trim()
+  if (isStatusOnly(s) && !EXIT_STATUS_ONLY.test(s)) return false
   return /^[A-Za-z0-9][A-Za-z0-9 .,:%+/=_-]*$/.test(s) && !looksLikeCommand(s)
 }
 
