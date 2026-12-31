@@ -571,8 +571,8 @@ def main() -> None:
 
     benchmark = {
         "metadata": {
-            "skill_name": "coding",
-            "skill_path": str(REPO_ROOT / "coding"),
+            "skill_name": "testing",
+            "skill_path": str(REPO_ROOT / "testing"),
             "executor_model": executor_model,
             "analyzer_model": "jev+code" if not args.code_only else "code-only",
             "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -78,7 +78,7 @@ def build_config_dir(dest: Path, include_skills: bool) -> None:
     home_skills = home_claude / "skills"
     if home_skills.is_dir():
         for entry in home_skills.iterdir():
-            if entry.name in ("coding", "testing"):
+            if entry.name in ("coding", "testing", "manual-test"):
                 continue
             os.symlink(os.path.realpath(entry), skills_dir / entry.name)
 
@@ -88,18 +88,39 @@ def build_config_dir(dest: Path, include_skills: bool) -> None:
 
 
 def deny_flags() -> list[str]:
+    # Absolute paths need a leading // in Claude Code permission syntax; these start with "/".
     read_rules = [
-        f"Read({LIVE_CODING}/**)",
-        f"Read({REPO_ROOT}/**)",
+        f"Read(/{LIVE_CODING}/**)",
+        f"Read(/{LIVE_CODING.with_name('testing')}/**)",
+        f"Read(/{LIVE_CODING.with_name('manual-test')}/**)",
+        f"Read(/{REPO_ROOT}/**)",
     ]
     # Deduplicate while preserving order.
     seen = set()
-    parts = ["Skill(coding)", "Skill(testing)"]
+    parts = ["Skill(coding)", "Skill(testing)", "Skill(manual-test)"]
     for r in read_rules:
         if r not in seen:
             seen.add(r)
             parts.append(r)
     return ["--disallowedTools", ",".join(parts)]
+
+
+def manual_test_used(lines: list[str]) -> bool:
+    """A Skill call of the retired manual-test skill, or a Read inside its folder."""
+    if triggered(skills_invoked(lines), "manual-test"):
+        return True
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(e, dict) or e.get("type") != "assistant":
+            continue
+        for b in e.get("message", {}).get("content", []):
+            if b.get("type") == "tool_use" and b.get("name") == "Read":
+                if "/skills/manual-test/" in b.get("input", {}).get("file_path", ""):
+                    return True
+    return False
 
 
 def token_total(res: dict) -> int:
@@ -325,8 +346,8 @@ def run_trigger_job(
         "timed_out": timed_out,
         "wall_s": round(wall, 1),
         "skills_called": skills,
-        "coding_triggered": triggered(skills, "coding"),
-        "manual_test_invoked": triggered(skills, "testing"),
+        "testing_triggered": triggered(skills, "testing"),
+        "manual_test_invoked": manual_test_used(lines),
     }
     json.dump(rec, open(run_dir / "run.json", "w"), indent=2)
     return rec
@@ -420,7 +441,7 @@ def main() -> None:
                 rec = fut.result()
                 records.append(rec)
                 print(
-                    f"q{rec['i']:02d} run-{rec['run']} coding={rec['coding_triggered']} "
+                    f"q{rec['i']:02d} run-{rec['run']} testing={rec['testing_triggered']} "
                     f"manual_test_leak={rec['manual_test_invoked']} skills={rec['skills_called']} "
                     f"exit={rec['exit']} {rec['wall_s']}s",
                     flush=True,
@@ -429,7 +450,7 @@ def main() -> None:
         per_query = []
         for i, q in enumerate(triggers):
             rs = [r for r in records if r["i"] == i]
-            trig_n = sum(r["coding_triggered"] for r in rs)
+            trig_n = sum(r["testing_triggered"] for r in rs)
             leaks = sum(r["manual_test_invoked"] for r in rs)
             rate = trig_n / len(rs) if rs else 0.0
             st = q["should_trigger"]
@@ -439,16 +460,16 @@ def main() -> None:
                     "query": q["query"],
                     "should_trigger": st,
                     "runs": len(rs),
-                    "coding_triggered": trig_n,
+                    "testing_triggered": trig_n,
                     "trigger_rate": round(rate, 3),
                     "manual_test_invoked": leaks,
                     "pass": ok,
                 }
             )
 
-        tp = sum(r["coding_triggered"] for r in records if r["should_trigger"])
-        fp = sum(r["coding_triggered"] for r in records if not r["should_trigger"])
-        fn = sum(not r["coding_triggered"] for r in records if r["should_trigger"])
+        tp = sum(r["testing_triggered"] for r in records if r["should_trigger"])
+        fp = sum(r["testing_triggered"] for r in records if not r["should_trigger"])
+        fn = sum(not r["testing_triggered"] for r in records if r["should_trigger"])
         total_leaks = sum(r["manual_test_invoked"] for r in records)
         summary = {
             "total": len(per_query),
@@ -460,7 +481,7 @@ def main() -> None:
         }
         out_path = it_dir / "trigger_results.json"
         json.dump(
-            {"skill_name": "coding", "model": args.model, "results": per_query, "summary": summary},
+            {"skill_name": "testing", "model": args.model, "results": per_query, "summary": summary},
             open(out_path, "w"),
             indent=2,
         )
