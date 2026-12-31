@@ -84,11 +84,12 @@ function isMetaLine(line: string): boolean {
 
 function parseCommandGroup(text: string): { commands?: string[]; error?: string } {
   let p = text.trim()
+  // Only strip a named expectation, never a shell group such as `&& (exit 1)`.
+  p = p.replace(/\s+\((?:expected|must|prints?|outputs?|returns?|shows?)\b[^()]*\)\s*$/i, "").trim()
   if (!p) return { error: `empty check in "${text.trim()}"` }
   if (p.startsWith("`")) {
-    // Notes follow a closed command. Never strip a parenthesized shell expression.
     p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
-    p = p.replace(/\s+\((?:expected|must|prints?|outputs?|returns?|shows?|exit)\b[^()]*\)\s*$/i, "").trim()
+    p = p.replace(/\s+\(exit(?: code)?\s+\d+\)\s*$/i, "").trim()
     const parts = p.split("`")
     const commands: string[] = []
     for (let i = 1; i < parts.length; i += 2) {
