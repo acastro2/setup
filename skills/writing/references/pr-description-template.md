@@ -10,7 +10,7 @@ This description has one section per area. Each section gives the reason for the
 <!-- rollout:start -->
 ## Rollout status
 
-<Only when the PR is one step of several; else delete this section. Pattern and palette: pr-description-diagrams.md, "Rollout status".> Updated at each step. 🟢 done · 🟡 in progress · ⚪ not started · 🔴 blocked. Last update: <YYYY-MM-DD>.
+<Only when the PR is one step of several; else delete this section. Pattern and palette: ../diagrams/references/pr-description-diagrams.md, "Rollout status".> Updated at each step. 🟢 done · 🟡 in progress · ⚪ not started · 🔴 blocked. Last update: <YYYY-MM-DD>.
 
 ```mermaid
 flowchart LR

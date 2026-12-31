@@ -16,7 +16,7 @@ A person must understand what changed, why it matters, and how the parts fit in 
 
 - **Lead with what changed and why.** Put both in the first two lines, one line each.
 - **Write short, plain sentences.** Use ASD-STE100 Simplified Technical English: one idea per sentence, active voice, common words ("fix" not "remediate", "show" not "demonstrate"). No em dashes.
-- **Draw structure with Mermaid.** Use a plain `mermaid` block for flows, states, or before/after layouts (cap at about 10 nodes). Do not repeat the diagram as a paragraph.
+- **Draw structure with a diagram.** Use the `diagrams` skill to choose the structure and validate every node and edge, then write a plain `mermaid` block for flows, states, or before/after layouts (cap at about 10 nodes). Do not repeat the diagram as a paragraph.
 - **Use tables for comparisons.** Put options, rules, targets, or status matrices in a Markdown table, not prose lists.
 - **Remove stale or contradictory text.** Delete or replace old rules when behavior changes. Never leave both the old rule and the new rule in the same file.
 - **Date every decision.** Write the date (`YYYY-MM-DD`) and who decided when recording a rule, limit, or trade-off.
