@@ -116,14 +116,23 @@ function parseCommandGroup(text: string): { commands?: string[]; error?: string 
   return { commands: [p] }
 }
 
+// A legacy pre-command label holds plain descriptive words only, optionally backticked.
+// Shell syntax and exit status descriptions are not labels.
+function isSimpleLabel(text: string): boolean {
+  const label = (/^`([^`]+)`$/.exec(text)?.[1] ?? text).trim()
+  return /^[A-Za-z][A-Za-z0-9 ]*$/.test(label) && !EXIT_STATUS_ONLY.test(label)
+}
+
 // Never search the expected output for a runnable command. A description may precede
 // the command in legacy "criterion → `cmd`" lines, but not after an explicit AC-n arrow.
 function chooseCommandSegment(text: string, explicit = false): { commands?: string[]; error?: string } {
   const segments = splitArrows(text)?.map((s) => s.trim())
   if (!segments) return { error: "unbalanced command quotes" }
   if (segments.some((s) => !s)) return { error: `missing command or result in "${text.trim()}"` }
-  let checks = parseCommandGroup(segments.shift()!)
+  const first = segments.shift()!
+  let checks = parseCommandGroup(first)
   if (!explicit && !checks.commands && segments[0]?.startsWith("`")) {
+    if (!isSimpleLabel(first)) return { error: `ambiguous label before check in "${text.trim()}"` }
     if (text.startsWith("`") && segments.length < 2) return { error: `ambiguous mapping in "${text.trim()}"` }
     checks = parseCommandGroup(segments.shift()!)
   }
