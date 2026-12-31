@@ -1,8 +1,3 @@
----
-name: mesh-measure
-description: Measure a 3D mesh for real — pull exact dimensions, wall thicknesses, hole positions, clearances and flatness out of an STL/3MF/OBJ/PLY by ray-casting its actual triangles, instead of trusting a product listing, a CAD screenshot, or the parameters that supposedly generated it. Use this whenever someone asks how big a model is, whether a downloaded part will fit something they measured, where its screw holes are, how thick a wall or floor is, or wants a printed model checked before committing filament to it. Use it just as reliably to verify a model you generated yourself, because checking your own parameters proves nothing about the geometry that landed in the file. Also covers unpacking Bambu Studio / OrcaSlicer 3MF project files to recover settings, plate thumbnails and the designer's own notes.
----
-
 # Measuring a mesh
 
 A mesh file is the ground truth. Descriptions, listing text, CAD screenshots and
@@ -18,15 +13,20 @@ measure the exported file.
 
 ## The tool
 
-`scripts/meshprobe.py` — import it, or run it directly.
+`../scripts/meshprobe.py`: import it, or run it directly.
+
+Run the examples from any working directory; point `SKILL` at this skill folder.
 
 ```bash
-python scripts/meshprobe.py part.stl                          # bbox + ASCII top view
-python scripts/meshprobe.py part.stl --profile x --at 0       # heights across a line
-python scripts/meshprobe.py part.stl --span x --at 0 --range 43.5 53.5   # find a hole
+SKILL="$HOME/.agents/skills/3d-modeling"    # adjust if the skill lives elsewhere
+uv run --with trimesh --with numpy --with rtree python "$SKILL/scripts/meshprobe.py" part.stl
+uv run --with trimesh --with numpy --with rtree python "$SKILL/scripts/meshprobe.py" part.stl --profile x --at 0
+uv run --with trimesh --with numpy --with rtree python "$SKILL/scripts/meshprobe.py" part.stl --span x --at 0 --range 40 45
 ```
 
 ```python
+import sys
+sys.path.insert(0, "/path/to/3d-modeling/scripts")   # the skill's scripts/ folder
 from meshprobe import Probe
 p = Probe("part.stl")            # up="z" by default; set up="y" for a part lying on its side
 
@@ -35,9 +35,16 @@ p.bottom(x, y)       # lowest surface (0.0 means it sits flat on the bed)
 p.through(x, y)      # True when the ray hits nothing at all
 p.profile("x", 6, 43.5, at=0)          # (positions, heights) across a line
 p.flat_run("x", 6, 43.5, 1.6)          # longest stretch actually at 1.6 -> (start, end, length)
-p.span("x", 43.5, 53.5, at=0)          # the hole on that line -> (start, end, width, centre)
+p.span("x", 40, 45, at=0)              # the hole on that line -> (start, end, width, centre)
 p.heightmap()                          # ASCII top view, good for "is this even the right shape"
 ```
+
+`span()` returns the outermost through-ray crossings on the sampled line. Empty
+space outside the part, a clipped opening, or two separate openings on one line
+can all read as one wide span, so bracket the intended opening with solid
+endpoints and verify the ends. Sampling is finite: with `n` points the step is
+`(hi - lo) / (n - 1)` (default 900 points). Each edge can be off by a step.
+Increase `n` if two steps approach the design tolerance.
 
 Start with `heightmap()`. Confirming the shape is roughly what you think it is
 costs one call and saves you from carefully measuring the wrong feature.
@@ -141,4 +148,5 @@ where it conflicts with the mesh, the mesh wins.
 ## Related
 
 For designing or remixing a part once you have measured it, see
-`../printed-part-modeling/SKILL.md`.
+[printing.md](printing.md). For solid acceptance checks on an exported mesh, see
+[solid-checks.md](solid-checks.md).

@@ -221,10 +221,10 @@ def test_this_repo_passes_its_own_gate() -> None:
     # Every local skill by name. A literal, so a lost or revived skill cannot pass:
     # adding or removing one is a deliberate edit here.
     expected = set("""
-        archeologist browser-control
+        3d-modeling archeologist browser-control
         builder-demo coding diagrams handoff
-        jev mesh-measure
-        personal-finance-advisor printed-part-modeling procedures project-management
+        jev
+        personal-finance-advisor procedures project-management
         research reviewer rex terminal-report testing triage visual-design writing
     """.split())
     assert {path.parent.name for path in discover_skills(repo)} == expected

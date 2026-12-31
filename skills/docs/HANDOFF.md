@@ -1,15 +1,35 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30 23:20 CST, HEAD [4e8da1c](https://github.com/acastro2/setup/commit/4e8da1c) (retired two skills; one browser-control router with specialist guides)
+Updated: 2026-12-30 23:29 CST, HEAD [00c770f](https://github.com/acastro2/setup/commit/00c770f5cc68c5f55290ae3a064c1ebe05d0a88b) (one 3D guide for web and print)
 
 Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.
 The [repeat check](../procedures/references/repeat.md#verify-it) uses a temporary state directory.
 Both installed clients shared the same result: `first`, `seen`, `suggest`, `seen`.
 The clients must reuse the same label. They do not read chat history or save steps without approval.
 
+## 3D modeling (2026-12-30)
+
+`3d-modeling/SKILL.md` is the one local skill for web GLB/glTF models and 3D icons,
+mesh measurement and repair, parametric printed parts, and Bambu Studio slicing.
+The old `mesh-measure` and `printed-part-modeling` entries are folded into it as
+`references/measurement.md` and `references/printing.md`; it carries the five old
+references, `scripts/meshprobe.py`, `scripts/build_template.py`, and new focused
+guides for web models, SVG logos, solid checks and one dual-output example.
+Flat 2D-only work stays in `visual-design`; native CAD goes to `cad` and stress to
+`fea`. Expect 19 local skills. Never start a print in Bambu Studio.
+
+Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck` and
+`uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`. The example
+in `3d-modeling/SKILL.md` should measure a 4.600 mm hole in a fresh directory.
+
+The [badge check](../3d-modeling/references/worked-example.md) ran in Brave
+at desktop and emulated phone widths. Studio sliced 16 layers offline. It logged
+`T65535` and also accepted an open mesh that the independent check rejected.
+Do not treat slicer success as print approval. No device or printer test ran.
+
 ## Browser control and retired skills (2026-12-30)
 
-`browser-control/SKILL.md` is the one browser router for 20 local skills. It loads the
+`browser-control/SKILL.md` owns browser tasks. It loads the
 browse MCP from the live host: OpenCode loads `browse:browse`, and Claude Code reads the MCP
 resource `skill://browse/SKILL.md` when available. The `browse` CLI stays as the fallback.
 Apple Events (`apple-events/guide.md`) apply only when Alex asks for them; cookie auth
@@ -20,8 +40,10 @@ The retired manual agent-definition skill and Cloudflare CLI skill were removed,
 `cf-env.sh`. `skills/scripts/check.sh` and both baselines point at the moved browser paths;
 both upstream audit scripts skip the old browse path. The relay serves the current guide.
 
-Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck` and the browser suites
-under `browser-control/`. Expect 20 local skills and no references to the two retired skills.
+The live relay exposed the skill and resource. MCP and CLI each opened and closed
+their own test tab. From `skills/`, rerun the 58 local checks on macOS:
+`uv run --with pytest==9.2.0 --with requests==2.34.2 python -m pytest -q browser-control/cookie-auth/tests`
+and `python3 -B -m unittest discover -s browser-control/apple-events/tests`.
 
 ## Visual design and diagrams
 

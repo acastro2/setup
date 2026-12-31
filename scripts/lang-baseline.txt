@@ -159,8 +159,8 @@ skills/testing/tests/claude_stream.py
 skills/project-management/m365/scripts/install.sh
 skills/project-management/m365/scripts/m365.py
 skills/project-management/m365/scripts/tests.py
-skills/mesh-measure/scripts/meshprobe.py
-skills/printed-part-modeling/scripts/build_template.py
+skills/3d-modeling/scripts/build_template.py
+skills/3d-modeling/scripts/meshprobe.py
 skills/research/scripts/orchestrate.sh
 skills/research/tests/test_screen_cmd.sh
 skills/project-management/scribe/scripts/claude_session_payloads.py

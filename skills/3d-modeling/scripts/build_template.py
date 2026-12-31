@@ -9,8 +9,8 @@ The assertions sit next to the parameters on purpose. They are the design rules
 you reasoned about once, and they are what stops a later "just make it thicker"
 from quietly breaking a fit three features away.
 
-Verify the EXPORTED mesh afterwards with mesh-measure. Checking parameters only
-proves your arithmetic agrees with itself.
+Verify the EXPORTED mesh afterwards with the 3d-modeling measurement and
+solid-check guides. Checking parameters only proves your arithmetic agrees with itself.
 """
 import numpy as np
 import trimesh
@@ -125,5 +125,5 @@ assert len(trimesh.graph.split(part, only_watertight=False)) == 1, "more than on
 part.export("part.stl")
 print(f"size   : {np.round(part.extents, 2).tolist()} mm")
 print(f"volume : {part.volume/1000:.2f} cm^3  (~{part.volume/1000*1.24:.0f} g in PLA)")
-print("\nNow verify the exported mesh with mesh-measure -- these asserts only")
+print("\nNow verify the exported mesh with the 3d-modeling measurement guide -- these asserts only")
 print("checked the parameters, not the geometry that landed in the file.")
