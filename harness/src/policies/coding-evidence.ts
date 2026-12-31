@@ -74,6 +74,39 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
   if (!ev.session.trim()) return false
   // Compaction resets credit, not the identity of a call already seen in this session.
   const boundary = lastCompaction(db, ev.session, ev.tool)
+  if (callHash) {
+    const rows = db
+      .query(
+        `select seq, json_extract(data_json, '$.${field}.kind') as kind,
+                json_extract(data_json, '$.${field}.tool') as tool
+         from journal
+         where session_id = ? and json_extract(data_json, '$.agent_id') is ?
+           and (
+             (json_extract(data_json, '$.coding.host') is ? and json_extract(data_json, '$.coding.call_hash') is ?)
+             or (json_extract(data_json, '$.pr_read.host') is ? and json_extract(data_json, '$.pr_read.call_hash') is ?)
+             or (json_extract(data_json, '$.coding_spent.host') is ? and json_extract(data_json, '$.coding_spent.call_hash') is ?)
+             or (json_extract(data_json, '$.pr_read_spent.host') is ? and json_extract(data_json, '$.pr_read_spent.call_hash') is ?)
+           )
+         order by seq desc limit 2`,
+      )
+      .all(
+        ev.session,
+        ev.agentId ?? null,
+        ev.tool,
+        callHash,
+        ev.tool,
+        callHash,
+        ev.tool,
+        callHash,
+        ev.tool,
+        callHash,
+      ) as {
+      seq: number
+      kind: string | null
+      tool: string | null
+    }[]
+    return rows.length === 1 && rows[0]?.kind === "start" && rows[0].tool === ev.toolName && rows[0].seq > boundary
+  }
   const rows = db
     .query(
       `select seq, coalesce(json_extract(data_json, '$.${field}.kind'), 'spent') as kind from journal
@@ -86,22 +119,12 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
          )
        order by seq desc limit 2`,
     )
-    .all(
-      ev.session,
-      callHash ? 0 : boundary,
-      ev.agentId ?? null,
-      ev.toolName!,
-      ev.tool,
-      callHash ?? null,
-      ev.toolName!,
-      ev.tool,
-      callHash ?? null,
-    ) as {
+    .all(ev.session, boundary, ev.agentId ?? null, ev.toolName!, ev.tool, null, ev.toolName!, ev.tool, null) as {
     seq: number
     kind: string
   }[]
   if (rows[0]?.kind !== "start" || rows[0].seq <= boundary) return false
-  return callHash ? rows.length === 1 : rows[1]?.kind !== "start"
+  return rows[1]?.kind !== "start"
 }
 
 // A completion with a changed or missing target still consumes the pending read. Never log the target here.
