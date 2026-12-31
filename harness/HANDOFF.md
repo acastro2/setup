@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 12:05 CST, HEAD [1c0448d](https://github.com/acastro2/setup/commit/1c0448d344ab6bcc7ad2d331304610d52a699a23) (release checks)
+Updated: 2026-12-31 12:11 CST, HEAD [932f486](https://github.com/acastro2/setup/commit/932f48667c8ceba1752cf950c70fd36e402f0e13) (worker check labels)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -14,7 +14,7 @@ Run from `harness/` after `bun install --frozen-lockfile`:
 bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-loop.test.ts tests/self-eval-evidence.test.ts
 ```
 
-Expected: 0 fail. `exit 0;`, `command exit 0` and expected results cannot replace a check.
+Expected: 0 fail. Neither `exit 0;` nor `command exit 0` can serve as a check or a label.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
 Check that a quoted `PASS` cannot override a real `FAIL`. A quote can span lines, nested lists or message parts.
 If a new prompt comes between `VERDICT:` and `PASS`, neither goal gets credit.

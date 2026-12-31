@@ -293,7 +293,7 @@ The harness matches a reply by parent, agent, registered worktree and checks, no
 Two unregistered directories have no distinct worktree IDs.
 
 Use one mapping per line. Put the full shell command in backticks. Write expected output after `-> expected`.
-Use a short result such as `0 failures` or `exit status 0`. A check must do more than `exit 0;`.
+Use a short result such as `0 failures` or `exit status 0`. Put the exit status after the check, never in its place or as its label.
 Keep the shell group and its fallback inside one pair of backticks: `(test -f package.json && test -d src) || exit 1`.
 
 ```text

@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 12:05 CST, HEAD [1c0448d](https://github.com/acastro2/setup/commit/1c0448d344ab6bcc7ad2d331304610d52a699a23) (release checks)
+Updated: 2026-12-31 12:11 CST, HEAD [932f486](https://github.com/acastro2/setup/commit/932f48667c8ceba1752cf950c70fd36e402f0e13) (worker check labels)
 
 ## Harness completion checks (2026-12-31)
 
