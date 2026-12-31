@@ -21,8 +21,16 @@ export interface ParsedAcceptance {
   ambiguous: string | null
 }
 
+// One rule for an exit status description in any command or expectation position.
+const EXIT_STATUS = String.raw`exit(?:\s+(?:code|status))?\s+\d+`
+const EXIT_STATUS_ONLY = new RegExp(`^${EXIT_STATUS}$`, "i")
+const EXPECTED_STATUS = new RegExp(`^(?:${EXIT_STATUS}|\\d+)$`, "i")
+const TRAILING_STATUS = new RegExp(`\\s+\\(${EXIT_STATUS}\\)\\s*$`, "i")
+
 function looksLikeCommand(c: string): boolean {
-  const prog = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").split(/\s+/)[0] ?? ""
+  const cmd = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").trim()
+  if (EXIT_STATUS_ONLY.test(cmd)) return false
+  const prog = cmd.split(/\s+/)[0] ?? ""
   return (
     /^(?:\.{0,2}\/|~\/)/.test(prog) ||
     (/^[a-z][\w.+-]*$/i.test(prog) && Bun.which(prog) !== null) ||
@@ -89,7 +97,7 @@ function parseCommandGroup(text: string): { commands?: string[]; error?: string 
   if (!p) return { error: `empty check in "${text.trim()}"` }
   if (p.startsWith("`")) {
     p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
-    p = p.replace(/\s+\(exit(?: code)?\s+\d+\)\s*$/i, "").trim()
+    p = p.replace(TRAILING_STATUS, "").trim()
     const parts = p.split("`")
     const commands: string[] = []
     for (let i = 1; i < parts.length; i += 2) {
@@ -130,7 +138,7 @@ function chooseCommandSegment(text: string, explicit = false): { commands?: stri
 function isExpectedResult(text: string): boolean {
   if (/^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+.+/i.test(text)) return true
   const status = /^`([^`]+)`$/.exec(text)?.[1] ?? text
-  if (/^(?:exit(?: code)?\s+)?\d+$/i.test(status)) return true
+  if (EXPECTED_STATUS.test(status)) return true
   return /^[\w .,%+-]+$/.test(status) && !looksLikeCommand(status)
 }
 
