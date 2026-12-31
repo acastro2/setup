@@ -1,6 +1,6 @@
 ---
 name: diagrams
-description: "Draw and validate diagrams that show structure in chat, repo docs, PRs, and artifacts. Picks the structure (architecture, dependency, before/after, state, sequence, ERD, flow, decision), requires evidence for every node and edge, and checks labels, facts, and rendering per destination. Use for any architecture, flow, sequence, state, dependency, ERD, or before/after diagram request. OpenCode chat uses Mermaid, Claude chat uses ASCII, docs cap at about 10 nodes, PRs at about 25; use archify only for a requested or eligible interactive artifact. Hands off shared words to writing, styling, charts, and illustrations to visual-design, and code to coding."
+description: "Draw and validate diagrams that show structure in chat, repo docs, PRs, and artifacts. Picks the structure (architecture, dependency, before/after, state, sequence, ERD, flow, decision), grounds every real repo claim in evidence, and accepts supplied facts or a hypothetical proposal. Checks labels, facts, and rendering per destination. Use for any architecture, flow, sequence, state, dependency, ERD, or before/after diagram request. OpenCode chat uses Mermaid, Claude chat uses ASCII, docs cap at about 10 nodes, PRs at about 25; use archify only for a requested or eligible interactive artifact. Hands off shared words to writing, styling, charts, and illustrations to visual-design, and code to coding."
 ---
 
 # Diagrams
@@ -8,6 +8,8 @@ description: "Draw and validate diagrams that show structure in chat, repo docs,
 A diagram shows structure: the parts, the links, and what changed. This skill owns structure and validation. It does not own wording or visual styling.
 
 ## Route the request
+
+Use the format Alex asks for. The defaults below apply when the request names none.
 
 | Destination | Draw | Render and check |
 | --- | --- | --- |
@@ -17,7 +19,7 @@ A diagram shows structure: the parts, the links, and what changed. This skill ow
 | PR description | `mermaid` block, at most about 25 nodes | browser post-render check in [the PR diagram guide](references/pr-description-diagrams.md) |
 | Requested or eligible interactive artifact | the installed steered `archify` skill | when Alex asks, or the diagram is eligible |
 
-For a repo doc, follow [the docs standards](../writing/references/docs.md), and use the Mermaid syntax rules in [the PR diagram guide](references/pr-description-diagrams.md). For PR syntax, patterns, the rollout palette, and the browser check, read [the PR diagram guide](references/pr-description-diagrams.md).
+Docs follow [the docs standards](../writing/references/docs.md). Mermaid syntax rules, PR patterns, the rollout palette, and the browser check are in [the PR diagram guide](references/pr-description-diagrams.md).
 
 ## Pick the structure
 
@@ -36,13 +38,11 @@ Use one idea per diagram. Split a diagram that needs a paragraph to explain it.
 
 ## Evidence for every node and edge
 
-- Read the code, config, spec, ticket, or ADR before you draw.
-- Every node is a real file, module, service, state, or person. Use its real name.
-- Every edge is a real call, import, data flow, or transition. Name its source: a file path with line, a command output, or a test.
-- Label an edge with the real interaction, such as the function, payload, or refusal, not "uses" or "relates".
-- A before diagram puts the problem on the nodes and edges, with a fact or count you measured.
+- Draw from code, config, spec, ticket, ADR, or facts Alex supplies. For a hypothetical design or proposal, draw the supplied facts and label the diagram as a proposal, never as the observed implementation.
+- Ground every real repo claim in a source: a file path with line, a command output, or a test. Use the real name of a real file, module, service, state, or person.
+- Name every edge by its real interaction: the function, payload, or refusal, not "uses" or "relates". Never invent a node or edge the source does not support; remove it, ask, or mark it "not verified" in the prose.
+- A before diagram puts the problem on the nodes and edges, with a measured fact or count.
 - An after diagram groups the new module in a subgraph, leaves callers outside, and labels the one interface they cross.
-- Remove a node or edge you cannot verify, or mark it "not verified" in the prose. Never draw from memory or from the request alone.
 
 ## Labels
 
@@ -54,24 +54,24 @@ Use one idea per diagram. Split a diagram that needs a paragraph to explain it.
 
 ## Validate before you send
 
-1. **Facts.** Match every node, edge, count, and name to its source. Re-read the file or re-run the command. Fix or remove anything you did not verify in this session.
+1. **Facts.** Match every node, edge, count, and name to its source. Re-read the file or re-run the command. Fix or remove anything you did not verify in this session. For a proposal, check it against the supplied facts and keep its label.
 2. **Legibility.** Count the nodes against the destination cap: about 10 for a doc, about 25 for a PR, one screen for chat. Split a bigger diagram. Read every label for clipping, plain words, and contrast in light and dark themes.
-3. **Rendering.** Check the result per destination: read the chat ASCII or Mermaid as it appears; for a PR, run the browser post-render check in [the PR diagram guide](references/pr-description-diagrams.md) and confirm the frame count equals the Mermaid block count and `bad` is 0, then screenshot any styled or wide diagram and look at it; for a doc, render the block and confirm it shows no syntax error. Fix the block and check again.
+3. **Rendering.** Check the result per destination: read the chat ASCII or Mermaid as it appears; render a doc block and confirm it shows no syntax error; for a PR, run the browser post-render check in [the PR diagram guide](references/pr-description-diagrams.md), confirm the frame count equals the Mermaid block count and `bad` is 0, and screenshot any styled or wide diagram. Fix the block and check again.
 
 ## Archify
 
-Use the installed steered `archify` skill only when Alex asks for the interactive or standalone HTML artifact, or when the diagram is eligible: cross-system or multi-phase work with several hard-to-reverse decisions, UI wireframes or screenshots, a dense annotated file map, or an explorable complex diagram. Do not use `archify` for ordinary chat diagrams. If borderline, show the Mermaid or ASCII diagram first and ask. Use that installed skill as it is; do not build another renderer.
+Use the installed steered `archify` skill when Alex asks for the interactive or standalone HTML artifact, or the diagram is eligible: cross-system or multi-phase work with several hard-to-reverse decisions, UI wireframes or screenshots, a dense annotated file map, or an explorable complex diagram. Do not use `archify` for ordinary chat diagrams. If borderline, show the Mermaid or ASCII diagram first and ask. Use that installed skill as it is; build no new renderer.
 
 ## Hand off once, then stop
 
 | The request also needs | Hand off once to |
 | --- | --- |
-| Shared words: a doc, PR body, message, deck, or ticket | the `writing` skill. Never load it for private replies or notes to Alex |
+| Shared words: a doc, PR body, message, deck, or ticket | the `writing` skill. Load it only for shared text, never for private replies or notes to Alex |
 | Styling, colors, charts, illustrations, or UI polish | the `visual-design` skill, product surfaces first |
 | Implementation: code, config, a script, or a fix | the `coding` skill |
 
-A clear diagram request goes straight through: pick the structure from the content, so do not ask Alex to choose a skill or format. Do not load this skill again in the chain.
+When `writing`, `coding`, or doc work sends a diagram request here, return the diagram to it and do not reload it. Never loop: do not load this skill again in the chain. A clear diagram request goes straight through: pick the structure from the content, so do not ask Alex to choose a skill or format.
 
 ## Keep the boundary
 
-Do not write unasked files, publish anything, or generate images unless Alex asks. A diagram in chat or a doc is not permission to create an HTML file, post it, or export a PNG. Use Markdown Mermaid, Markdown ASCII, or the installed `archify` skill; build no new renderer.
+`writing` never grants permission to publish. Do not write unasked files, publish anything, or generate images unless Alex asks. A diagram in chat or a doc is not permission to create an HTML file, post it, or export a PNG. Use Markdown Mermaid, Markdown ASCII, or the installed `archify` skill; build no new renderer.
