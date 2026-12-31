@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 04:38 CST, HEAD [01c6817](https://github.com/acastro2/setup/commit/01c68172584a607d22b8720a7fb1b589122f6f12) (use Bun for the scout and its checks)
+Updated: 2026-12-31 04:55 CST, HEAD [32faa63](https://github.com/acastro2/setup/commit/32faa638dac567abe6d32c42f470e0f70b8e6b8a) (check the scout without a shell)
 
 ## Skill tooling at repo root (2026-12-31)
 
@@ -12,11 +12,11 @@ An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36
 
 ## Prompting
 
-State: OpenCode used to omit small inputs and answer twice during background checks. A Claude scout also returned a synthetic label missing from its brief. The [prompting skill](../skills/prompting/SKILL.md) now uses a separate, tool-free process for supplied records when a scout must not see other data or the parent must answer in a strict format. The parent still has to choose safe fields. The helper does not detect secrets inside free text.
+The [prompting skill](../skills/prompting/SKILL.md) runs a separate scout without tools when a supplied-record check needs privacy or a strict reply. The parent must choose safe fields. The helper cannot detect secrets in free text.
 
-The [first release](https://github.com/acastro2/setup/actions/runs/52948602138) failed the script language check. Use `bun skills/prompting/scripts/scout.ts` with `claude` or `opencode`, not Python. Run `bun cli/setup.ts lang-check` and `bun test ./skills/prompting/tests/scout.test.ts`. Expect exit 0 and four passing tests.
+The [scanner flagged the test launcher](https://github.com/acastro2/setup/actions/runs/52951086590). Keep the direct Bun call to `skills/prompting/scripts/scout.ts` and the fake clients on the test path. Run `bun test ./skills/prompting/tests/scout.test.ts` and `bun cli/skill-scan.ts`. Expect four passing tests and no new high or critical findings.
 
-After `bin/setup-sync`, replay only the first `Prompt:` line in a fresh session. A prompt-only request needs no prefix. For strict replies, check the scout input and result, then parse **all** visible parent text, not just the last message. If private work needs tools, stop. Never use real secrets in a check.
+After `bin/setup-sync`, replay the first line without `Prompt:` in a fresh session. Check the scout input and result with synthetic labels only. Parse **all** visible parent text, not just the last message. On 2026-12-31, all 44 replays gave the expected decisions. All 12 strict handoffs returned one correct JSON object. No excluded label appeared in the six private requests or scout replies.
 
 ## Skills docs at the setup root (2026-12-31)
 

@@ -15,7 +15,7 @@ const ANSWER_JSON = JSON.stringify(ANSWER)
 type Client = "claude" | "opencode"
 type Reply = { result?: string; code?: number; events?: object[] }
 type Call = { argv: string[]; stdin: string; cwd: string; entries: string[] }
-type Run = { code: number | null; stdout: string; stderr: string }
+type Run = { code: number; stdout: string; stderr: string }
 
 let root: string
 let log: string
@@ -45,17 +45,26 @@ process.exitCode = ${code}
   chmodSync(path, 0o755)
 }
 
-function scout(client: Client, payload: object): Run {
-  const run = Bun.spawnSync([process.execPath, SCOUT, client], {
+async function scout(client: Client, payload: object): Promise<Run> {
+  const run = Bun.spawn({
+    cmd: [process.execPath, SCOUT, client],
     stdin: Buffer.from(JSON.stringify(payload)),
+    stdout: "pipe",
+    stderr: "pipe",
     cwd: join(root, "caller"),
     // Only the fakes are on PATH, so an installed model CLI cannot be reached through it.
     env: { PATH: join(root, "bin"), HOME: join(root, "home"), TMPDIR: join(root, "tmp") },
     timeout: 10_000,
+    killSignal: "SIGKILL",
   })
-  // A killed hang has no exit code, which would otherwise count as "failed as required".
-  if (run.exitedDueToTimeout) throw new Error("scout timed out")
-  return { code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() }
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  // A killed hang must not count as "failed as required".
+  if (run.signalCode) throw new Error(`scout killed by ${run.signalCode}`)
+  return { code, stdout, stderr }
 }
 
 function calls(): Call[] {
@@ -71,10 +80,10 @@ function expectHidden(run: Run, label: string, secrets: string[]) {
 
 const pairs = (argv: string[]) => argv.slice(1).map((value, i) => [argv[i], value])
 
-test("given valid input when claude scouts then the call is isolated", () => {
+test("given valid input when claude scouts then the call is isolated", async () => {
   fake("claude")
 
-  const runs = [scout("claude", VALID), scout("claude", VALID)]
+  const runs = [await scout("claude", VALID), await scout("claude", VALID)]
 
   for (const run of runs) {
     expect(run.code, run.stderr).toBe(0)
@@ -101,7 +110,7 @@ test("given valid input when claude scouts then the call is isolated", () => {
   }
 }, 30_000)
 
-test("given bad input when scouting then it is rejected before any call", () => {
+test("given bad input when scouting then it is rejected before any call", async () => {
   const bad = {
     "extra field": { ...VALID, label: "PRIVATE-LABEL-55d0" },
     "no records": { check: "PRIVATE-CHECK-55d0", records: [] },
@@ -111,12 +120,12 @@ test("given bad input when scouting then it is rejected before any call", () => 
     fake(client)
     clearCalls()
     // Control: good input reaches this client, so "no call" below means something.
-    scout(client, VALID)
+    await scout(client, VALID)
     expect(calls().length, `valid input never reached ${client}`).toBeGreaterThan(0)
     for (const [name, payload] of Object.entries(bad)) {
       const label = `${client}: ${name}`
       clearCalls()
-      const run = scout(client, payload)
+      const run = await scout(client, payload)
       expect(run.code, label).not.toBe(0)
       expect(calls(), label).toEqual([])
       expectHidden(run, label, ["PRIVATE-", CHECK, RECORD])
@@ -124,7 +133,7 @@ test("given bad input when scouting then it is rejected before any call", () => 
   }
 }, 30_000)
 
-test("given an unusable child reply when claude scouts then it fails silently", () => {
+test("given an unusable child reply when claude scouts then it fails silently", async () => {
   const success = { type: "result", subtype: "success", is_error: false, result: ANSWER_JSON }
   const searched = { server_tool_use: { web_search_requests: 1 } }
   const replies: Record<string, Reply> = {
@@ -138,7 +147,7 @@ test("given an unusable child reply when claude scouts then it fails silently", 
     fake("claude", reply)
     clearCalls()
 
-    const run = scout("claude", VALID)
+    const run = await scout("claude", VALID)
 
     expect(calls().length, `${name}: child was not called exactly once`).toBe(1)
     expect(run.code, name).not.toBe(0)
@@ -147,7 +156,7 @@ test("given an unusable child reply when claude scouts then it fails silently", 
   }
 }, 30_000)
 
-test("given opencode events when scouting then only one tool-free answer passes", () => {
+test("given opencode events when scouting then only one tool-free answer passes", async () => {
   const event = (type: string, messageID: string, part: object = {}) =>
     ({ type, part: { type: type.replace("_", "-"), messageID, ...part } })
   const reply = (message: string) => [
@@ -157,7 +166,7 @@ test("given opencode events when scouting then only one tool-free answer passes"
   ]
 
   fake("opencode", { events: reply("msg_a") })
-  const good = scout("opencode", VALID)
+  const good = await scout("opencode", VALID)
   expect(good.code, good.stderr).toBe(0)
   expect(JSON.parse(good.stdout)).toEqual(ANSWER)
   expect(pairs(calls()[0]!.argv)).toContainEqual(["--agent", "text-only"])
@@ -178,7 +187,7 @@ test("given opencode events when scouting then only one tool-free answer passes"
     fake("opencode", { events })
     unlinkSync(log)
 
-    const run = scout("opencode", VALID)
+    const run = await scout("opencode", VALID)
 
     expect(calls().length, `${name}: child was not called exactly once`).toBe(1)
     expect(run.code, name).not.toBe(0)
