@@ -109,7 +109,7 @@ test.each([
   expect(recorded).toEqual([])
 })
 
-test.each(["exit code 0", "exit status 0"])(
+test.each(["exit code 0", "exit status 0", "exit 0;"])(
   "given only `%s` as the check, when the worker is spawned, then it is refused and no command is recorded",
   async (status) => {
     const { decision, recorded } = await spawnChecks(checksPrompt(`AC-1 -> \`${status}\``))
