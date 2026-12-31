@@ -1,6 +1,12 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 00:45 CST, HEAD [496dbbd](https://github.com/acastro2/setup/commit/496dbbd01d6b6a8ff610b6dc9482138d9126911f) (skills docs consolidated at the setup root)
+Updated: 2026-12-31 00:48 CST, HEAD [055aa35](https://github.com/acastro2/setup/commit/055aa358c596b7fa5f3e8cda2f4b5bb13532e6de) (one visible prompt for substantial tasks)
+
+## Prompting
+
+`clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` show one reusable prompt before work starts. This lets Alex see how the agent understood the task. Both load [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
+
+Checked on 2026-12-31 with both clients in isolated folders. To repeat, give a case ID and a read-only limit, then correct the version and ask for a decision table. Expect one `Prompt:` with the current version, the ID and the limit, followed by the table. A prompt-only request must stop without running the task. Keep strict JSON free of previews.
 
 ## Skills docs at the setup root (2026-12-31)
 

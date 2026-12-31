@@ -53,7 +53,7 @@ Install and discovery: from the installed setup checkout, run `./bin/setup-apply
 
 Do not point `~/.claude/skills` at this repo with one symlink. Claude Code syncs personal claude.ai skills into `~/.claude/skills/synced/`. With a whole-folder link those copies land inside the repo, where OpenCode loads them as skills.
 
-There are 18 local skills and 17 built skills. Root `upstreams.json` maps each built skill to its submodule and path. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Never edit files inside `skills/_upstream/` or `skills/.build/`.
+There are 19 local skills and 17 built skills. Root `upstreams.json` maps each built skill to its submodule and path. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Never edit files inside `skills/_upstream/` or `skills/.build/`.
 
 Detailed inventory and provenance: [docs/skills.md](docs/skills.md). Detailed maintenance rules: [docs/skills-maintenance.md](docs/skills-maintenance.md). Review rules for skills changes: [REVIEW.md](REVIEW.md).
 
