@@ -89,6 +89,7 @@ test.each([
   ["AC bullets separated by a blank line", `- AC-1: \`${CHECK_A}\`\n\n- AC-2: \`${CHECK_B}\``],
   ["unbulleted AC-n: lines", `AC-1: \`${CHECK_A}\`\nAC-2: \`${CHECK_B}\``],
   ["two backticked commands on one line", `- \`${CHECK_A}\` and \`${CHECK_B}\``],
+  ["descriptive labels before plain commands", `- files exist → ${CHECK_A}\n- sizes match → ${CHECK_B}`],
 ])("given %s, when the worker is spawned, then both are recorded for its verify", async (_shape, acceptance) => {
   const { decision, recorded } = await spawnChecks(checksPrompt(acceptance))
 

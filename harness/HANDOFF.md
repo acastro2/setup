@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 12:11 CST, HEAD [932f486](https://github.com/acastro2/setup/commit/932f48667c8ceba1752cf950c70fd36e402f0e13) (worker check labels)
+Updated: 2026-12-31 12:15 CST, HEAD [1f89f62](https://github.com/acastro2/setup/commit/1f89f62955b2be59fabf72d34cced6b94b655661) (legacy worker checks)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
