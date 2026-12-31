@@ -293,7 +293,16 @@ const PRIVACY_WITHOUT = new RegExp(
   "i",
 )
 
-function hasPrivacyExclusion(text: string): boolean {
+// Restricting a capability is not withholding a record. Strip only a complete permission clause,
+// so a separate exclusion in the same request still applies.
+const CAPABILITY = "(?:network|internet|web|file(?:system)?|shell|tool|write|edit)"
+const ACCESS_LIMIT = new RegExp(
+  `\\b(?:(?:give|grant|provide|allow|let)\\s+(?:the\\s+)?${PRIVACY_AGENT}\\s+(?:with\\s+)?|${PRIVACY_AGENT}\\s+${PRIVACY_NEG}\\s+(?:be given|get|receive|have)\\s+)(?:${CAPABILITY}\\s+access|(?:use|access)\\s+(?:the\\s+)?${CAPABILITY}|access to (?:the )?${CAPABILITY})(?=\\s*(?:[.!?;,\\n]|$))`,
+  "gi",
+)
+
+function hasPrivacyExclusion(request: string): boolean {
+  const text = request.replace(ACCESS_LIMIT, ".")
   return (
     PRIVACY_VERB_BEFORE.test(text) ||
     PRIVACY_AGENT_BEFORE.test(text) ||
