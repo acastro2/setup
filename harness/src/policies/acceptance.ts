@@ -25,7 +25,6 @@ export interface ParsedAcceptance {
 // One rule for an exit status description in any command or expectation position.
 const EXIT_STATUS = String.raw`exit(?:\s+(?:code|status))?\s+\d+`
 const EXIT_STATUS_ONLY = new RegExp(`^${EXIT_STATUS}$`, "i")
-const EXPECTED_STATUS = new RegExp(`^(?:${EXIT_STATUS}|\\d+)$`, "i")
 const TRAILING_STATUS = new RegExp(`\\s+\\(${EXIT_STATUS}\\)\\s*$`, "i")
 
 function looksLikeProgram(prog: string): boolean {
@@ -134,11 +133,19 @@ function isMetaLine(line: string): boolean {
 
 function parseCommandGroup(text: string): { commands?: string[]; error?: string } {
   let p = text.trim()
-  // Only strip a named expectation, never a shell group such as `&& (exit 1)`.
-  p = p.replace(/\s+\((?:expected|must|prints?|outputs?|returns?|shows?)\b[^()]*\)\s*$/i, "").trim()
+  // Only strip a simple named expectation, never a shell group such as `&& (exit 1)`.
+  const note = /\s+\((?:expected|must|prints?|outputs?|returns?|shows?)\b\s*:?\s*([^()]*)\)\s*$/i.exec(p)
+  if (note) {
+    if (!isSimpleResult(note[1]!.trim())) return { error: `ambiguous expectation in "${text.trim()}"` }
+    p = p.slice(0, note.index).trim()
+  }
   if (!p) return { error: `empty check in "${text.trim()}"` }
   if (p.startsWith("`")) {
-    p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
+    const printed = /\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*(`[^`]+`)\s*$/i.exec(p)
+    if (printed) {
+      if (!isSimpleResult(printed[1]!)) return { error: `ambiguous expectation in "${text.trim()}"` }
+      p = p.slice(0, printed.index).trim()
+    }
     p = p.replace(TRAILING_STATUS, "").trim()
     const parts = p.split("`")
     const commands: string[] = []
@@ -178,24 +185,23 @@ function chooseCommandSegment(text: string, explicit = false): { commands?: stri
     if (text.startsWith("`") && segments.length < 2) return { error: `ambiguous mapping in "${text.trim()}"` }
     checks = parseCommandGroup(segments.shift()!)
   }
-  // Only an explicit expectation may contain arbitrary text. Otherwise accept
-  // simple statuses, not shell groups, pipelines or a second command.
+  // Every result must be a simple status or output, never a second check or shell syntax.
   const result = segments[0]
-  if (segments.length > 1 || (result && !isExpectedResult(result)))
+  if (segments.length > 1 || (result && !isSimpleResult(result)))
     return { error: "ambiguous result: use one check per line and prefix expected output with 'expected'" }
   return checks
 }
 
-function isExpectedResult(text: string): boolean {
-  const expected = /^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+(.+)$/i.exec(text)
-  if (expected) {
-    const payload = expected[1]!.trim()
-    const status = /^`([^`]+)`$/.exec(payload)?.[1] ?? payload
-    return !looksLikeCommand(status)
-  }
-  const status = /^`([^`]+)`$/.exec(text)?.[1] ?? text
-  if (EXPECTED_STATUS.test(status)) return true
-  return /^[\w .,%+-]+$/.test(status) && !looksLikeCommand(status)
+// One positive grammar for a simple status/output, with an optional expectation marker,
+// wrapping backticks or one outer pair of parentheses.
+function isSimpleResult(text: string): boolean {
+  let s = text.trim()
+  const marker = /^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+(.+)$/i.exec(s)
+  if (marker) s = marker[1]!.trim()
+  const ticked = /^`([^`]+)`$/.exec(s)
+  if (ticked) s = ticked[1]!.trim()
+  if (s.startsWith("(") && s.endsWith(")")) s = s.slice(1, -1).trim()
+  return /^[A-Za-z0-9][A-Za-z0-9 .,:%+/=_-]*$/.test(s) && !looksLikeCommand(s)
 }
 
 function parseEntry(raw: string): { commands?: string[]; label?: string; error?: string } {
