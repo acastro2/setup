@@ -196,8 +196,8 @@ const bunBinary = () =>
 
 // tool.after of a subagent spawn: claim the worker row, bind background session/agent id for tracking,
 // and start the detached verify only for general coding spawns (with acceptance).
-// Returns the context text for the parent, or null when this call has no verify to announce.
-export function startVerify(env: Env): { context: string; workerId: string } | null {
+// A tracked background launch can have a child id without a verification to announce.
+export function startVerify(env: Env): { context: string; workerId: string } | { workerSession: string } | null {
   const { db, ev } = env
   const i = ev.input ?? {}
   if (ev.failed || (typeof i.sessionID === "string" && i.sessionID)) return null
@@ -230,7 +230,7 @@ export function startVerify(env: Env): { context: string; workerId: string } | n
     if (child && launched) {
       upsertSession(db, { id: child, tool: ev.tool, parent_session_id: ev.session, cwd: targetCwd })
       db.query("update workers set worker_session_id = ? where id = ?").run(child, row.id)
-      if (!verify) return null
+      if (!verify) return { workerSession: child }
       return {
         workerId: row.id,
         context: `Harness: worker ${row.id} is tracked. Its verify runs when it finishes, and the verdict arrives as a message.`,

@@ -365,7 +365,7 @@ function chain(...policies: (() => Out | null)[]): Out | null {
 // and untyped scouts (inferred from the parent turn), subtasks and Jev calls never get this metadata.
 function spawnGoal(env: Env): string | null {
   const ev = env.ev
-  if (ev.tool !== "claude" || ev.event !== "tool.before" || ev.toolName !== "subagent" || ev.agentId) return null
+  if (ev.tool !== "claude" || ev.toolName !== "subagent" || ev.agentId) return null
   const i = (ev.input ?? {}) as Record<string, unknown>
   if (typeof i.agent === "string" && i.agent.trim()) return null
   const prompt = typeof i.prompt === "string" ? i.prompt : ""
@@ -478,6 +478,11 @@ async function route(env: Env, off: boolean): Promise<Out> {
       landOnPush(env)
       recordCommitAuthorship(env)
       if (!worker) return o
+      // A background child is no longer in flight. Match its alert by id, not the latest parent call.
+      if ("workerSession" in worker) {
+        const goal = spawnGoal(env)
+        return goal ? { ...o, data: { ...o.data, workerSession: worker.workerSession, goal } } : o
+      }
       const context = joinContext([o.decision.context, worker.context])
       return {
         ...o,
