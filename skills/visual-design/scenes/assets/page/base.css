@@ -1,5 +1,5 @@
-/* Page chrome for built scene pages. A snapshot of ops-console-design 2.4 (tokens, bar, panel, strip, buttons, table).
-   If the two disagree, ops-console-design wins: refresh this file from it. */
+/* Page chrome for built scene pages. A snapshot of the visual-design guide 2.4 (tokens, bar, panel, strip, buttons, table).
+   If the two disagree, the design guide wins: refresh this file from it. */
 :root{
   --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace; --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --sig-l:#DA4800; --sig-d:#FF8642; --ink-l:#A22B00; --ink-d:#FF9960; --on-l:#111111; --on-d:#111111;

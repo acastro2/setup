@@ -1,5 +1,5 @@
 /* ---- Ops Console scenes 1.2 ----
-   Every value here comes from an ops-console-design token: --bg --surface --sunken --fg --muted --line --soft --dot,
+   Every value here comes from a visual-design guide token: --bg --surface --sunken --fg --muted --line --soft --dot,
    --signal --signal-ink --on-signal, --ok --warn --crit --info, --mono, and the motion tokens (--t-*, --e-*).
    The page must define them. Nothing in this file introduces a color of its own, except pure black for the disc under a character. */
 /* the design system's motion tokens, repeated so a scene still moves on a page that left them out */

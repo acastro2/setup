@@ -118,7 +118,7 @@ Never publish an org-visible artifact or send an email without Alex's explicit y
 
 ## 6. Input schema (`newsletter.json`)
 
-Visual tokens and brand derivation follow the [Ops Console design system](../../ops-console-design/SKILL.md) v2.3. `render_newsletter.py` computes every count in Python, never hand-typed.
+Visual tokens and brand derivation follow the [visual-design guide](../../visual-design/guide.md) v2.3. `render_newsletter.py` computes every count in Python, never hand-typed.
 
 ```json
 {
@@ -186,10 +186,10 @@ Use these blocks when an issue needs more than a list of items. Each block is op
 | `stats` | Number tiles with `value`, `unit`, `caption`, `icon`, and a required `url` |
 | `actions` | A "Do this today" panel with `title`, `text`, `action_label`, and `action_url` |
 | `icons` | A map from item or section title to a Lucide glyph for the icon in each section strip |
-| `scenes` | `fragment` pointing to an ops-console-scenes `scenes.fragment.html`, plus `png` mapping each scene ID to its PNG |
+| `scenes` | `fragment` pointing to a visual-design scene `scenes.fragment.html`, plus `png` mapping each scene ID to its PNG |
 | `sections` | Extra sections after Shipped: `kind: "table"` with `heading`, `columns`, and `rows` where a cell is text or a list of `text`/`url` links, or `kind: "panels"` with `heading` and `panels` holding `title`, `note`, `icon`, and `items` of `text`, `label`, and `url` |
 
-Items also accept `body` for extra paragraphs after `summary`, `media` as a list of `src`, `alt`, and `caption`, `scene` as a scene ID, and `sources` as a list of `label` and `url`. `coming_soon` items also accept `sources`. Glyph names come from `ops-console-scenes/assets/glyphs.json`; an unknown name renders no icon.
+Items also accept `body` for extra paragraphs after `summary`, `media` as a list of `src`, `alt`, and `caption`, `scene` as a scene ID, and `sources` as a list of `label` and `url`. `coming_soon` items also accept `sources`. Glyph names come from `visual-design/scenes/assets/glyphs.json`; an unknown name renders no icon.
 
 Media rules, and why:
 

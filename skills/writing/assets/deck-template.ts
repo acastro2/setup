@@ -313,7 +313,7 @@ function printHelp(prog: string): void {
   process.stdout.write(
     `${usageBlock(prog)}\n\nBuild Ops Console HTML slides from JSON.\n\noptions:\n` +
       "  -h, --help         show this help message and exit\n  --input INPUT      Input deck JSON path\n" +
-      "  --output OUTPUT    Output HTML path\n  --scenes SCENES    Optional ops-console-scenes scenes.fragment.html\n" +
+      "  --output OUTPUT    Output HTML path\n  --scenes SCENES    Optional visual-design scenes.fragment.html\n" +
       "  --example EXAMPLE  Write an example deck HTML file to this path\n",
   );
 }

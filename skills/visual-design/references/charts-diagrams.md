@@ -75,7 +75,7 @@ Core:
 
 Small figures (no axes, no legend):
 - **Sparkline:** 1.5px line in text-muted with the last point as a signal dot. In stat tiles and table cells.
-- **Meter:** see Components in `SKILL.md`. Use a meter list for several ratios.
+- **Meter:** see Components in `guide.md`. Use a meter list for several ratios.
 - **Gauge:** a half ring for one value with limits. 14px track, value arc in the color of its current state, tick marks at the warn and critical values, big figure, unit, and a status line with symbol and word.
 - **Progress ring:** a full ring for one completion share, signal arc from 12 o'clock, percent as the big figure.
 
@@ -142,7 +142,7 @@ Three jobs, three palettes. The Charts section has the forms and marks; these ar
 
 ## Diagrams
 
-For an isometric illustration of a system (stacked layers, agents at work, a hero scene, a scene over a photograph), load the `ops-console-scenes` skill. Use the diagram language below when a reader must trace exact relationships.
+For an isometric illustration of a system (stacked layers, agents at work, a hero scene, a scene over a photograph), load the [scenes guide](../scenes/guide.md). Use the diagram language below when a reader must trace exact relationships. For diagram structure and facts, load the `diagrams` skill; keep its styling here or in the product's system.
 
 - **Nodes** (surface fill, 1.2px solid stroke, mono 12px label, optional 9.5px uppercase kind underneath):
   - Service: rectangle, 3px radius.

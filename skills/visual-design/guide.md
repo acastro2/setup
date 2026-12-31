@@ -1,11 +1,6 @@
----
-name: "ops-console-design"
-description: "Alex's Ops Console visual system. Use for ANY visual output: web pages, dashboards, hero headers, slides, Word docs, PDFs, charts, diagrams, spreadsheets, CLI output. Covers brand colors, status colors and motion."
----
-
 # Ops Console design system
 
-Version 2.6 (2026-12-08). One visual system for everything Alex makes. It decides how things LOOK; pair it with the skill or tool that decides how the file is BUILT (`pptx`, `docx`, `pdf`, `ops-console-scenes`, etc.). When they disagree on looks, this skill wins.
+Version 2.6 (2026-12-08). One local visual system for Alex's work that has no other look. It decides how things LOOK; pair it with the skill or tool that decides how the file is BUILT (`pptx`, `docx`, `pdf`, `scenes/guide.md`, etc.). When product rules or an explicit request set the look, they win; otherwise this guide wins.
 
 Ops Console is a mashup of a command-line terminal and an industrial spec sheet: monospace structure, neutral surfaces, one brand signal color, dashed panels with inverted strip headers. Dense, calm, precise, never decorated.
 

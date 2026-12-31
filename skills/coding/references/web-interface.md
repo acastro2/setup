@@ -2,6 +2,8 @@
 
 Read this reference when writing, changing, or reviewing web UI code: HTML, CSS, JSX or TSX components, pages, and forms. The general standards remain in [Coding](../SKILL.md).
 
+For how the UI looks and which design system applies, load the [visual-design skill](../../visual-design/SKILL.md) once. This reference still owns how the UI is built and checked.
+
 ## Apply the Web Interface Guidelines
 
 - **Fetch the rules fresh on each task.** Get them with `webfetch` from `https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md`. Do not apply them from memory. They cover accessibility, focus states, forms, animation, typography, content, images, performance, navigation, touch, dark mode, locale, and hydration.

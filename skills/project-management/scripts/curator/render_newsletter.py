@@ -42,10 +42,10 @@ IMAGE_MIME: dict[str, str] = {
     ".gif": "image/gif",
 }
 IMAGE_EXTS: tuple[str, ...] = tuple(IMAGE_MIME.keys())
-GLYPHS_PATH = Path(__file__).resolve().parents[3] / "ops-console-scenes/assets/glyphs.json"
+GLYPHS_PATH = Path(__file__).resolve().parents[3] / "visual-design/scenes/assets/glyphs.json"
 _GLYPHS_CACHE: dict[str, str] | None = None
 
-# Hand-tuned ops-orange and standard hue primaries from ops-console-design v2.3.
+# Hand-tuned ops-orange and standard hue primaries from the visual-design guide v2.3.
 BRAND_PRESETS: dict[str, dict[str, dict[str, str]]] = {
     "ops-orange": {
         "light": {"signal": "#DA4800", "ink": "#A22B00", "on": "#111111"},
@@ -112,7 +112,7 @@ def _cbrt(x: float) -> float:
 
 
 def _js_round(x: float) -> int:
-    # Match JS Math.round (half toward +inf) for exact parity with ops-console-design derive().
+    # Match JS Math.round (half toward +inf) for exact parity with the visual-design derive().
     return int(math.floor(x + 0.5))
 
 

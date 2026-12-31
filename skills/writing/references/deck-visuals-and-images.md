@@ -8,7 +8,7 @@ Pick the visual method that matches the deck's style and information density. Ne
 | --- | --- | --- |
 | Bespoke hero art, editorial scenes, physical metaphors, rich illustrations | Image generation (`tools.generate_image` / `GenerateImage`) | Fast, expressive, and beats hand-coded SVG for organic scenes or rich editorial decks. |
 | Minimalist icons, 8-bit / PICO-8 sprites, flat geometric badges | Inline code-drawn SVG (`shape-rendering="crispEdges"` for pixel art) | AI image generators add too much detail, gradients, and texture for flat or low-res styles; inline SVG stays crisp and tiny. |
-| Architecture, data flows, platform layers, animated system heroes | `ops-console-scenes` (isometric SVG) | Structured, auditable, and stays aligned with Ops Console tokens. |
+| Architecture, data flows, platform layers, animated system heroes | `visual-design` scenes guide (isometric SVG) | Structured, auditable, and stays aligned with the product's or local design tokens. |
 | Charts, KPIs, progress bars, tables | Native HTML/CSS or inline SVG | Editable, sharp at `1920x1080`, and never garbles text or numbers. |
 
 ## 2. Generating images for slides

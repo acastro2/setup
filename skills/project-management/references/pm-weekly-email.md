@@ -97,7 +97,7 @@ existing `--out` file with `render_email.open_draft(<path>, <subject>)`.
 
 ## Templates
 
-`assets/weekly/email/light.html` is the Ops Console template (the `ops-console-design` skill, paper
+`assets/weekly/email/light.html` is the Ops Console template (the `visual-design` guide, paper
 rules): Chamberlain signal `#00539B` (dark `#5CA2F0`), fixed status colours with a symbol and a word,
 mono (JetBrains Mono, then Consolas) for headings, labels and numbers, sans (Inter, then Aptos or
 Segoe UI) for prose. Fonts are named, never loaded. It is cut into named blocks, and keeps two

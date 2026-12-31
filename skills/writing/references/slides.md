@@ -5,8 +5,8 @@ This reference owns the deck workflow, content discipline, HTML assembly, and de
 | Concern | Reference |
 | --- | --- |
 | Prose tone and plain wording | [Writing voice core](voice.md) |
-| Visual tokens, slide sizes, colors | [ops-console-design](../../ops-console-design/SKILL.md) |
-| Isometric system drawings | [ops-console-scenes](../../ops-console-scenes/SKILL.md) |
+| Visual tokens, slide sizes, colors | [visual-design](../../visual-design/guide.md) |
+| Isometric system drawings | [visual-design scenes](../../visual-design/scenes/guide.md) |
 | `.pptx` file creation and edits | `pptx` |
 
 A request to draft, copy, or build a deck never grants permission to upload or share it. Run step 5 (upload) or step 7 (share) only when Alex explicitly asked for that upload or share; ask first otherwise, and do not ask again when he already authorized that exact action.
@@ -30,7 +30,7 @@ Run these eight steps in order on every deck:
 1. **Gather data with sources.** Pull numbers from primary sources (git logs, prod logs, M365, Jira), never stale summaries. Refresh on the day you share and record each "as of" timestamp.
 2. **Confirm audience, goal, and story arc.** Look up the recipient and sponsor in M365 or the directory before drafting. State who the deck is for, who presents it, and the 1–2 concrete things the audience should walk away ready to do or decide.
 3. **Draft tight, jargon-free copy.** For adoption/demo decks, follow `references/deck-storytelling.md` (pain-first, real-world analogy, 1-2-3 walkthroughs with concrete examples, zero internal plumbing names). For exec/impact decks, follow `references/deck-exec.md`. Leave unconfirmed dates, owners, or goals empty or marked `[PLACEHOLDER]`.
-4. **Build visuals and HTML.** Pick the right visual per `references/deck-visuals-and-images.md` (`tools.generate_image` for custom illustrations, inline SVG for flat/minimal/pixel art, `ops-console-scenes` for isometric systems). Embed all images and custom fonts as base64 `data:` URIs. Run `assets/deck-template.py` or a custom HTML generator producing `1920x1080` `<section class="slide">` elements.
+4. **Build visuals and HTML.** Pick the right visual per `references/deck-visuals-and-images.md` (`tools.generate_image` for custom illustrations, inline SVG for flat/minimal/pixel art, the `visual-design` scenes guide for isometric systems). Embed all images and custom fonts as base64 `data:` URIs. Run `assets/deck-template.py` or a custom HTML generator producing `1920x1080` `<section class="slide">` elements.
 5. **Upload as presentation, only when Alex explicitly asked to upload it, and inspect every rendered slide.** Run `bt artifact upload deck.html --kind presentation --retention persistent` (or `--artifact-id <id>` to update in place). Download and visually inspect **every** rendered slide PNG from `bt artifact get <id> --include preview` (no clipped text, no empty card voids, no broken font glyphs, balanced headings above `1022` px).
 6. **Review against the brief.** Re-check every slide against the sponsor's original ask (or run `@reviewer`) to strip leftover jargon, weak analogies, or cherry-picked numbers before sharing.
 7. **Share, only when Alex explicitly asked to share it.** Inspect grants with `artifact___get`, resolve user IDs with `identity___lookupPrincipals`, and call `artifact___share` with `access: "people"` and explicit viewer grants.

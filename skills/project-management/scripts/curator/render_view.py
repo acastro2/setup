@@ -143,7 +143,7 @@ class ViewError(ValueError):
 
 
 # ---------------------------------------------------------------------------
-# Brand OKLCH derivation (exact port of derive() from ops-console-design)
+# Brand OKLCH derivation (exact port of derive() from visual-design)
 # ---------------------------------------------------------------------------
 
 def _hex2rgb(h: str) -> tuple[float, float, float]:

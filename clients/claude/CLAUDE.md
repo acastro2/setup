@@ -53,7 +53,7 @@ Each rule says what I ask and why. Use the why to judge edge cases the rule does
 
 # Skills
 My skills live in `acastro2/setup` (`skills/`). `bin/setup-apply` manages per-skill symlinks into `~/.agents/skills` and `~/.claude/skills`; the SessionStart hook runs `bin/setup-sync`, then `bin/setup-apply`, in the background. Gotchas: a new skill appears only next session, and a real folder with the same name in `~/.claude/skills` blocks the link.
-- **Load on your own:** `coding` (single source of truth for coding, web UI, and PR descriptions), `codebase-design`, `domain-modeling`.
+- **Load on your own:** `coding` (single source of truth for coding, web UI, and PR descriptions), `codebase-design`, `domain-modeling`, `diagrams` (diagram structure, facts, and render checks; ASCII stays the chat default above), `visual-design` (product-first UI, deck, doc, chart, and illustration looks; keep the product's components, brand, and typography before the Ops Console fallback).
 - **Tell me first:** a build from a spec or tickets (`coding`, part 1). Start it only when I say so.
 - **Before I commit a real change:** suggest `/code-review` on the diff and name any spec gaps yourself.
 

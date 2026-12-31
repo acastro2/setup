@@ -2,7 +2,7 @@
 
 Render a standalone Ops Console v2.3 HTML executive portfolio view and its companion Outlook-safe summary email with `project-management/scripts/curator/render_view.py` after the review gate. Never render from unscreened or unapproved candidates.
 
-Visual rules follow [ops-console-design](../../ops-console-design/SKILL.md), and prose follows [Alex's voice](../../writing/SKILL.md).
+Visual rules follow the [visual-design guide](../../visual-design/guide.md), and prose follows [Alex's voice](../../writing/SKILL.md).
 
 ## 1. Flow
 

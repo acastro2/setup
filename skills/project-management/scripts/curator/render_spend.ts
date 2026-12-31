@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-const ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "ops-console-scenes", "assets", "page");
+const ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "visual-design", "scenes", "assets", "page");
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -188,7 +188,7 @@ function pyJsonDumps(val: unknown, indent: number, level = 0, forceFloat = false
 }
 
 // ---------------------------------------------------------------------------
-// Brand OKLCH derivation (matches ops-console-design)
+// Brand OKLCH derivation (matches visual-design)
 // ---------------------------------------------------------------------------
 
 function hex2rgb(h: string): [number, number, number] {

@@ -52,7 +52,7 @@ On screens, motion is part of the system. Alex likes purposeful motion: build it
 - Distances are short: 4 to 12px. Scale only between 0.98 and 1. Rotation only for a disclosure arrow (90 degrees).
 - Exits use the `in` curve and run about a third faster than the matching entrance.
 - Entrance motion runs once. Only the Live job loops.
-- Budget per view: one type-on, at most two looping elements in sight (an isometric scene counts as one and keeps its own loop budget, set in `ops-console-scenes`), entrance choreography finished within 500ms (the title's type-on may take up to 700ms), and nothing that blocks a click.
+- Budget per view: one type-on, at most two looping elements in sight (an isometric scene counts as one and keeps its own loop budget, set in the [scenes guide](../scenes/guide.md)), entrance choreography finished within 500ms (the title's type-on may take up to 700ms), and nothing that blocks a click.
 - The page must be complete and readable with no motion at all. Write the resting state first; animations play from it with `animation-fill-mode: both`. Never leave content at opacity 0 waiting for a script.
 
 ### Patterns

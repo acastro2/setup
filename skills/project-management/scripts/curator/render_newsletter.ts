@@ -44,7 +44,7 @@ export const IMAGE_MIME: Record<string, string> = {
 export const IMAGE_EXTS: readonly string[] = Object.keys(IMAGE_MIME);
 
 const SCRIPT_DIR = path.resolve(import.meta.dir);
-export const GLYPHS_PATH = path.resolve(SCRIPT_DIR, "../../..", "ops-console-scenes/assets/glyphs.json");
+export const GLYPHS_PATH = path.resolve(SCRIPT_DIR, "../../..", "visual-design/scenes/assets/glyphs.json");
 let _GLYPHS_CACHE: Record<string, string> | null = null;
 
 export interface BrandTokens {
@@ -58,7 +58,7 @@ export interface BrandPalette {
   dark: BrandTokens;
 }
 
-// Hand-tuned ops-orange and standard hue primaries from ops-console-design v2.3.
+// Hand-tuned ops-orange and standard hue primaries from the visual-design guide v2.3.
 export const BRAND_PRESETS: Record<string, BrandPalette> = {
   "ops-orange": {
     light: { signal: "#DA4800", ink: "#A22B00", on: "#111111" },
@@ -233,7 +233,7 @@ function _cbrt(x: number): number {
 }
 
 function _js_round(x: number): number {
-  // Match JS Math.round (half toward +inf) for exact parity with ops-console-design derive().
+  // Match JS Math.round (half toward +inf) for exact parity with the visual-design derive().
   return Math.floor(x + 0.5);
 }
 

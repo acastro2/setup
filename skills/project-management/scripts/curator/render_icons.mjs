@@ -11,7 +11,7 @@ if (!manifestPath || !outDir) {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const glyphsPath = path.resolve(here, "../../../ops-console-scenes/assets/glyphs.json");
+const glyphsPath = path.resolve(here, "../../../visual-design/scenes/assets/glyphs.json");
 const glyphs = fs.existsSync(glyphsPath) ? JSON.parse(fs.readFileSync(glyphsPath, "utf8")) : {};
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 if (!Array.isArray(manifest)) throw new Error("manifest must be a JSON array");

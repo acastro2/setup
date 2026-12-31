@@ -27,7 +27,7 @@ MONTHS = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )
-ASSETS_DIR = Path(__file__).resolve().parents[3] / "ops-console-scenes" / "assets" / "page"
+ASSETS_DIR = Path(__file__).resolve().parents[3] / "visual-design" / "scenes" / "assets" / "page"
 
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -130,7 +130,7 @@ class SpendError(ValueError):
 
 
 # ---------------------------------------------------------------------------
-# Brand OKLCH derivation (matches ops-console-design)
+# Brand OKLCH derivation (matches visual-design)
 # ---------------------------------------------------------------------------
 
 def _hex2rgb(h: str) -> tuple[float, float, float]:

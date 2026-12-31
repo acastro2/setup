@@ -50,7 +50,7 @@ Org names, URLs, and vocabulary must never land in this repo, so this skill hold
 | `audience` | Who reads the board, and which executive it must make sense to |
 | `week` | The time zone and the week boundaries |
 | `scope` | `personal` (Alex's own record, the default) or `team` (the team's portfolio; see Team mode) |
-| `brand` | Ops Console brand preset (`ops-orange` default) or `#RRGGBB` hex for the executive view; see [ops-console-design](../../ops-console-design/SKILL.md) |
+| `brand` | Ops Console brand preset (`ops-orange` default) or `#RRGGBB` hex for the executive view; see [visual-design](../../visual-design/guide.md) |
 | `board.database_id`, `board.scratch_database_id`, `board.fields`, `board.read_only_pages` | The database that is the board; a private scratch database for the first write; the exact database field names, including `Row ID`; pages never written (a vision page, a hand-kept hub) |
 | `tracker.anchor_link_type`, `tracker.parked_label` | The issue link type that ties a child epic to its anchor epic; the label that marks an epic as parked (read only) |
 | `tracker.label_contract` | Where a tracker's label contract lives (repo, path, ref), when agents or automation act on labels |

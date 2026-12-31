@@ -91,6 +91,7 @@ Load **only** the reference row that matches your current step, right before you
 | --- | --- |
 | Writing or changing Terraform or OpenTofu code, its tooling, or its CI | [Terraform and OpenTofu standards](references/terraform-opentofu.md) |
 | Writing or reviewing Web UI code: HTML, CSS, components, pages, forms | [Web interface standards](references/web-interface.md) |
+| Choosing or reviewing the look of a UI, deck, chart, or illustration | [Visual design](../visual-design/SKILL.md) |
 | Opening a PR, writing its body, or changing its body | [PR description standards](../writing/references/pr-description.md), with its [template](../writing/references/pr-description-template.md) and [diagram patterns](../writing/references/pr-description-diagrams.md) |
 | Writing an allowed test, or fixing an existing one | [Test shapes](../testing/references/test-shapes.md) |
 | Finishing a change that added or changed tests | [The prune](../testing/references/prune-tests.md) |

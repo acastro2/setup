@@ -28,8 +28,8 @@ Never ask an image model to invent third-party logos; composite real SVG assets.
 
 ## Brand and theme
 
-Use `ops-console-design` with the `chamberlain` preset. Its hues are placeholders until
-brand supplies official hex values (`ops-console-design` flags `#00539B` as unconfirmed); say
+Use `visual-design` with the `chamberlain` preset. Its hues are placeholders until
+brand supplies official hex values (`visual-design` flags `#00539B` as unconfirmed); say
 so in any review. Dark theme is the default: signal
 `#5CA2F0`, signal ink `#69AFFE`, ground `#0D0E0F`, surface `#151719`, dot grid `#25272A` at
 22px pitch, text `#E3E5E8`, muted `#8D939B`, line `#454A52`. For paper or slides, switch to

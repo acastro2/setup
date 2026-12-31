@@ -1,13 +1,8 @@
----
-name: "ops-console-scenes"
-description: "Fast animated isometric scenes of systems in Alex's Ops Console style: architecture heroes, layered platforms, agent and workflow scenes, places like a house or a shop, and scenes over photographs. Built from a script, checked by an audit. Not for one crafted mechanical object with a turning camera; that is anatomy."
----
-
 # Ops Console scenes
 
 Version 1.6 (2026-12-14). Changelog at the end.
 
-Isometric drawings of systems: flat blocks, dark outlines, one loud color, labels on dotted leaders, and motion that shows what the system is doing. Colors, type, brand switching and motion tokens come from the `ops-console-design` skill. Load it first; this skill adds the scene layer.
+Isometric drawings of systems: flat blocks, dark outlines, one loud color, labels on dotted leaders, and motion that shows what the system is doing. Colors, type, brand switching and motion tokens come from the [design guide](../guide.md). Load it first; this guide adds the scene layer. For one crafted mechanical object with a camera you can turn, use the installed `anatomy` skill instead.
 
 Two debts. The idea of describing a scene as blocks on a grid comes from cintelis/isoscene; no code from it is used, because that project has no open license. Measured draw order, the audit and "everything stands on something" come from the `anatomy` skill (wheresryan22/anatomy, MIT); the code here is new.
 
@@ -17,11 +12,11 @@ Two debts. The idea of describing a scene as blocks on a grid comes from cinteli
 |---|---|
 | A system shown in space: layers, zones, a path through it, agents at work, a hero image | A scene (this skill) |
 | One crafted mechanical object that explains an idea, with a camera you can turn | `anatomy` |
-| Exact relationships a reader must trace edge by edge | A diagram (`ops-console-design`, Diagrams) |
-| Numbers | A chart (`ops-console-design`, Charts) |
+| Exact relationships a reader must trace edge by edge | A diagram (`diagrams` skill, then this visual system for marks) |
+| Numbers | A chart ([charts reference](../references/charts-diagrams.md)) |
 | Fewer than four things, or nothing spatial about them | Prose or a table |
 
-## One system with ops-console-design
+## One system with the design guide
 
 Scenes sit beside panels, charts and diagrams on the same page, so they use the same language. `assets/scene.css` defines no color of its own: every value is a design token or a mix of two.
 
@@ -51,11 +46,11 @@ The kit is about 40 KB of JavaScript and CSS. Typing it into a page is slow and 
 | `assets/scene.css` | Tones for day and night, paths, labels, motion, the figure card, photo treatments |
 | `assets/recipes.js` | `KITS.house`, `KITS.car`, `KITS.table`, `KITS.tree` |
 | `assets/glyphs.json` | 81 Lucide icons as inner SVG markup (ISC, see `assets/LUCIDE-LICENSE.txt`) |
-| `assets/page/` | Page chrome for built pages: tokens, bar, theme toggle, brand presets. A snapshot of `ops-console-design`; that skill wins when they disagree |
+| `assets/page/` | Page chrome for built pages: tokens, bar, theme toggle, brand presets. A snapshot of the [design guide](../guide.md); the guide wins when they disagree |
 | `scripts/build.mjs` | Audits the scenes, then writes a fragment and a complete page |
 | `references/examples.js` | Eight worked scenes: agent platform, garage, rack field, exploded stack, blog workshop, house plan, coffee shop, a 900-tile stress test |
 
-In Claude Code or OpenCode the files sit beside this `SKILL.md`. In a Claude cloud session, get them with `git clone --depth 1 https://github.com/acastro2/alex-skills` and use `alex-skills/ops-console-scenes/`. If the clone fails, say so and stop; do not rebuild the kit from memory.
+In Claude Code or OpenCode the files sit beside this `guide.md` under `visual-design/scenes/`. In a Claude cloud session, get them with `git clone --depth 1 https://github.com/acastro2/alex-skills` and use `alex-skills/visual-design/scenes/`. If the clone fails, say so and stop; do not rebuild the kit from memory. In this repo run the build as `bun skills/visual-design/scenes/scripts/build.mjs`.
 
 ## Workflow
 
@@ -185,7 +180,7 @@ Scenes are the one place in Ops Console where ambient loops are allowed, because
 
 ## Photographs
 
-Words inside a scene follow `../writing/SKILL.md`. Alex supplies the photos. Never download or generate a realistic photo for him. When none is supplied, leave a dashed slot labelled `PHOTO // what it should show` and say so.
+Words inside a scene follow `../../writing/SKILL.md`. Alex supplies the photos. Never download or generate a realistic photo for him. When none is supplied, leave a dashed slot labelled `PHOTO // what it should show` and say so.
 
 | Pattern | Use | Treatment |
 |---|---|---|
@@ -207,7 +202,7 @@ Rules for an icon scene (`opt: { icon: true }`):
 - **Static, square, 72 px audit.** Icon mode uses `pad: 2`, `motion: false`, audits at 72 px (the smallest display box), and emits 96x96 static SVG using only plain vector elements (`svg`, `g`, `polygon`, `polyline`, `path`, `line`, `rect`, `circle`, `ellipse`, `title`, `desc`) and safe presentation attributes (`style` carries only CSS custom properties like `--i:0`). Build with `--icons --out <dir>`:
 
 ```bash
-node ops-console-scenes/scripts/build.mjs icons.js --icons --out out/
+bun visual-design/scenes/scripts/build.mjs icons.js --icons --out out/
 ```
 
 The build audits every icon scene at 72 px, exits 1 on any problem, and writes `icons.json` (`{id: svgString}`) and `scene.css` into the output directory.
@@ -245,7 +240,7 @@ Measured on the examples: 53 parts in about 8 ms, 127 parts in about 15 ms, 940 
 5. No hex colors in scene code; the brand select changes the scene.
 6. Each `label` describes its scene in one sentence.
 7. Photos are Alex's own, graded, with alt text; empty slots are marked.
-8. A page you wrote yourself still passes the `ops-console-design` checklist, theme toggle included, and has a pause control.
+8. A page you wrote yourself still passes the [design guide](../guide.md) checklist, theme toggle included, and has a pause control.
 9. Every status block has its word in a label.
 
 ## Changelog
@@ -254,6 +249,6 @@ Measured on the examples: 53 parts in about 8 ms, 127 parts in about 15 ms, 940 
 - **1.5 (2026-12-09):** glyphs and monograms under 16 px are no longer drawn (they rendered as black blobs on small tiles). A leader dot that would land on a block standing in front of its own block moves past that block too.
 - **1.4 (2026-12-09):** the halo is now a ring on the floor around the block's footprint, drawn in the isometric plane, so it no longer floats as a tilted circle above the top face. Callout leaders start on the edge of the block they name, so the dot no longer sits on the glyph in the middle of the top face.
 - **1.3 (2026-12-03):** planned (`ghost`) blocks are filled with the card surface, so ground dots and zone borders no longer show through them. Labels clear zones as well as blocks when there is room. The audit reports a label that hits a zone name. The platform example's blocked path now ends on a visible face.
-- **1.2 (2026-12-02):** aligned with `ops-console-design` and reviewed. Colors now derive from design tokens only. Labels drop to mono 500 and tags rise to 11px. Paths take the diagram weights. A planned block is a solid outline. Status blocks print their symbol; `info` tone added. Cards and pins follow the overlay and tooltip rules; the figure card is a dashed panel. Entrance fits the 500ms budget; the halo pulses and no longer scales; the door slides and no longer morphs; fill changes no longer animate. `pause()` and `destroy()` on a mount, and a Pause button on built pages. Fixes: element ids could collide between two scenes on one page, and pin layout could leak from a phone render into a wide one.
+- **1.2 (2026-12-02):** aligned with the design guide and reviewed. Colors now derive from design tokens only. Labels drop to mono 500 and tags rise to 11px. Paths take the diagram weights. A planned block is a solid outline. Status blocks print their symbol; `info` tone added. Cards and pins follow the overlay and tooltip rules; the figure card is a dashed panel. Entrance fits the 500ms budget; the halo pulses and no longer scales; the door slides and no longer morphs; fill changes no longer animate. `pause()` and `destroy()` on a mount, and a Pause button on built pages. Fixes: element ids could collide between two scenes on one page, and pin layout could leak from a phone render into a wide one.
 - **1.1 (2026-12-02):** the kit moves to files with a build script. Measured draw order, automatic label placement, pins and legend on phones, `scene.audit()`. New parts: round corners, cylinders, gable roofs, face marks, rack units, vents, screws, pillars, moving blocks, doors, lift-apart levels. Dark theme redrawn as night. Heavier outlines and bolder labels. The figure card.
 - **1.0 (2026-12-01):** blocks, grids, paths, zones, callouts, cards, agents, screens, photo on a slab, list-driven focus, three photo patterns.

@@ -332,7 +332,7 @@ class PyDate {
 }
 
 // ---------------------------------------------------------------------------
-// Brand OKLCH derivation (exact port of derive() from ops-console-design)
+// Brand OKLCH derivation (exact port of derive() from visual-design)
 // ---------------------------------------------------------------------------
 
 function hex2rgb(h: string): [number, number, number] {

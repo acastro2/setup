@@ -46,7 +46,7 @@ Swap the two signal hexes for the brand.
 - **Checkbox:** 18px square, 3px radius, solid line border; checked = text-colored fill with a background-colored check. **Radio:** 18px circle; selected = signal dot inside.
 - **Date picker:** input shows ISO `YYYY-MM-DD` in mono with a calendar icon; the popover is an overlay with a 7-column mono grid, today in a dashed ring, selected day an inverted pill, other-month days faded.
 - **File upload:** dashed drop zone on sunken with an upload icon, `Drop a file or browse`, and the limits in muted text; each file is a row with name, size and a status pill.
-- **Figure card:** a panel (surface, dashed line, 3px radius) for one drawing: scene, diagram or chart. Label type in the four corners: `Fig n` top left, title top right, a note bottom left, a live readout bottom right in ui type. The `ops-console-scenes` skill ships it as `.fig`.
+- **Figure card:** a panel (surface, dashed line, 3px radius) for one drawing: scene, diagram or chart. Label type in the four corners: `Fig n` top left, title top right, a note bottom left, a live readout bottom right in ui type. The [scenes guide](../scenes/guide.md) ships it as `.fig`.
 - **Steps:** numbered circles joined by a dashed line; done = text-colored fill with a check, current = 2px signal ring with the number in signal-ink, upcoming = dashed ring and muted label.
 
 ## Logos and co-branding
@@ -67,9 +67,9 @@ Swap the two signal hexes for the brand.
 
 ## Changelog
 
-- **2.6 (2026-12-08):** split monolithic SKILL.md into lean core + on-demand `references/` (`charts-diagrams.md`, `motion-theme-toggle.md`, `slides-docs-spreadsheets.md`, `developer-targets.md`); clarified `prefers-reduced-motion` spinner completion state.
-- **2.5 (2026-12-02):** figure card component; a scene counts as one looping element. `ops-console-scenes` 1.2 now takes its type, lines, status, overlays and timings from this skill.
-- **2.4 (2026-12-02):** pointer to the `ops-console-scenes` skill for isometric scenes and photo blending.
+- **2.6 (2026-12-08):** split monolithic guide into lean core + on-demand `references/` (`charts-diagrams.md`, `motion-theme-toggle.md`, `slides-docs-spreadsheets.md`, `developer-targets.md`); clarified `prefers-reduced-motion` spinner completion state.
+- **2.5 (2026-12-02):** figure card component; a scene counts as one looping element. Scenes 1.2 now takes its type, lines, status, overlays and timings from this guide.
+- **2.4 (2026-12-02):** pointer to the scenes guide for isometric scenes and photo blending.
 - **2.3 (2026-11-30):** chart system: form picker, nine-part anatomy, mark specs, 22 chart types (core, small figures, ops, flow), four states, access rules. Gridlines change from dashed to solid so that dashes can mean threshold or plan.
 - **2.2 (2026-11-29):** theme toggle on every web page: sun and moon icon button with draw motion, circular page reveal, system-following behavior, placement rules and the full snippet.
 - **2.1 (2026-11-29):** motion system: four jobs, duration and easing tokens, limits, signature patterns (type-on, boot sequence, count-up, chart draw, LED pulse, marching dashes, row flash, overlay and control motion, log-stream loading), rules per medium and reduced motion. Replaces the old "motion is minimal" rule.

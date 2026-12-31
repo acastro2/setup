@@ -463,7 +463,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build Ops Console HTML slides from JSON.")
     parser.add_argument("--input", type=Path, help="Input deck JSON path")
     parser.add_argument("--output", type=Path, help="Output HTML path")
-    parser.add_argument("--scenes", type=Path, help="Optional ops-console-scenes scenes.fragment.html")
+    parser.add_argument("--scenes", type=Path, help="Optional visual-design scenes.fragment.html")
     parser.add_argument("--example", type=Path, help="Write an example deck HTML file to this path")
     args = parser.parse_args()
 

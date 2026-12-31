@@ -10,7 +10,7 @@ Builder Hub treats an HTML file as a `presentation` artifact when it contains at
 
 - The Builder Hub artifact preview worker detects 2 or more `<section class="slide">` elements and sets `kind` to `presentation`.
 - Headless Chromium renders each slide at `1920x1080` to PNGs and extracts text for search. `PresentationViewer` adds slide navigation, speaker view, and PDF export.
-- The preview worker blocks all external network requests during rendering. Inline all CSS, JS, and any `ops-console-scenes` fragment directly in the HTML, and keep fallback fonts like `Consolas`, `Arial`, and `system-ui` clean.
+- The preview worker blocks all external network requests during rendering. Inline all CSS, JS, and any `visual-design` scene fragment directly in the HTML, and keep fallback fonts like `Consolas`, `Arial`, and `system-ui` clean.
 
 ### Upload and update
 
@@ -40,7 +40,7 @@ New artifacts default to `private` with no grants, so nobody else can open the l
 
 ## PowerPoint
 
-When the user asks for an editable `.pptx` file, route file creation and editing mechanics to the `pptx` skill. Apply the slide dimensions `13.33 x 7.5 in`, colors, and fonts (`Consolas` and `Aptos` or `Arial` when embedding is unavailable) from `../../ops-console-design/references/slides-docs-spreadsheets.md`.
+When the user asks for an editable `.pptx` file, route file creation and editing mechanics to the `pptx` skill. Apply the slide dimensions `13.33 x 7.5 in`, colors, and fonts (`Consolas` and `Aptos` or `Arial` when embedding is unavailable) from `../../visual-design/references/slides-docs-spreadsheets.md`.
 
 ## PNG export for Slack or phone
 

@@ -20,7 +20,7 @@ const W = spec.size?.[0] ?? 1920;
 const H = spec.size?.[1] ?? 1080;
 const FPS = spec.fps ?? 30;
 const b = {
-  // ops-console-design, dark theme, brand "chamberlain" (the desk blue)
+  // visual-design, dark theme, brand "chamberlain" (the desk blue)
   bg: "#0D0E0F",
   dot: "#25272A",
   surface: "#151719",
