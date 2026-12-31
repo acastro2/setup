@@ -1,6 +1,12 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 13:06 CST, HEAD [7ac281c](https://github.com/acastro2/setup/commit/7ac281cc3f47795fecc4c5284b36da9f85a8709d) (check repo handoff guidance)
+Updated: 2026-12-31 13:30 CST, HEAD [b9af063](https://github.com/acastro2/setup/commit/b9af06342055f9c3d147fa22a7222cb161b5c509) (checked the short wrap-up)
+
+## 2026-12-31: Short terminal wrap-up
+
+State: the terminal shows the result, proof, shipped links and any open or later work. The `session.wrapup` record keeps the details. On 2026-12-31, six display checks failed on the old format. All 18 wrap-up tests passed on the new format. All 24 synthetic replay decisions matched.
+
+Next: run `cd harness && HARNESS_STATE_DIR=$(mktemp -d) bun test tests/wrap-up.test.ts`. After apply, check that the next real wrap-up starts with the result and proof. Use `harness_query report=session target_session=<id>` for the docs and scores.
 
 ## 2026-12-31: Repo handoff guidance
 

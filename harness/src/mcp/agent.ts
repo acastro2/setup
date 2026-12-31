@@ -524,7 +524,11 @@ export const TOOLS: Tool[] = [
           type: "string",
           description: "Why no `verifier` subagent was spawned after a green worker verdict (e.g. L1 trivial change).",
         },
-        proof: { type: "string", description: "Verification command/check run and its observed result." },
+        proof: {
+          type: "string",
+          description:
+            "Verification command/check run and its observed result. Shown on one Proof line in the overview; keep it concise.",
+        },
         open: {
           type: "array",
           description: "Open items left behind with an owner. Kept processes are appended automatically.",
