@@ -1,10 +1,10 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [2d90763](https://github.com/acastro2/setup/commit/2d90763e2194b9df459d9bd2ddae16df07ebb590)
+Updated: 2026-12-31, HEAD [97e1931](https://github.com/acastro2/setup/commit/97e19314689154478cfefb51907b255c6e254b7d)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: At `2d90763`, 125 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). Both Claude dispatch checks now distinguish the test writer from the builder. The cross-target probe now credits only the first read, even after compaction. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client and made zero changes on the second run. The private trace maps 112 original guide bullets to 103 current bullets, 34 skills and 44 registered rules.
+State: At `97e1931`, 125 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). The cross-target probe credited only the first read. Claude's `general-purpose` pass received the builder footer. The read-only `Explore` pass kept the full acceptance criteria without the footer. It does not create the named verifier event for `wrap_up`. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client. The private trace maps 112 original guide bullets to 103 current bullets, 34 skills and 44 registered rules.
 
 Next:
 
