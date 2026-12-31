@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite"
 import { existsSync } from "node:fs"
 import { defaultOpenCodeDbPath, readSessionTreeCost } from "../cost/usage.ts"
 import { median, parseMergedPrFromCommand, percentile } from "../jobs/cost.ts"
-import { isMachineSessionFirstPrompt } from "../jobs/gate-report.ts"
+import { isMachinePrompt, isMachineSessionFirstPrompt } from "../jobs/gate-report.ts"
 import { scrub } from "../ledger/journal.ts"
 
 const DAY = 86_400_000
@@ -67,12 +67,22 @@ export interface SelfEvalSessionRow {
   weighted_tokens: number
 }
 
+export interface SelfEvalGoals {
+  started: number
+  successes: number
+  failed: number
+  unknown: number
+  median_ms: number | null
+  p90_ms: number | null
+}
+
 export interface SelfEvalReport {
   report: "self_eval"
   days: number
   since: number
   until: number
   totals: SelfEvalBucket
+  goals: SelfEvalGoals
   by_day: SelfEvalDayRow[]
   by_tool: SelfEvalToolRow[]
   sessions: SelfEvalSessionRow[]
@@ -82,6 +92,13 @@ const TEMP_PREFIXES = ["/tmp", "/private/tmp", "/var/folders", "/private/var"]
 
 function isTmpCwd(cwd: string | null): boolean {
   return cwd !== null && TEMP_PREFIXES.some((p) => cwd === p || cwd.startsWith(`${p}/`))
+}
+
+// Skill-workspace trials are automated eval runs, not Alex's user goals.
+function isSkillWorkspaceCwd(cwd: string | null): boolean {
+  if (!cwd) return false
+  const marker = "/.agents/skill-workspace"
+  return cwd === marker || cwd.endsWith(marker) || cwd.includes(`${marker}/`)
 }
 
 function weightedTokens(t: {
@@ -138,12 +155,24 @@ function summarizeBucket(rows: SelfEvalSessionRow[]): SelfEvalBucket {
 
 // A verdict line starts with VERDICT (markdown marks allowed), so prose that only mentions one does not count.
 // The lookahead drops an echoed "PASS | FAIL" template; "FAIL (AC-1 pass, AC-2 broken)" stays a FAIL.
+// Blockquotes, fenced code blocks and inline-code-only lines are quoted text, not a verifier verdict.
 const VERDICT_RE =
-  /^[\s#>*_`-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
+  /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
 function verdictOfText(text: string): "PASS" | "FAIL" | null {
   let found: "PASS" | "FAIL" | null = null
+  let fence = ""
   for (const line of text.split(/\r?\n/)) {
+    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
+    if (fence) {
+      if (marker && marker[1]!.startsWith(fence) && !marker[2]!.trim()) fence = ""
+      continue
+    }
+    if (marker) {
+      fence = marker[1]!
+      continue
+    }
+    if (/^(?: {4}|\t)/.test(line)) continue
     const m = VERDICT_RE.exec(line)
     if (m) found = m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL"
   }
@@ -170,13 +199,17 @@ interface VerifierVerdict {
 interface OpenCodeEvidence {
   tokensByRoot: Map<string, number>
   verdictByParent: Map<string, VerifierVerdict>
+  verdictsByParent: Map<string, VerifierVerdict[]>
 }
 
 // Tokens (root plus descendants) and verifier verdicts (children of the session, from session_part text).
-function readOpenCodeEvidence(oc: Database, rootIds: string[]): OpenCodeEvidence {
+// Verifier verdicts come only from verifier child sessions' final assistant answers; Claude-tool sessions
+// and a missing client DB have no verifier evidence, so their sessions stay unknown unless a merge proves them.
+function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, until: number): OpenCodeEvidence {
   const tokensByRoot = new Map<string, number>()
   const verdictByParent = new Map<string, VerifierVerdict>()
-  const empty = { tokensByRoot, verdictByParent }
+  const verdictsByParent = new Map<string, VerifierVerdict[]>()
+  const empty = { tokensByRoot, verdictByParent, verdictsByParent }
 
   const children = new Map<string, string[]>()
   const verifierChildren = new Map<string, string[]>()
@@ -235,9 +268,10 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[]): OpenCodeEvidence
                   sum(case when json_valid(data) then coalesce(cast(json_extract(data, '$.tokens.cache.write') as real), 0) else 0 end) as cache_write
            from session_message
            where type = 'assistant' and session_id in (${chunk.map(() => "?").join(",")})
+             and time_created >= ? and time_created < ?
            group by session_id`,
         )
-        .all(...chunk) as {
+        .all(...chunk, since, until) as {
         session_id: string
         input: number | null
         output: number | null
@@ -267,7 +301,7 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[]): OpenCodeEvidence
     )
   }
 
-  // Verifier verdicts: last VERDICT line of each verifier child session, in session_part text parts.
+  // Verifier verdicts: final assistant text answers only, per verifier child session.
   const childToParent = new Map<string, string>()
   for (const root of rootIds) {
     for (const child of verifierChildren.get(root) ?? []) {
@@ -275,18 +309,26 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[]): OpenCodeEvidence
     }
   }
   const verifierIds = [...childToParent.keys()]
-  const lastVerdict = new Map<string, VerifierVerdict>()
   for (let i = 0; i < verifierIds.length; i += 400) {
     const chunk = verifierIds.slice(i, i + 400)
     try {
       const rows = oc
         .query(
-          `select session_id, data, time_created
-           from session_part
-           where type = 'text' and session_id in (${chunk.map(() => "?").join(",")})
-           order by time_created asc, ordinal asc`,
+          `select sp.session_id, sp.data, sp.time_created
+           from session_part sp
+           join session_message sm on sm.id = sp.message_id and sm.session_id = sp.session_id
+           where sp.type = 'text'
+             and sm.type = 'assistant'
+             and json_valid(sm.data) and json_extract(sm.data, '$.finish') = 'stop'
+             and sp.session_id in (${chunk.map(() => "?").join(",")})
+             and sp.time_created >= ? and sp.time_created < ? and sm.time_created < ?
+           order by sp.time_created asc, sp.ordinal asc`,
         )
-        .all(...chunk) as { session_id: string; data: string | null; time_created: number | null }[]
+        .all(...chunk, since, until, until) as {
+        session_id: string
+        data: string | null
+        time_created: number
+      }[]
       for (const r of rows) {
         if (!r.data) continue
         let text = ""
@@ -298,21 +340,22 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[]): OpenCodeEvidence
         }
         const verdict = verdictOfText(text)
         if (!verdict) continue
-        lastVerdict.set(r.session_id, {
-          verdict,
-          time: typeof r.time_created === "number" ? r.time_created : 0,
-        })
+        const entry: VerifierVerdict = { verdict, time: r.time_created }
+        const parent = childToParent.get(r.session_id)
+        if (parent) {
+          const list = verdictsByParent.get(parent)
+          if (list) list.push(entry)
+          else verdictsByParent.set(parent, [entry])
+        }
       }
     } catch {}
   }
-  for (const [child, parent] of childToParent) {
-    const v = lastVerdict.get(child)
-    if (!v) continue
-    const prev = verdictByParent.get(parent)
-    if (!prev || v.time >= prev.time) verdictByParent.set(parent, v)
+  for (const [parent, list] of verdictsByParent) {
+    list.sort((a, b) => a.time - b.time)
+    verdictByParent.set(parent, list.at(-1)!)
   }
 
-  return { tokensByRoot, verdictByParent }
+  return { tokensByRoot, verdictByParent, verdictsByParent }
 }
 
 export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()): Record<string, unknown> {
@@ -347,6 +390,7 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       since,
       until,
       totals: summarizeBucket([]),
+      goals: { started: 0, successes: 0, failed: 0, unknown: 0, median_ms: null, p90_ms: null },
       by_day: [],
       by_tool: [],
       sessions: [],
@@ -359,6 +403,9 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
   const latestWrapup = new Map<string, { time: number; turn: number | null; costUsd: number | null }>()
   const latestBundle = new Map<string, { time: number; verdict: string | null; hasCommand: boolean }>()
   const mergedAt = new Map<string, number>()
+  const promptsBySession = new Map<string, { time: number; seq: number }[]>()
+  const bundlesBySession = new Map<string, { time: number; verdict: string | null; hasCommand: boolean }[]>()
+  const mergesBySession = new Map<string, number[]>()
 
   const ids = filteredCandidates.map((s) => s.id)
   for (let i = 0; i < ids.length; i += 400) {
@@ -373,9 +420,10 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
                 max(turn) as max_turn
          from journal
          where session_id in (${placeholders})
+           and time >= ? and time < ?
          group by session_id`,
       )
-      .all(...chunk) as {
+      .all(...chunk, since, until) as {
       session_id: string
       prompt_count: number
       tool_count: number
@@ -391,20 +439,27 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
 
     const promptRows = db
       .query(
-        `select session_id, prompt_text
+        `select session_id, time, seq, prompt_text
          from journal
          where session_id in (${placeholders})
            and event = 'prompt'
            and prompt_text is not null
            and trim(prompt_text) != ''
+           and time >= ? and time < ?
          order by seq asc`,
       )
-      .all(...chunk) as { session_id: string; prompt_text: string }[]
+      .all(...chunk, since, until) as { session_id: string; time: number; seq: number; prompt_text: string }[]
     const seenPrompt = new Set<string>()
     for (const r of promptRows) {
-      if (seenPrompt.has(r.session_id)) continue
-      seenPrompt.add(r.session_id)
-      if (isMachineSessionFirstPrompt(r.prompt_text)) machineSessions.add(r.session_id)
+      if (!seenPrompt.has(r.session_id)) {
+        seenPrompt.add(r.session_id)
+        if (isMachineSessionFirstPrompt(r.prompt_text)) machineSessions.add(r.session_id)
+      }
+      if (isMachinePrompt(r.prompt_text) || isMachineSessionFirstPrompt(r.prompt_text)) continue
+      const p = { time: r.time, seq: r.seq }
+      const pList = promptsBySession.get(r.session_id)
+      if (pList) pList.push(p)
+      else promptsBySession.set(r.session_id, [p])
     }
 
     const wrapupRows = db
@@ -413,9 +468,10 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
          from journal
          where session_id in (${placeholders})
            and event = 'session.wrapup'
+           and time >= ? and time < ?
          order by seq desc`,
       )
-      .all(...chunk) as {
+      .all(...chunk, since, until) as {
       session_id: string
       time: number
       turn: number | null
@@ -449,9 +505,10 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
         `select j.session_id, j.seq, j.time, j.data_json, b.verdict, b.verified_json
          from journal j left join bundles b on b.journal_seq = j.seq
          where j.session_id in (${placeholders}) and j.event = 'bundle'
+           and j.time >= ? and j.time < ?
          order by j.seq asc`,
       )
-      .all(...chunk) as {
+      .all(...chunk, since, until) as {
       session_id: string
       seq: number
       time: number
@@ -484,7 +541,11 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       }
       // infra means a missing tool, not a failed or a proven task.
       if ((r.verdict ?? dataVerdict) === "infra") continue
-      latestBundle.set(r.session_id, { time: r.time, verdict: r.verdict ?? dataVerdict, hasCommand })
+      const b = { time: r.time, verdict: r.verdict ?? dataVerdict, hasCommand }
+      latestBundle.set(r.session_id, b)
+      const bList = bundlesBySession.get(r.session_id)
+      if (bList) bList.push(b)
+      else bundlesBySession.set(r.session_id, [b])
     }
 
     const commandRows = db
@@ -492,9 +553,10 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
         `select session_id, event, time, data_json
          from journal
          where session_id in (${placeholders}) and event in ('command.done', 'command.failed')
+           and time >= ? and time < ?
          order by seq asc`,
       )
-      .all(...chunk) as { session_id: string; event: string; time: number; data_json: string | null }[]
+      .all(...chunk, since, until) as { session_id: string; event: string; time: number; data_json: string | null }[]
     for (const r of commandRows) {
       if (r.event !== "command.done" || !r.data_json) continue
       let d: Record<string, unknown>
@@ -511,17 +573,30 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       // --auto, --disable-auto and --help can return without merging; only a recorded MERGED state proves it.
       const needsMergedState = /(?:^|\s)--(?:auto|disable-auto|help)(?=\s|=|$)/.test(cmd)
       const isMerged = code === 0 && (needsMergedState ? state === "MERGED" : !state || state === "MERGED")
-      if (isMerged) mergedAt.set(r.session_id, Math.max(mergedAt.get(r.session_id) ?? 0, r.time))
+      if (isMerged) {
+        mergedAt.set(r.session_id, Math.max(mergedAt.get(r.session_id) ?? 0, r.time))
+        const mList = mergesBySession.get(r.session_id)
+        if (mList) mList.push(r.time)
+        else mergesBySession.set(r.session_id, [r.time])
+      }
     }
   }
 
   const oc = openOpenCode()
-  let ocEvidence: OpenCodeEvidence = { tokensByRoot: new Map(), verdictByParent: new Map() }
+  let ocEvidence: OpenCodeEvidence = {
+    tokensByRoot: new Map(),
+    verdictByParent: new Map(),
+    verdictsByParent: new Map(),
+  }
   if (oc) {
     try {
-      ocEvidence = readOpenCodeEvidence(oc, ids)
+      ocEvidence = readOpenCodeEvidence(oc, ids, since, until)
     } catch {
-      ocEvidence = { tokensByRoot: new Map(), verdictByParent: new Map() }
+      ocEvidence = {
+        tokensByRoot: new Map(),
+        verdictByParent: new Map(),
+        verdictsByParent: new Map(),
+      }
     } finally {
       try {
         oc.close()
@@ -551,10 +626,12 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
   }
 
   const cohortRows: SelfEvalSessionRow[] = []
+  const goalSessions = new Set<string>()
   for (const s of filteredCandidates) {
     const counts = countsBySession.get(s.id)
     if (!counts || counts.prompts < 1 || counts.tools < 1) continue
     if (machineSessions.has(s.id)) continue
+    if (!isSkillWorkspaceCwd(s.cwd)) goalSessions.add(s.id)
 
     const wrapup = latestWrapup.get(s.id)
     const completed = wrapup !== undefined
@@ -580,6 +657,93 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       evidence: evidenceFor(s.id),
       weighted_tokens: round4(ocEvidence.tokensByRoot.get(s.id) ?? 0),
     })
+  }
+
+  let started = 0
+  let successes = 0
+  let failed = 0
+  let unknown = 0
+  const durations: number[] = []
+  for (const session of goalSessions) {
+    const prompts = (promptsBySession.get(session) ?? []).slice().sort((a, b) => a.time - b.time || a.seq - b.seq)
+    if (prompts.length === 0) continue
+    const bundles = (bundlesBySession.get(session) ?? []).slice().sort((a, b) => a.time - b.time)
+    const verdicts = ocEvidence.verdictsByParent.get(session) ?? []
+    const merges = (mergesBySession.get(session) ?? []).slice().sort((a, b) => a - b)
+    let bi = 0
+    let vi = 0
+    let mi = 0
+    for (let i = 0; i < prompts.length; i++) {
+      const start = prompts[i]!.time
+      const end = i + 1 < prompts.length ? prompts[i + 1]!.time : Number.POSITIVE_INFINITY
+      while (bi < bundles.length && bundles[bi]!.time < start) bi++
+      while (vi < verdicts.length && verdicts[vi]!.time < start) vi++
+      while (mi < merges.length && merges[mi]! < start) mi++
+      const bStart = bi
+      const vStart = vi
+      const mStart = mi
+      while (bi < bundles.length && bundles[bi]!.time < end) bi++
+      while (vi < verdicts.length && verdicts[vi]!.time < end) vi++
+      while (mi < merges.length && merges[mi]! < end) mi++
+      started++
+      const hasBundle = bi > bStart
+      const hasVerdict = vi > vStart
+      const hasMerge = mi > mStart
+      const lastBundle = hasBundle ? bundles[bi - 1] : undefined
+      const lastVerdict = hasVerdict ? verdicts[vi - 1] : undefined
+      let failAt = Number.NEGATIVE_INFINITY
+      if (lastBundle && lastBundle.verdict !== "green") failAt = Math.max(failAt, lastBundle.time)
+      if (lastVerdict && lastVerdict.verdict === "FAIL") failAt = Math.max(failAt, lastVerdict.time)
+      const firstMerge = hasMerge ? merges[mStart]! : null
+      const lastMerge = hasMerge ? merges[mi - 1]! : Number.NEGATIVE_INFINITY
+      const verified =
+        !!lastBundle &&
+        lastBundle.verdict === "green" &&
+        lastBundle.hasCommand &&
+        lastVerdict?.verdict === "PASS" &&
+        lastVerdict.time > lastBundle.time
+      const outcome = hasMerge
+        ? failAt > lastMerge
+          ? "failed"
+          : "success"
+        : Number.isFinite(failAt)
+          ? "failed"
+          : verified
+            ? "success"
+            : "unknown"
+      if (outcome === "failed") {
+        failed++
+      } else if (outcome === "success") {
+        successes++
+        let proof: number | null = firstMerge
+        if (hasVerdict && hasBundle) {
+          let bp = bStart
+          let seen: { time: number; verdict: string | null; hasCommand: boolean } | undefined
+          for (let k = vStart; k < vi; k++) {
+            const v = verdicts[k]!
+            while (bp < bi && bundles[bp]!.time < v.time) {
+              seen = bundles[bp]
+              bp++
+            }
+            if (v.verdict === "PASS" && seen && seen.verdict === "green" && seen.hasCommand) {
+              if (proof === null || v.time < proof) proof = v.time
+              break
+            }
+          }
+        }
+        durations.push((proof ?? lastVerdict!.time) - start)
+      } else {
+        unknown++
+      }
+    }
+  }
+  const goals: SelfEvalGoals = {
+    started,
+    successes,
+    failed,
+    unknown,
+    median_ms: median(durations),
+    p90_ms: percentile(durations, 90),
   }
 
   const dayGroups = new Map<string, SelfEvalSessionRow[]>()
@@ -609,6 +773,7 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
     since,
     until,
     totals: summarizeBucket(cohortRows),
+    goals,
     by_day,
     by_tool,
     sessions: cohortRows.slice(0, limit),
