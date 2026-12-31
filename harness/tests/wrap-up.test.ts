@@ -199,7 +199,9 @@ test("success closes session workstreams, journals session.wrapup, and returns M
     now,
   )
 
-  const res = await callWrapUp("s_root", baseArgs())
+  const summary = "Shipped wrap_up tool\nand stop-finish wrap-up nudge"
+  const proof = "bun test tests/wrap-up.test.ts\r\n->\rall pass"
+  const res = await callWrapUp("s_root", { ...baseArgs(), summary, proof })
   expect(res.ok).toBe(true)
   expect(res.overview!.split("\n")[0]).toBe("🏁 WRAPPED UP: Shipped wrap_up tool and stop-finish wrap-up nudge")
   expect(res.overview).toContain("https://github.com/org/repo/pull/42")
@@ -221,9 +223,9 @@ test("success closes session workstreams, journals session.wrapup, and returns M
   expect(row.turn).toBe(1)
   const data = JSON.parse(row.data_json)
   expect(data.turn).toBe(1)
-  expect(data.summary).toBe("Shipped wrap_up tool and stop-finish wrap-up nudge")
+  expect(data.summary).toBe(summary)
   expect(data.shipped).toHaveLength(2)
-  expect(data.proof).toBe("bun test tests/wrap-up.test.ts -> all pass")
+  expect(data.proof).toBe(proof)
   expect(data.open).toEqual([])
   expect(data.later).toEqual([])
   expect(data.workstreams_closed.sort()).toEqual(["ws_1", "ws_2"])
