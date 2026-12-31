@@ -127,13 +127,15 @@ test("given a check that expects an exit status, when the worker is spawned, the
   expect(recorded).toEqual([["bun check"]])
 })
 
-test("given a quoted shell group as the check, when the worker is spawned, then it is recorded verbatim as one command", async () => {
-  const check = "(test -f package.json && test -d src)"
-  const { decision, recorded } = await spawnChecks(checksPrompt(`AC-1 -> \`${check}\` -> expected exit status 0`))
+test.each(["(test -f package.json && test -d src)", "(test -d . && test ! -f absent) || exit 1"])(
+  "given the quoted shell group `%s` as the check, when the worker is spawned, then it is recorded verbatim as one command",
+  async (check) => {
+    const { decision, recorded } = await spawnChecks(checksPrompt(`AC-1 -> \`${check}\` -> expected exit status 0`))
 
-  expect(decision.outcome).not.toBe("deny")
-  expect(recorded).toEqual([[check]])
-})
+    expect(decision.outcome).not.toBe("deny")
+    expect(recorded).toEqual([[check]])
+  },
+)
 
 test("given a plain check with a quoted arrow, when the worker is spawned, then the whole command is recorded", async () => {
   const check = 'bun test a.test.ts -t "input -> output" && test -f result'
