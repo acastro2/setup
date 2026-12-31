@@ -328,67 +328,28 @@ export interface WrapUpCost {
   source: "opencode.db"
 }
 
-function formatCostLine(cost: WrapUpCost): string {
-  const total = cost.total_usd.toFixed(2)
-  const driver = cost.driver_usd.toFixed(2)
-  const workers = cost.workers_usd.toFixed(2)
-  let line =
-    cost.worker_count === 0
-      ? `- $${total} total ($${driver} driver, 0 workers)`
-      : cost.worker_count === 1
-        ? `- $${total} total ($${driver} driver + $${workers} across 1 worker)`
-        : `- $${total} total ($${driver} driver + $${workers} across ${cost.worker_count} workers)`
-  if (cost.delta_usd != null) line += `; +$${cost.delta_usd.toFixed(2)} since last wrap-up`
-  if (cost.estimated_claude_usd != null && cost.estimated_claude_usd > 0) {
-    line += ` (includes ~$${cost.estimated_claude_usd.toFixed(2)} estimated Claude)`
-  }
-  return line
-}
-
 function renderOverview(a: {
   summary: string
   shipped: ShippedItem[]
-  docs: { repo: string; path: string; url: string | null }[]
-  noDocsReason: string
-  docsScoreLine: string
   proof: string
-  cost: WrapUpCost | null
   open: OpenItem[]
   later: string[]
 }): string {
-  const lines: string[] = [`${WRAPUP_MARKER} ${a.summary}`, "", "### Shipped"]
-  if (a.shipped.length === 0) {
-    lines.push("- None")
-  } else {
-    for (const s of a.shipped) {
-      if (s.link) {
-        lines.push(/^https?:\/\//.test(s.link) ? `- [${s.what}](${s.link})` : `- ${s.what} (${s.link})`)
-      } else {
-        lines.push(`- ${s.what} (${s.no_link_reason})`)
-      }
+  const proofLine = a.proof
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join(" ")
+  const lines: string[] = [`${WRAPUP_MARKER} ${a.summary}`, `Proof: ${proofLine}`]
+  for (const s of a.shipped) {
+    if (s.link) {
+      lines.push(/^https?:\/\//.test(s.link) ? `- [${s.what}](${s.link})` : `- ${s.what} (${s.link})`)
+    } else {
+      lines.push(`- ${s.what} (${s.no_link_reason})`)
     }
   }
-  lines.push("", "### Docs")
-  if (a.docs.length === 0) {
-    lines.push(`- None (${a.noDocsReason})`)
-  } else {
-    for (const d of a.docs) {
-      lines.push(d.url ? `- [${d.path}](${d.url})` : `- ${d.repo}:${d.path}`)
-    }
-  }
-  lines.push(a.docsScoreLine)
-  lines.push("", "### Proof", a.proof)
-  if (a.cost) {
-    lines.push("", "### Cost", formatCostLine(a.cost))
-  }
-  if (a.open.length > 0) {
-    lines.push("", "### Open")
-    for (const o of a.open) lines.push(`- ${o.what} (${o.owner})`)
-  }
-  if (a.later.length > 0) {
-    lines.push("", "### Later")
-    for (const l of a.later) lines.push(`- ${l}`)
-  }
+  if (a.open.length > 0) lines.push(`Open: ${a.open.map((o) => `${o.what} (${o.owner})`).join("; ")}`)
+  if (a.later.length > 0) lines.push(`Later: ${a.later.join("; ")}`)
   return lines.join("\n")
 }
 
@@ -666,7 +627,6 @@ export async function wrapUp(
   )
 
   let docsScores: Record<string, number> | null = null
-  let docsScoreLine: string
 
   if (verifiedDocs.length > 0) {
     const people = answers.people!
@@ -687,9 +647,6 @@ export async function wrapUp(
     }
     if (people.source === "jev" && agents.source === "jev" && covers.source === "jev") {
       docsScores = { people: people.value, agents: agents.value, covers: covers.value }
-      docsScoreLine = `Scores: people ${people.value.toFixed(2)}, agents ${agents.value.toFixed(2)}, covers ${covers.value.toFixed(2)}`
-    } else {
-      docsScoreLine = "Docs: Jev unavailable, not scored"
     }
   } else {
     const noDocs = answers.no_docs!
@@ -700,9 +657,6 @@ export async function wrapUp(
     }
     if (noDocs.source === "jev") {
       docsScores = { no_docs: noDocs.value }
-      docsScoreLine = `Scores: no_docs ${noDocs.value.toFixed(2)}`
-    } else {
-      docsScoreLine = "Docs: Jev unavailable, not scored"
     }
   }
 
@@ -783,16 +737,6 @@ export async function wrapUp(
 
   return {
     ok: true,
-    overview: renderOverview({
-      summary,
-      shipped,
-      docs: verifiedDocs.map(({ repo, path, url }) => ({ repo, path, url })),
-      noDocsReason,
-      docsScoreLine,
-      proof,
-      cost,
-      open,
-      later,
-    }),
+    overview: renderOverview({ summary, shipped, proof, open, later }),
   }
 }

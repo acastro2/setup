@@ -204,9 +204,11 @@ test("success closes session workstreams, journals session.wrapup, and returns M
   expect(res.overview!.split("\n")[0]).toBe("🏁 WRAPPED UP: Shipped wrap_up tool and stop-finish wrap-up nudge")
   expect(res.overview).toContain("https://github.com/org/repo/pull/42")
   expect(res.overview).toContain("local commit only, not pushed")
-  expect(res.overview).toContain("bun test tests/wrap-up.test.ts -> all pass")
-  expect(res.overview).not.toContain("### Open")
-  expect(res.overview).not.toContain("### Later")
+  expect(res.overview!.split("\n")[1]).toBe("Proof: bun test tests/wrap-up.test.ts -> all pass")
+  expect(res.overview!.split("\n").length).toBeLessThanOrEqual(6)
+  expect(res.overview).not.toContain("###")
+  expect(res.overview).not.toContain("Open:")
+  expect(res.overview).not.toContain("Later:")
 
   const states = Object.fromEntries(
     (db.query("select id, state from workstreams").all() as { id: string; state: string }[]).map((r) => [r.id, r.state]),
@@ -592,9 +594,9 @@ test("docs gate refuses missing docs, uncommitted, committed-not-pushed, and old
   gitRun(work, ["push", "-q", "origin", "main"])
   const fallbackOk = await callWrapUp("s_root", { ...coreArgs, docs: [{ repo: work, path: "docs/guide.md" }] })
   expect(fallbackOk.ok).toBe(true)
-  expect(fallbackOk.overview).toContain("### Docs")
-  expect(fallbackOk.overview).toContain(`${work}:docs/guide.md`)
-  expect(fallbackOk.overview).toContain("Docs: Jev unavailable, not scored")
+  expect(fallbackOk.overview).not.toContain("### Docs")
+  expect(fallbackOk.overview).not.toContain("docs/guide.md")
+  expect(fallbackOk.overview).not.toContain("Docs: Jev unavailable, not scored")
 
   const row = db
     .query("select data_json from journal where session_id = ? and event = 'session.wrapup'")
@@ -655,9 +657,9 @@ test("docs gate refuses when fake Jev returns agents 0.1 and passes when scores 
   )
   const passed = await callWrapUp("s_root", args)
   expect(passed.ok).toBe(true)
-  expect(passed.overview).toContain("### Docs")
-  expect(passed.overview).toContain(`${work}:docs/guide.md`)
-  expect(passed.overview).toContain("people 0.90, agents 0.90, covers 0.90")
+  expect(passed.overview).not.toContain("### Docs")
+  expect(passed.overview).not.toContain("docs/guide.md")
+  expect(passed.overview).not.toContain("Scores:")
 
   const row = db
     .query("select data_json from journal where session_id = ? and event = 'session.wrapup'")
@@ -689,8 +691,8 @@ test("no_docs_reason is refused at 0.1 and accepted at 0.9", async () => {
   writeFileSync(answersFile, JSON.stringify({ outcome: { noul: 0.9 }, no_docs: { noul: 0.9 } }))
   const passed = await callWrapUp("s_root", args)
   expect(passed.ok).toBe(true)
-  expect(passed.overview).toContain("### Docs")
-  expect(passed.overview).toContain("no_docs 0.90")
+  expect(passed.overview).not.toContain("### Docs")
+  expect(passed.overview).not.toContain("no_docs 0.90")
 
   const row = db
     .query("select data_json from journal where session_id = ? and event = 'session.wrapup'")
@@ -718,7 +720,7 @@ function makeOpenCodeDb(path: string): Database {
   return odb
 }
 
-test("records recursive session tree cost (including estimated claude-agent spend), prints ### Cost, and exposes cost in shipped query", async () => {
+test("keeps session costs and estimates in the shipped query, not in the terminal overview", async () => {
   const odbPath = join(dir, "opencode.db")
   const odb = makeOpenCodeDb(odbPath)
   odb
@@ -749,10 +751,10 @@ test("records recursive session tree cost (including estimated claude-agent spen
 
   const res = await callWrapUp("s_root", baseArgs())
   expect(res.ok).toBe(true)
-  expect(res.overview).toContain("### Cost")
-  expect(res.overview).toContain("$4.25 driver")
-  expect(res.overview).toContain("across 2 workers")
-  expect(res.overview).toContain("estimated Claude")
+  expect(res.overview).not.toContain("### Cost")
+  expect(res.overview).not.toContain("$4.25 driver")
+  expect(res.overview).not.toContain("across 2 workers")
+  expect(res.overview).not.toContain("estimated Claude")
 
   const row = db
     .query("select data_json from journal where session_id = ? and event = 'session.wrapup'")
@@ -794,7 +796,7 @@ test("computes delta_usd on subsequent wrap_up in same session and omits Cost wh
   await decide(ev({ event: "prompt", session: "s_delta", prompt: "turn 1", time: now + 10 }))
   const first = await callWrapUp("s_delta", baseArgs())
   expect(first.ok).toBe(true)
-  expect(first.overview).toContain("$3.00 total ($3.00 driver, 0 workers)")
+  expect(first.overview).not.toContain("$3.00")
   expect(first.overview).not.toContain("since last wrap-up")
 
   const odb2 = new Database(odbPath)
@@ -807,7 +809,7 @@ test("computes delta_usd on subsequent wrap_up in same session and omits Cost wh
   await decide(ev({ event: "prompt", session: "s_delta", prompt: "turn 2", time: now + 100 }))
   const second = await callWrapUp("s_delta", baseArgs())
   expect(second.ok).toBe(true)
-  expect(second.overview).toContain("$6.00 total ($5.40 driver + $0.60 across 1 worker); +$3.00 since last wrap-up")
+  expect(second.overview).not.toContain("since last wrap-up")
 
   const rows = db
     .query("select data_json from journal where session_id = ? and event = 'session.wrapup' order by seq asc")
