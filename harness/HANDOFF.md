@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 12:32 CST, HEAD [8191a46](https://github.com/acastro2/setup/commit/8191a46b5b738580ff392e6e24df20251285bff5) (HTML comment check)
+Updated: 2026-12-31 12:36 CST, HEAD [c5883b8](https://github.com/acastro2/setup/commit/c5883b8f0f48756669490414b0880b145a2cd441) (verdict after a closed example)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -17,7 +17,7 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 Expected: 0 fail. Neither `exit 0;` nor `command exit 0` can serve as a check or a label.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
 Check that a quoted `PASS` cannot override a real `FAIL`. A quote can span lines, nested lists or message parts.
-An inline example such as `<code>` must not hide a real verdict in the next paragraph.
+An inline example such as `<code>` or a literal fence inside `<pre>` must not hide a real verdict in the next paragraph.
 A verdict inside `<q>` does not count. A closing tag inside an HTML comment does not end the quote.
 If a new prompt comes between `VERDICT:` and `PASS`, neither goal gets credit.
 The third fetch in one checkout must hit the limit even if the command switches from `cd ~/fixture` to `git -C ~/fixture`.
