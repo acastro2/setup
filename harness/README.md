@@ -292,7 +292,7 @@ Two unregistered directories have no distinct worktree IDs.
 
 Use one mapping per line. Put the full shell command in backticks. Write expected output after `-> expected`.
 Use a short result such as `0 failures` or `exit status 0`. A check must do more than `exit 0;`.
-Keep shell operators inside the command. For example, write `test -f result || exit 1` as one check.
+Keep the shell group and its fallback inside one pair of backticks: `(test -f package.json && test -d src) || exit 1`.
 
 ```text
 AC-1: Worker replies keep their checkout.
@@ -304,8 +304,7 @@ ACCEPTANCE:
 
 `harness/src/policies/acceptance.ts` reads the checks for both `spawn.ts` and `worker.ts`.
 Blank lines do not end the list. `HARNESS-CONTRACT` ends it. Plain command lists still work.
-If you map checks by number, map every declared criterion. Put each check on its own line.
-Put a shell group such as `(test -f package.json && test -d src)` inside one pair of backticks.
+If you map checks by number, map every declared criterion.
 The harness rejects a competing command or shell group in the label or result field, even after `expected`.
 An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in a `general` task.
 
