@@ -1,6 +1,21 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30, HEAD e86835e (four skill entry points and shared role defaults)
+Updated: 2026-12-30, HEAD cdad660 (visual design and diagrams)
+
+## Visual design and diagrams
+
+On 2026-12-30 Alex chose `/visual-design` and `/diagrams`. Keep the product's look
+unless asked to change it. Use `writing` for shared words and `coding` before code.
+Keep plain chat diagrams in the host. The PR body check still requires
+`writing/references/pr-description.md`, not the diagram guide.
+
+The [combined routes](https://github.com/acastro2/setup/commit/cdad6602fa22132ef2630c4e3227ddf8b213f877)
+passed `skillcheck` for 25 local skills. All eight scenes passed at three widths.
+From the repo root, run `bun skills/scripts/skills_build.ts` and then
+`bun skills/visual-design/scenes/scripts/build.mjs skills/visual-design/scenes/references/examples.js --audit`.
+Both must exit 0. After sync, check `~/.agents/skills/` and `~/.claude/skills/`
+for both new skills. The four specialists must use the builds under `skills/.build/`.
+Do not restore the two old Ops Console skill links or move upstream pins to fix a patch.
 
 ## Project management and testing (2026-12-30)
 

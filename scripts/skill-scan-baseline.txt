@@ -75,7 +75,7 @@ CRITICAL	browser-apple-events	DATA_EXFIL_SOCKET_CONNECT	tests/test_ax_fixture.py
 CRITICAL	builder-demo	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/bumper.mjs
 CRITICAL	builder-demo	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/render.mjs
 CRITICAL	project-management	COMMAND_INJECTION_OS_SYSTEM	tests/curator/run_iteration.py
-CRITICAL	ops-console-scenes	COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR	scripts/build.mjs
+CRITICAL	visual-design	COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR	scenes/scripts/build.mjs
 CRITICAL	security-audit	COMMAND_INJECTION_EVAL	delegate/omp-source.test.py
 CRITICAL	security-audit	COMMAND_INJECTION_EVAL	diff-review/build-packet.test.cjs
 CRITICAL	security-audit	COMMAND_INJECTION_JS_CHILD_PROCESS	advise.test.cjs

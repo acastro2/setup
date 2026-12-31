@@ -14,7 +14,7 @@ Pick the visual method that matches the deck's style and information density. Ne
 
 ## 2. Generating images for slides
 
-1. **Generate only when Alex explicitly asks for an image or video.** A deck build is not permission; never auto-generate. Generate one image per concept — never cram multiple slide panels into one image.
+1. **Generate only the media Alex explicitly requests.** A deck build does not authorize image or video generation. Use one image per concept, not several slide panels in one image.
 2. **Match the slide canvas and palette.** Name the exact background hex color, visual style, and aspect ratio (`1:1` for card icons/portraits, `16:9` for full-bleed hero banners) in the prompt so the art sits cleanly inside its frame without harsh borders.
 3. **Keep text out of generated images.** Render all headlines, labels, and numbers in HTML/CSS on top of or beside the image so typography stays sharp and editable.
 4. **Control detail level explicitly.** State how simple or detailed the art must be (for example, *"flat 5-color editorial illustration, clean silhouette, no busy background"*). If the generated image still looks over-detailed or cluttered next to the slide copy, either re-prompt simpler or replace it with a clean inline SVG.

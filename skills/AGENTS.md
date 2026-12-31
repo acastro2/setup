@@ -104,6 +104,8 @@ Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering
 
 ## Key patterns
 
+- **visual-design/** owns the look of a product or document. Use its `scenes/` folder for isometric system scenes. Keep the product's design first. Steer the installed specialists through `steering/`, never by editing their submodules.
+- **diagrams/** owns structure, evidence and diagram checks. `diagrams/references/pr-description-diagrams.md` holds the GitHub patterns and render check. The PR body standard stays in `writing/`.
 - **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. Read `writing/references/pr-description.md` itself for the PR gate. The old `coding/references/` links do not count. Real excerpts stay in Alex's private vault.
 - **project-management/** owns Alex's work runs: promises, prep, project management, lessons, transcripts, Jira/Confluence and read-only M365. The former `desk` work is at the root, with `scribe/` and `m365/` nested under it.
 - **testing/** owns CI/CD and testing method: `improve-cicd` is folded in, and the shared manual-test, prune-tests, test-shapes, verify-and-test-evidence and real-work-tracking references live in `testing/references/`. It auto-loads.

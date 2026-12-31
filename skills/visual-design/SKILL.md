@@ -5,9 +5,9 @@ description: "Route visual work: UI, decks, styled docs, charts, illustrations a
 
 # Visual design
 
-Decides how visual work looks. Start from the explicit request. Keep the product's existing components, brand, and typography unless the request changes them; product identity wins even for Alex's own products. Fill only missing design decisions and never restyle an existing surface. An explicitly requested style wins. Use Ops Console only when the work has no visual system or Alex explicitly asks for it. Never re-skin an existing product with Ops Console.
+Follow the requested style first. Otherwise inspect the product's components, colors, typography and spacing. Reuse them, even on Alex's own products. Fill gaps without changing the product's look. Use Ops Console for unbranded work or when Alex asks for it.
 
-Load only the other skill the task needs, once, and never call back a skill that loaded this one. A plain chat diagram stays light: leave structure with `diagrams` and skip visual styling unless Alex asks for it.
+Load each missing skill once. Never call back the skill that sent the work here. A plain chat diagram needs only `diagrams` unless Alex asks for styling.
 
 ## Trigger
 
@@ -24,13 +24,13 @@ Load only the other skill the task needs, once, and never call back a skill that
 | --- | --- |
 | Shared words: UI labels, microcopy, docs, slide copy, PR descriptions | [writing](../writing/SKILL.md). Never load it for private replies to Alex |
 | Any code write or change | [coding](../coding/SKILL.md) before the first edit. In a review-only task, do not edit |
-| Relationships, flows, architecture, state, or sequence structure | `diagrams` for structure and facts. Chart and scene styling stays local in this skill |
+| Relationships, flows, architecture, state, or sequence structure | [diagrams](../diagrams/SKILL.md) for structure and facts. Keep chart and scene styling here |
 | UI design, layout, and interface review | Installed steered `impeccable` |
 | AI-looking UI cleanup | Installed steered `unslop` |
 | One crafted isometric object with a turnable camera | Installed steered `anatomy` |
 | Interactive or standalone diagram artifact | `archify` through `diagrams`, only when Alex asks or `diagrams` finds the work eligible |
 
-Use the installed steered copies of these specialists. Do not copy them or rebuild their output. Load `writing`, `coding`, and `diagrams` only when the other applicable job is missing, once each. Do not load back a skill that sent the work here, and do not loop. Skip heavyweight tools on plain writing: plain text goes to `writing` alone, and backend design with no visual choice stays out.
+Use the installed specialists, not their raw upstream sources. Plain shared text needs only `writing`. Private text and backend work without a visual choice need neither skill.
 
 ## Ceiling pass
 
@@ -60,5 +60,5 @@ PR descriptions keep [the canonical PR standards](../writing/references/pr-descr
 1. The explicit request and the product's identity (components, brand, typography) came first, even for Alex's own products; fill only missing design decisions without restyling. Ops Console appears only when no visual system exists or Alex explicitly asks for it.
 2. Shared copy, including UI labels, passed `writing`; no private reply loaded it.
 3. Code was written or changed only after `coding`, and a review-only task changed no files.
-4. One signal hue, light and dark themes where the product needs them, and the guide's accessibility floors hold.
+4. Check accessibility in each supported theme. Use one signal hue for Ops Console.
 5. Every role loaded once, no skill loop, and no unasked image, video, post, upload, publish, or share.

@@ -2,11 +2,13 @@
 
 Each file in `commands/` is one OpenCode slash command. The file name is the command name. The body is a prompt, and `$ARGUMENTS` is what you type after the command.
 
-These four commands come from skills. Do not add duplicate command files.
+These commands come from skills. Do not add duplicate command files.
 
 | Skill | What to ask for |
 |---|---|
 | `/writing` | Text for other people, including shared documents, messages, PRs, decks and tickets. Not private notes. |
+| `/visual-design` | Layout, style, charts and illustrations. Keep the product's design first. Use Ops Console for unbranded work. |
+| `/diagrams` | Show how things connect. Check the facts and the diagram in its destination. Use Mermaid here, not an HTML page by default. |
 | `/research` | Lookups, grilling, broad searches (50 scouts by default, or `--lanes N`), measured loops and offline proposals. |
 | `/project-management` | Meeting prep, transcripts, Microsoft 365 lookups, commitments, boards, Jira, Confluence, reports and lessons. |
 | `/testing` | Test design, manual checks, pruning, and CI/CD audits and improvements. |

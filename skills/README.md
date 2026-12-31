@@ -25,9 +25,9 @@ Grouped by what you use them for. The groups are only for people: the model alwa
 | Agent tooling | `jev` (typed decisions), `handoff`, `skill-creator`, `mcp-builder` (build MCP servers in Python or TypeScript), `find-skills` (installs skills from the open ecosystem), `agent-creator` *(m)* |
 | Writing | `writing` (shared text, editable documents, repo docs, blog, Forge, PR descriptions, slide decks and tickets), `terminal-report` |
 | Browser and desktop | `browser-control` (rules on top of the browse MCP), `browser-apple-events`, `browser-cookie-auth`, `peekaboo`, `rex` |
-| Diagrams and media | `archify`, `anatomy` (isometric SVG figures with a camera you can turn), `ops-console-scenes` (fast animated isometric scenes, built from a script and checked by an audit), `builder-demo` (a Builder Hub demo video from one `demo.json` shot list) |
+| Diagrams and media | `diagrams` (structure, evidence and render checks), `archify` (interactive diagrams), `builder-demo` (a Builder Hub demo video from one `demo.json` shot list) |
 | Work and personal | `project-management` (one daily run for promises, project upkeep and lessons, plus transcripts, Jira/Confluence and read-only M365), `grilling`, `personal-finance-advisor` |
-| UI design | `impeccable`, `unslop`, `ops-console-design` (one look for pages, slides, docs, charts and CLI output, with switchable brand color) |
+| Visual design | `visual-design` (UI, slides, docs, charts, CLI output and isometric scenes), `impeccable` (interface design), `unslop` (UI cleanup), `anatomy` (one detailed isometric figure) |
 | Research | `research` (Context7, Exa, cited findings, `grilling` for open decisions, 50 scouts for broad searches, measured loops and tested proposals), `archeologist` |
 | Files and spreadsheets | `xlsx` (Excel workbooks with openpyxl and pandas; mandatory LibreOffice recalc and formula checks) |
 | Cloud platforms | `cf-cli`, `aws-sso-login` |
@@ -45,6 +45,27 @@ A submodule carries the whole upstream repo on disk, but only the skills named i
 `writing` owns the words. Use the requested file or document tool for delivery.
 OpenCode hides Claude's synced `alex-voice` and `docs` shortcuts, not the Word, PDF or Google tools.
 `skills/docs/` holds repo notes and specs. It is not a skill.
+
+### Which skill starts the work?
+
+Start with the requested result. Each skill calls only the missing ones, once.
+Keep the product's components, type and colors unless the request changes them.
+Use Ops Console for new work without a visual system.
+
+```mermaid
+flowchart LR
+  W[Writing: shared words] <--> D[Diagrams: facts and connections]
+  D <--> V[Visual design: layout and style]
+  W <--> V
+  V <--> C[Coding: implementation and checks]
+```
+
+For a runbook, `writing` asks `diagrams` to show the flow. A plain chat diagram
+needs neither a page nor a document. For a screen, load `coding` before any
+code change and use `writing` only for words other people will see.
+
+Use the installed specialists. The build applies `skills/steering/<skill>/patch/`
+to Impeccable, Unslop, Archify and Anatomy. Calling the raw submodule skips those rules.
 
 ## Upstream provenance
 
@@ -69,12 +90,12 @@ More skills here derive from public sources than the upstream dependencies above
 | [caldoai/skills](https://github.com/caldoai/skills) | `testing` (`references/prune-tests.md`) | MIT | `026b1b3`, copied 2026-11-18 | Byte-identical to upstream `skills/prune-tests/SKILL.md`, frontmatter included. `testing/SKILL.md` runs it on the tests a change touches before the work is called done. Not in `upstream_audit.py`: the audit compares whole folders, and this is one file inside `testing` |
 | [caldoai/skills](https://github.com/caldoai/skills) | `untangle-codebase` | MIT | `d5b68da`, copied 2026-12-01 | Submodule `skills/_upstream/caldoai-skills`; no local edits. `disable-model-invocation: true` is kept, so it runs only when called by name |
 | [heydamir/unslop](https://github.com/heydamir/unslop) | `unslop` | CC BY 4.0 | `896748a` (submodule `skills/_upstream/unslop`, copied 2026-12-15) | By Damir Sokolovsky, credit kept in the skill. Steering patch keeps the anatomy routing in `references/visuals.md`; `add/LICENSE` carries the local license file, and `exclude` leaves out `agents/openai.yaml`. Includes `references/cjk.md` and `references/rtl.md`; both are in `skillcheck/policy.py` standalone so the shared credit line is allowed |
-| [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | `anatomy` | MIT | `1482e84` (submodule `skills/_upstream/anatomy`, copied 2026-11-17) | Picked over isoscene in a camera bake-off on 2026-11-17: the camera azimuth is one parameter, and shading, occlusion and face text follow it. Manifest `exclude` globs leave out 24 upstream files: `.github/`, `evals/`, example PDFs and test fixture images. No local text edits. isoscene (cintelis, no license) was retired the same day and moved out of the repo |
-| [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | `ops-console-scenes` (`assets/glyphs.json` only) | ISC | `lucide-static` 0.460.0, extracted 2026-12-02 | 81 icons kept as inner SVG markup for tile tops. License text in `assets/LUCIDE-LICENSE.txt`. The rest of the skill is Alex's own work |
+| [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | `anatomy` | MIT | `1482e84` (submodule `skills/_upstream/anatomy`, copied 2026-11-17) | Picked over isoscene in a camera bake-off on 2026-11-17: the camera azimuth is one parameter, and shading, occlusion and face text follow it. Manifest `exclude` globs leave out 24 upstream files: `.github/`, `evals/`, example PDFs and test fixture images. Local steering connects the figure to `visual-design`. isoscene (cintelis, no license) was retired the same day and moved out of the repo |
+| [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | `visual-design` (`scenes/assets/glyphs.json` only) | ISC | `lucide-static` 0.460.0, extracted 2026-12-02 | 81 icons kept as inner SVG markup for tile tops. License text in `scenes/assets/LUCIDE-LICENSE.txt`. The rest of the skill is Alex's own work |
 | [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) | `cad`, `fea` | MIT | `5ee29e3` (Release 0.11.30), copied 2026-12-15 | Submodule `skills/_upstream/text-to-cad`; byte-identical to upstream `skills/cad` and `skills/fea`, no local edits. They teach the `cad` CLI (build123d models, DFM, interference, FEA); keep the pin equal to the installed `cad` version: the Mac `cad` CLI must move to 0.11.30. `skillcheck/policy.py` marks both as upstream and lists the three example project paths in `cad` as external |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | Apache-2.0 | Engine `0.1.53` (tag `engine-v0.1.53` `34c5628`; submodule `skills/_upstream/impeccable`, copied 2026-12-15) | Steering patch applies the local security patches to `scripts/live-browser.js` (component preview HTML sanitization and hashed `sessionStorage` session tag); `steering/impeccable/add/PROVENANCE.md` records them; see `impeccable/PROVENANCE.md` |
 
-Everything else in this repo is Alex's own work: `agent-creator`, `archeologist`, `aws-sso-login`, `browser-apple-events`, `browser-cookie-auth`, `cf-cli`, `git-pull-acastro2`, `handoff`, `mesh-measure`, `ops-console-design`, `ops-console-scenes`, `personal-finance-advisor`, `printed-part-modeling`, `project-management`, `terminal-report`, `testing`, `writing`. `testing` is built from a CI prompt Alex supplied as a screenshot on 2026-11-24, extended to CD on 2026-11-25, with its tool facts researched and cited in its references; the prompt's author is not recorded. One nuance: `personal-finance-advisor` is original writing, but its `references/UPSTREAM.md` pins four method references it borrows topics from. Similarly, `testing` (`references/manual-test.md`) is original writing that adapts mechanics from six public MIT/Apache-2.0 QA and audit skills, credited in `testing/references/manual-test.md`.
+Everything else in this repo is Alex's own work: `agent-creator`, `archeologist`, `aws-sso-login`, `browser-apple-events`, `browser-cookie-auth`, `cf-cli`, `diagrams`, `git-pull-acastro2`, `handoff`, `mesh-measure`, `personal-finance-advisor`, `printed-part-modeling`, `project-management`, `terminal-report`, `testing`, `visual-design`, `writing`. `testing` is built from a CI prompt Alex supplied as a screenshot on 2026-11-24, extended to CD on 2026-11-25, with its tool facts researched and cited in its references; the prompt's author is not recorded. One nuance: `personal-finance-advisor` is original writing, but its `references/UPSTREAM.md` pins four method references it borrows topics from. Similarly, `testing` (`references/manual-test.md`) is original writing that adapts mechanics from six public MIT/Apache-2.0 QA and audit skills, credited in `testing/references/manual-test.md`.
 
 Two skills are neither copies nor Alex's own text. `rex` is a stub that `rex skill setup` writes, and its guide comes from the installed Rex CLI. `opencode-charts` is not in this checkout: it is a symlink into Alex's [acastro2/opencode-chart-tui](https://github.com/acastro2/opencode-chart-tui) repo, which is its source, and `skillcheck/policy.py` records the one external path it needs.
 
