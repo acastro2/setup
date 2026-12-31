@@ -159,7 +159,7 @@ function summarizeBucket(rows: SelfEvalSessionRow[]): SelfEvalBucket {
 const VERDICT_RE =
   /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
-// Shared Markdown container rule: strip nested list markers before blockquotes and opening fences.
+// Nested list markers before an opening fence ("1. - ~~~text") are not parsed as a fence by Bun's Markdown.
 function stripListPrefix(line: string): string {
   let s = line
   for (;;) {
@@ -180,129 +180,66 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
     lines.push({ text: chunk, start: offset })
     offset += chunk.length
   }
-  const ignored = new Uint8Array(lines.length)
-  const masked = new Uint8Array(text.length)
-  const maskRange = (from: number, to: number) => {
-    for (let i = from; i < to; i++) if (text[i] !== "\r" && text[i] !== "\n") masked[i] = 1
-  }
-  const ignoreLine = (i: number) => {
-    ignored[i] = 1
-    const line = lines[i]!
-    maskRange(line.start, line.start + line.text.length)
-  }
 
-  // Fences, HTML blockquotes and Markdown blockquotes (including lazy continuation).
+  // HTML pre/code/blockquote, fenced code (including nested list opener fences) and indented code
+  // are quoted text, not a verifier verdict. Blockquotes and code spans are left to Bun's Markdown.
+  const ignored = new Uint8Array(lines.length)
   let fence = ""
   let quoteDepth = 0
-  let mdQuote = false
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.text
     if (fence) {
       // Inside a fence only a bare closing fence line closes it, never list text.
       const closer = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
       if (closer && closer[1]!.startsWith(fence) && !closer[2]!.trim()) fence = ""
-      ignoreLine(i)
+      ignored[i] = 1
       continue
     }
     const htmlWasQuoted = quoteDepth > 0
     for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
       quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
     }
-    const htmlQuoted = htmlWasQuoted || quoteDepth > 0
-    const body = stripListPrefix(line)
-    let mdQuoted = false
-    if (!htmlQuoted) {
-      const bq = /^\s{0,3}>\s?(.*)$/.exec(body)
-      if (bq) {
-        mdQuoted = true
-        mdQuote = bq[1]!.trim() !== ""
-      } else if (!line.trim()) {
-        mdQuote = false
-      } else if (mdQuote) {
-        mdQuoted = true
-      }
-    } else {
-      mdQuote = false
-    }
-    if (htmlQuoted || mdQuoted) {
-      ignoreLine(i)
+    if (htmlWasQuoted || quoteDepth > 0) {
+      ignored[i] = 1
       continue
     }
-    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(body)
+    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(stripListPrefix(line))
     if (marker) {
       fence = marker[1]!
-      ignoreLine(i)
+      ignored[i] = 1
       continue
     }
-    if (/^(?: {4}|\t)/.test(line)) ignoreLine(i)
+    if (/^(?: {4}|\t)/.test(line)) ignored[i] = 1
   }
 
-  // Matched multiline code spans inside each unquoted paragraph mask their content.
-  for (let i = 0; i < lines.length;) {
-    if (ignored[i] || !lines[i]!.text.trim()) {
-      i++
-      continue
-    }
-    let j = i
-    while (j < lines.length && !ignored[j] && lines[j]!.text.trim()) j++
-    const start = lines[i]!.start
-    const last = lines[j - 1]!
-    const end = last.start + last.text.length
-    const seg = text.slice(start, end)
-    let k = 0
-    while (k < seg.length) {
-      if (seg[k] === "\\") {
-        k += 2
-        continue
-      }
-      if (seg[k] !== "`") {
-        k++
-        continue
-      }
-      let runEnd = k
-      while (runEnd < seg.length && seg[runEnd] === "`") runEnd++
-      const ticks = runEnd - k
-      let scan = runEnd
-      let closeEnd = -1
-      while (scan < seg.length) {
-        if (seg[scan] === "\\") {
-          scan += 2
-          continue
-        }
-        if (seg[scan] === "`") {
-          let matchEnd = scan
-          while (matchEnd < seg.length && seg[matchEnd] === "`") matchEnd++
-          if (matchEnd - scan === ticks) {
-            closeEnd = matchEnd
-            break
-          }
-          scan = matchEnd
-          continue
-        }
-        scan++
-      }
-      if (closeEnd >= 0) {
-        maskRange(start + k, start + closeEnd)
-        k = closeEnd
-      } else {
-        k = runEnd
-      }
-    }
-    i = j
-  }
-
-  let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
+  // Mark strict-match VERDICT words with unique tokens so one Markdown render drops the quoted
+  // ones while original offsets stay intact.
+  let tag = "vqrv"
+  while (text.replace(/[^A-Za-z0-9]/g, "").includes(tag)) tag += "q"
+  const hits: { verdict: "PASS" | "FAIL"; start: number; end: number; token: string }[] = []
+  let marked = ""
+  let cursor = 0
   for (let i = 0; i < lines.length; i++) {
     if (ignored[i]) continue
     const line = lines[i]!
     const m = VERDICT_RE.exec(line.text)
     if (!m) continue
-    const start = line.start + (m.index ?? 0)
-    const end = start + m[0].length
-    let maskedHit = false
-    for (let p = start; p < end; p++) if (masked[p]) maskedHit = true
-    if (maskedHit) continue
-    found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", start, end }
+    const wordStart = line.start + m[0].search(/VERDICT/i)
+    const token = `${tag}${hits.length}x`
+    marked += text.slice(cursor, wordStart) + token
+    cursor = wordStart + "VERDICT".length
+    hits.push({
+      verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL",
+      start: line.start,
+      end: line.start + m[0].length,
+      token,
+    })
+  }
+  marked += text.slice(cursor)
+  const rendered = Bun.markdown.render(marked, { blockquote: () => "", code: () => "", codespan: () => "" })
+  let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
+  for (const hit of hits) {
+    if (rendered.includes(hit.token)) found = { verdict: hit.verdict, start: hit.start, end: hit.end }
   }
   return found
 }
