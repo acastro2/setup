@@ -102,7 +102,7 @@ graph LR
    a policy fight he must own. Send each to Jev as one `noul`: "Does `item` need a decision
    or approval that only the user's manager can give?" (`state` is a redacted line, roles
    not names, per `../../jev/SKILL.md`). ≥ 0.80 goes in; ≤ 0.20 stays out. The unsure middle
-   goes to Alex through the question tool, never into a silent "None this week."
+   goes to Alex through the host decision tool, never into a silent "None this week."
    Why: the first pass said none, and Alex asked "no decisions for him?". Each decision is
    one line: the ask, the options if there are two, and your recommendation. Write "None
    this week." only when no candidate survives.

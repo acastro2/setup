@@ -95,7 +95,7 @@ Publish the web view on every real run through the artifact provider configured 
    - The `private` web artifact URL to inspect in a browser.
    - A 0-paste `Open in Outlook` topbar link with `data-outlook-mode="direct"` that opens his pre-filled Graph draft straight in Outlook.
    - The companion `--out-email` file on disk.
-3. **Share only on Alex's explicit yes.** Ask Alex through the `question` tool before making the artifact shared. When he approves:
+3. **Share only on Alex's explicit yes.** Ask Alex through the host decision tool before making the artifact shared. When he approves:
    - Re-render `--out` with `--artifact-url <url>` and `--no-outlook-draft`, and **without** `--outlook-draft-url` or `--create-outlook-draft`, so a personal mailbox `ItemID` never leaks into a shared artifact.
    - Update the artifact contents and switch visibility to `visibility_publish` in `config.artifacts`.
    - On the shared artifact, `Copy for Outlook` runs in self-contained clipboard mode via `data-outlook-mode="clipboard"`. Clicking it copies the rich Outlook-safe HTML fragment and plain text to the clipboard, opens Outlook web compose with the subject pre-filled, and shows a confirmation toast prompting Cmd/Ctrl+V in Outlook with an inline `Open Outlook →` fallback link.

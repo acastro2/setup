@@ -1,4 +1,4 @@
-// pr-body: a PR body is written only after the writer read the PR description standards in this session.
+// pr-body: a PR body is allowed only with a structured --body-file or the legacy session path signal (not proof).
 // 26 of 48 sessions that ran `gh pr create` (2026-11-13 to 12-04) never read them, and the bodies showed it.
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
@@ -11,7 +11,7 @@ export const PR_BODY_MSG =
 const BODY_FLAG = /^(?:--body(?:-file)?|-b|-F)(?:=|$)/
 const BODY_FILE_FLAG = /^(?:--body-file|-F)(?:=|$)/
 const MAX_BODY_BYTES = 65_536
-// A body written in the same command with the standard sections counts as read standards. `--draft`, a mermaid fence or the text `voice_check.py` alone do not: they are easy to add without reading (Alex, 2026-12-05).
+// A structured body written in the same command satisfies the gate without a native read. `--draft`, a mermaid fence or the text `voice_check.py` alone do not: they are easy to add without reading (Alex, 2026-12-05).
 const WHY_SECTION = /^##\s+Why\b[^\n]*\n+(?!##)\S/im
 const PROOF_SECTION = /^##\s+(?:Proof|How\s+(?:it|the\s+safety|this)\s+was\s+(?:proven|tested))\b[^\n]*\n+(?!##)\S/im
 const DETAIL_SECTION =
@@ -99,8 +99,11 @@ export function writesPrBody(command: string, cwd?: string): boolean {
   return false
 }
 
-// A read of the reference counts in any form: the read tool, or a shell cat/sed of the file.
-function readStandards(env: Env): boolean {
+// Legacy compatibility signal, not proof: any read or shell journal row for the session whose bounded data_json
+// contains the path opens the gate. It can match a shell command or argument that only names the path, or a sibling
+// path such as pr-description.md.bak that contains it. Exact native read evidence (`data.pr_read`) is observation
+// only; admission is unchanged.
+function hasLegacyPathSignal(env: Env): boolean {
   return !!q1(
     env.db,
     `select 1 as x from journal where session_id = ? and data_json is not null
@@ -112,6 +115,6 @@ function readStandards(env: Env): boolean {
 export function guardPrBody(env: Env): Out | null {
   const command = String(env.ev.input?.command ?? "")
   if (!command.includes("gh") || !writesPrBody(command, env.ev.cwd)) return null
-  if (!env.ev.session || readStandards(env)) return null
+  if (!env.ev.session || hasLegacyPathSignal(env)) return null
   return hit(env, "pr-body", PR_BODY_MSG)
 }

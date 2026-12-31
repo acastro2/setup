@@ -7,6 +7,8 @@ The skills license is [LICENSE.skills](../LICENSE.skills). Its exact scope is un
 
 Skills for Claude Code and OpenCode: instruction packs that teach an agent what it cannot know on its own.
 
+Ownership is split: the host (Claude Code or OpenCode) owns tools, skill discovery and invocation, and hook delivery; each skill owns the method and facts in its folder; the harness (`harness/`) owns cross-host guards, advisory reminders, and proof gates. The harness never replaces skill rules, and its coding reminder does not prove a skill was invoked.
+
 ## What belongs here
 
 A skill stays in this repo only if it holds facts the model cannot know:
@@ -21,7 +23,7 @@ The exceptions are the three skills that `improve-codebase-architecture` calls b
 
 ## Skills
 
-Grouped by what you use them for. The groups are only for people: the model always sees one flat list, and a skill's description is what makes it load. *(m)* marks a manual-only skill.
+Grouped by what you use them for. The groups are only for people: the host discovers installed skills from their `SKILL.md` description and frontmatter and shows the model one flat list. Invocation is separate: the model or you choose to load and follow one. A skill's description drives model invocation, and *(m)* marks a manual-only skill that you type.
 
 | Category | Skills |
 | --- | --- |
@@ -36,13 +38,13 @@ Grouped by what you use them for. The groups are only for people: the model alwa
 | Research | `research` (Context7, Exa, cited findings, 50 scouts for broad searches, measured loops and tested proposals), `archeologist` |
 | Files and spreadsheets | `xlsx` (Excel workbooks with openpyxl and pandas; mandatory LibreOffice recalc and formula checks) |
 
-`codebase-design`, `domain-modeling` and `grilling` stay because `improve-codebase-architecture` calls them by name. `testing` holds the shared test references moved from `coding/references/` and the CI/CD work folded from `improve-cicd`. `project-management` holds the former `desk`, `scribe` and `m365` work; the `/desk` and `/bard` aliases are gone. `pr-description`, `slides`, `ticket-writer`, `alex-voice` and `forge` are folded into `writing`, one skill for all shared text; old paths such as `coding/references/pr-description.md` are plain Markdown forwards to `writing/references/` for old links, and the PR body gate requires reading `writing/references/pr-description.md` itself. Tests live in `writing/tests/`.
+`codebase-design`, `domain-modeling` and `grilling` stay because `improve-codebase-architecture` calls them by name. `testing` holds the shared test references moved from `coding/references/` and the CI/CD work folded from `improve-cicd`. `project-management` holds the former `desk`, `scribe` and `m365` work; the `/desk` and `/bard` aliases are gone. `pr-description`, `slides`, `ticket-writer`, `alex-voice` and `forge` are folded into `writing`, one skill for all shared text; old paths such as `coding/references/pr-description.md` are plain Markdown forwards to `writing/references/` for old links, and the PR body gate admits a structured `--body-file` or the legacy session path signal for `writing/references/pr-description.md` (unchanged, not proof). Tests live in `writing/tests/`.
 
-Each skill's `SKILL.md` frontmatter says what it does and when it loads. `improve-codebase-architecture` and `untangle-codebase` are manual-only: you type them.
+Each skill's `SKILL.md` frontmatter says what it does and how the host should invoke it. `improve-codebase-architecture` and `untangle-codebase` are manual-only: you type them.
 
 `browser-control` reads the live [anomalyco/browse](https://github.com/anomalyco/browse) relay rather than a local copy of those instructions.
 
-The upstream dependencies come from [mattpocock/skills](https://github.com/mattpocock/skills), pinned as the `skills/_upstream/mattpocock-skills/` submodule. Local edits are upstream-steering overlays under `skills/upstream-steering/`: `grilling`'s routing exclusion and decision-tool round format, and `improve-codebase-architecture`'s `scout` agent wording, `anatomy` drawing note, and `question` tool candidate prompt. `cad`, from [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad), adds its `fea` load handoff and `robot-simulation` availability rule in its own overlay. The shared asking rule lives in `clients/opencode/AGENTS.md` and `clients/claude/CLAUDE.md`, not in each `SKILL.md`. `improve-codebase-architecture` calls `codebase-design` for its vocabulary, `domain-modeling` to keep `GLOSSARY.md` and ADRs current, and `grilling` at its grill step.
+The upstream dependencies come from [mattpocock/skills](https://github.com/mattpocock/skills), pinned as the `skills/_upstream/mattpocock-skills/` submodule. Local edits are upstream-steering overlays under `skills/upstream-steering/`: `grilling`'s routing exclusion and decision-tool round format, and `improve-codebase-architecture`'s `scout` agent wording, `anatomy` drawing note, and host decision-tool candidate prompt. `cad`, from [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad), adds its `fea` load handoff and `robot-simulation` availability rule in its own overlay. The shared asking rule lives in `clients/opencode/AGENTS.md` and `clients/claude/CLAUDE.md`, not in each `SKILL.md`. `improve-codebase-architecture` calls `codebase-design` for its vocabulary, `domain-modeling` to keep `GLOSSARY.md` and ADRs current, and `grilling` at its grill step.
 
 Upstream-backed skills are pristine git submodules under `skills/_upstream/<repo-dir>/`, pinned by `.gitmodules` and the parent index. Root `upstreams.json` maps each built skill name to its submodule path; an entry can add `exclude` path globs (left out of the copy, and a glob that matches nothing fails the build) and an `into` subfolder. Several entries may name the same skill: they copy first, then that skill's upstream-steering overlay applies once. `bun scripts/skills_build.ts` copies each submodule skill into ignored `skills/.build/<skill>/`, overlays `skills/upstream-steering/<skill>/add/`, and applies `skills/upstream-steering/<skill>/patch/*.patch` in lexical order. The build works in a private staging folder and swaps in only the skills that changed, so a failed build leaves the live skills as they were and open sessions keep theirs. Never edit inside a submodule or in `.build/`. Dependabot opens weekly gitsubmodule update PRs; CI rebuilds and scans them, and a person reviews because a skill changes agent instructions. The `skills/_upstream/text-to-cad` and `skills/_upstream/peekaboo` pins are ignored because they must match the CLI installed on the Mac.
 

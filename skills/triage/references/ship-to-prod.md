@@ -16,7 +16,7 @@ flowchart LR
 ```
 
 1. Find how the repo reaches prod: its `AGENTS.md` and `.github/workflows/`.
-2. Hand the dev runs to `babysitter`. Wait for green before any prod step.
+2. Hand the dev runs to the CI watcher bound in the host guide. Wait for green before any prod step.
 3. **Manual test on dev.** Run the `manual-test` mode of the `testing` skill
    ([manual-test protocol](../../testing/references/manual-test.md)) against dev, scoped to the behavior this change
    touches: the API call, the CLI command, the UI flow, or the job it changes. Collect only,
@@ -68,3 +68,17 @@ token, use the `procedures` skill.
 
 Report exactly what you read. If you proved only part (for example the image but not the
 running pod), say which part.
+
+## Wrap-up
+
+Wrap-up means the change is live in production and seen working there, not dev complete, a
+branch, or an open PR. Merge, apply, deploy, and roll as needed, verify live, then call
+`wrap_up`.
+
+Before `wrap_up`, write or update every doc the change touches (README, HANDOFF, ADR, spec,
+runbook, skill reference), commit it, and push it. Each doc must work for both readers: a
+person learns what changed and why in the first lines; an agent with no memory finds exact
+paths, commands, current state, how to verify, and what not to do. Follow
+[docs standards](../../writing/references/docs.md). Use `no_docs_reason` only when nothing a
+doc describes changed. The `wrap_up` outcome gate requires live proof on production, and its
+docs gate requires those doc updates.

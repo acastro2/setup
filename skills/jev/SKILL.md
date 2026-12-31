@@ -73,7 +73,7 @@ Withdrawing a claim does not prove its opposite. In a synthetic check on 2026-12
 - **Choice**: the answer, a probability per option, and `confidence` from 0 to 1 (how concentrated the probabilities are).
 - **Score**: a position on the ordered levels, such as `1.38` on `0=LOW 1=MEDIUM 2=HIGH`, plus confidence. Read the lean (1.38 leans MEDIUM), never the nearest integer, and never use the number for arithmetic between levels.
 
-Set thresholds by what a wrong answer costs. Default bands, which a calling skill may move on purpose (never per run):
+Set thresholds by what a wrong answer costs. The host guide binds the callable path, reporting, and any acting bands for that host; the bands below are the shared default. Where a host guide gives a band or authority rule, the host guide wins. The measured examples in this file are illustrations, not guarantees.
 
 | Answer | Act |
 | --- | --- |

@@ -118,7 +118,7 @@ Record covered and missing lanes so coverage is never overstated.
 ## 6. Structured report and explicit ship choice
 
 Give Alex one screen in the structured shape: what passed, what was killed, contradictions, what
-surprised us, and coverage gaps. Then use the `question` tool (multiple choice, recommendation
+surprised us, and coverage gaps. Then use the host decision tool (multiple choice, recommendation
 first) for what to ship. Nothing ships before Alex picks. Each pick then follows the normal build
 rules: worktree, contract, verifier, one pull request. Never push, publish, or deploy without his
 approval.

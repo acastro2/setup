@@ -22,7 +22,7 @@ Treat outdated threads as open until you check the current code.
 | A change request you disagree with | answer with the why; leave it open |
 | A question | answer it |
 | A nit or style preference | fix it if it is cheap and in scope, else answer |
-| Needs Alex's decision (design, scope) | collect it; ask Alex in one `question` round |
+| Needs Alex's decision (design, scope) | collect it; ask Alex in one host decision round |
 
 Code-change requests come before conversation. Do not batch-reply, and do not skip a thread
 ([pr-review-response](https://github.com/githubnext/gh-aw/blob/main/.squad/templates/skills/pr-review-response/SKILL.md)).

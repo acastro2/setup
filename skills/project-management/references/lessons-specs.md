@@ -7,7 +7,7 @@ and the proposals blur.
 
 ```mermaid
 flowchart LR
-  I[Idea<br/>Bard/Ideas] -->|Alex: spec it| D[Decision round<br/>question tool]
+  I[Idea<br/>Bard/Ideas] -->|Alex: spec it| D[Decision round<br/>host decision tool]
   D --> S[Spec<br/>Bard/Specs]
   S -->|self-review| R[reviewer skill]
   R --> S
@@ -29,7 +29,7 @@ directly. Then write the idea note too, so every spec has an idea with the probl
 2. List every open choice the spec depends on: the idea's `## Open questions`, plus any fork
    you find while drafting.
 3. **Facts are your job.** Look them up first (vault notes, the repo, the `research` skill).
-4. **Decisions go to Alex** through the `question` tool, in rounds. Recommended option first,
+4. **Decisions go to Alex** through the host decision tool, in rounds. Recommended option first,
    with the why in its description. A choice with one plausible answer is not a question:
    decide it and record why.
 5. Write the spec only after every choice the spec depends on is answered. A choice left open

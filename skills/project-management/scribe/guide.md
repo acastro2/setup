@@ -67,7 +67,7 @@ any vault file (including `scribe status` and the existing-note check in Teams-f
 run `kb pull` from the vault root. Exit 0 continues. On exit 2 (conflict: a file changed both
 locally and remotely; the local file was not overwritten and nothing was overwritten remotely)
 or exit 1 (network, auth, or missing bucket), stop, show the output, and ask Alex through the
-`question` tool (or report the failure) rather than running on a stale copy. The fix for a
+host decision tool (or report the failure) rather than running on a stale copy. The fix for a
 conflict is a person merging the files, never forcing or retrying. After writing vault files,
 step 7 of **Summary and write** runs `kb push`.
 

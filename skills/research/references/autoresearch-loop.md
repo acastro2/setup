@@ -38,7 +38,7 @@ Extract from the request:
 
 ## Setup when context is missing
 
-If Goal, Scope, Metric, or Verify is missing, use one batched `question` call:
+If Goal, Scope, Metric, or Verify is missing, use one batched host decision call:
 
   Q1 (Goal): "What do you want to improve?"
   Q2 (Scope): "Which files?" — suggest globs from the project

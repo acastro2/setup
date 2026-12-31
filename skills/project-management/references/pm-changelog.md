@@ -9,7 +9,7 @@ flowchart LR
   G[Gather shipped evidence] --> H[Hard gates]
   H --> J[One batched ask_jev call]
   J --> D[Draft builder-facing entries]
-  D --> A{One approval via question tool}
+  D --> A{One approval via host decision tool}
   A -->|drop or edit| D
   A -->|yes| W[Append changelog.json + render HTML]
   W --> U[Create or update shared artifact in place]
@@ -43,7 +43,7 @@ Keep org names, vault paths, and artifact IDs in gitignored `curated.json`.
    bun visual-design/scenes/scripts/build.mjs icons.js --icons --out <issue-dir>
    ```
    This writes `<issue-dir>/icons.json` and `<issue-dir>/scene.css` only when the 72 px audit has zero problems. Reference both files in top-level `icons` (`{"file": "icons.json", "css": "scene.css"}`) and set each entry's `icon` to its scene id. `render_changelog.py` parses every icon SVG against a strict element and attribute allowlist and re-serializes the tree, because denylists miss HTML injection and exotic SVG payloads.
-6. **Check voice and ask Alex ONCE through the `question` tool.** Before showing the batch to Alex, write the entry text and Slack message to a file and run `python3 ../../writing/scripts/voice_check.py <file> --register comms` (from the skills root: `writing/scripts/voice_check.py`). Fix every blocker and every length warning, and never hand over output that fails. Show the full batch with each proposed entry (`date`, `kind`, `tag`, `rank`, `icon`, `title`, `summary`, `url`, `ui_url`, `sources`). Offer three options: keep all (recommended), edit entries, or drop selected entries. If Alex edits any text, re-screen every edited field against Step 2 and re-run `voice_check.py` before writing. Never publish without Alex's explicit yes.
+6. **Check voice and ask Alex ONCE through the host decision tool.** Before showing the batch to Alex, write the entry text and Slack message to a file and run `python3 ../../writing/scripts/voice_check.py <file> --register comms` (from the skills root: `writing/scripts/voice_check.py`). Fix every blocker and every length warning, and never hand over output that fails. Show the full batch with each proposed entry (`date`, `kind`, `tag`, `rank`, `icon`, `title`, `summary`, `url`, `ui_url`, `sources`). Offer three options: keep all (recommended), edit entries, or drop selected entries. If Alex edits any text, re-screen every edited field against Step 2 and re-run `voice_check.py` before writing. Never publish without Alex's explicit yes.
 7. **Append and render.** Append approved entries to `changelog.json` at `config.reports.changelog` (resolve `$(kb root)` the same way project-management lessons does). Set top-level `updated` to today (`YYYY-MM-DD`). Render the standalone HTML page with `project-management/scripts/curator/render_changelog.py`.
 8. **Publish to the same URL in place.**
    - **First run** (no `newsletter.changelog.artifact_id`): upload with `config.artifacts.create_tool` using `config.artifacts.visibility_publish`, `config.artifacts.retention`, `config.artifacts.content_type`, and `config.newsletter.artifact_tags`. Store the returned ID and URL in `newsletter.changelog.artifact_id` and `newsletter.changelog.artifact_url`.

@@ -10,9 +10,11 @@ Self-contained skills for Claude Code and OpenCode. Each folder under `skills/` 
 `setup-apply` links each skill into `~/.agents/skills/` for OpenCode and `~/.claude/skills/` for Claude Code, one symlink per skill.
 See the root `README.md` Skills section for install and discovery. See [skills.md](skills.md) for the inventory and provenance table.
 
+Ownership is split: the host owns tools, skill discovery and invocation, and hook delivery; each skill owns its method and facts; the harness (`harness/`) owns cross-host guards, advisory reminders, and proof gates, and never replaces skill rules. A harness reminder that names a skill does not prove that skill was invoked.
+
 ## What belongs here
 
-Keep a skill only if it holds facts the model cannot know: how to use a tool, Alex's systems, or Alex's taste. Do not add generic method skills (TDD, debugging, grilling); the model does those well, and each extra description competes in the skill list. Before you add a skill, say which of the three it is.
+Keep a skill only if it holds facts the model cannot know: how to use a tool, Alex's systems, or Alex's taste. Do not add generic method skills (TDD, debugging, grilling); the model does those well, and each extra description competes in the skill list. The host discovers installed skills from each `SKILL.md` description and frontmatter; invocation is the separate choice to run one, by the model or by you. Before you add a skill, say which of the three it is.
 
 The exceptions are the ones that carry facts, not only method:
 
@@ -22,13 +24,13 @@ The exceptions are the ones that carry facts, not only method:
   `GLOSSARY.md` and ADR formats, and `grilling` fixes the interview round format
   that skill uses at its grill step. They are pristine git submodules under
   `skills/_upstream/mattpocock-skills/`, pinned in `.gitmodules`. Keep local edits in
-  `skills/upstream-steering/`: `grilling`'s routing exclusion and question-tool rounds, and
+  `skills/upstream-steering/`: `grilling`'s routing exclusion and decision-tool rounds, and
   `improve-codebase-architecture`'s shorter intro, `scout` wording, `anatomy` note, and
-  `question` candidate prompt. Build them with `bun scripts/skills_build.ts`.
+  host decision-tool candidate prompt. Build them with `bun scripts/skills_build.ts`.
 
 - `untangle-codebase`, from caldoai/skills (submodule `skills/_upstream/caldoai-skills/`,
   added at Alex's ask on 2026-12-01). It is generic method, but it is manual-only
-  (`disable-model-invocation: true`): it never shows in the skill list, so it does not
+  (`disable-model-invocation: true`): the host does not auto-invoke it, so it does not
   compete for attention. Keep that flag on every refresh; if upstream drops it, drop the skill.
 - On 2026-12-30 `pr-description`, `slides`, `ticket-writer`, `alex-voice`, and `forge` were
   folded into `writing`; `improve-cicd`, `manual-test`, and `prune-tests` into `testing`
@@ -82,7 +84,7 @@ Run this when Alex asks to resync, re-audit, or refresh the upstreams. PR #8 (20
 1. **Start from main.** `git fetch origin`, then `git switch -c chore/upstream-refresh-<date> origin/main`.
 2. **Audit.** `python3 -I scripts/upstream_audit.py --detail` compares every row with the upstream default branch by blob hash. It shows the upstream commits since our last local commit, and the SKILL.md diff with the shared asking section removed. Keep its `UPSTREAMS` list in step with the `docs/skills.md` table. `git submodule status` shows every submodule pin against its checkout. A difference is not drift by itself: archify pins its release tag (`v3.3.5`), so compare it with the latest release (`gh release list`).
 3. **Sort each row:** current, local edits only, or behind. For each "behind" row, find the real source (tag, release asset, npm package) and the exact commit or version.
-4. **Report and plan.** Show Alex the drift table, then write `docs/specs/upstream-refresh-<date>.md`: phases, source per skill, local edits to keep, a "done when" command each, and the decisions. Ask the decisions through the `question` tool. Change nothing until Alex picks.
+4. **Report and plan.** Show Alex the drift table, then write `docs/specs/upstream-refresh-<date>.md`: phases, source per skill, local edits to keep, a "done when" command each, and the decisions. Ask the decisions through the host decision tool. Change nothing until Alex picks.
 5. **Move the pin.** Fetch and check out the chosen commit inside `skills/_upstream/<repo-dir>/`, then `git add skills/_upstream/<repo-dir>` to stage the new gitlink. Never edit files inside the submodule. Check a release asset against its published SHA-256.
 6. **Update upstream-steering, build, and diff.** Run `bun scripts/skills_build.ts`. Move any upstream change that overlaps our local edits into `skills/upstream-steering/<skill>/add/` or `patch/*.patch`; diff `skills/.build/<skill>/` against the upstream path: only the recorded upstream-steering edits may remain.
 7. **Code needs its tests.** When an upstream fix changes a script we ship, port it with upstream's own tests for that part. Show red on the old code and green on the new. Add the test to that skill's `tests/` and register it in `scripts/check.sh`.
@@ -112,7 +114,7 @@ Repo-wide tooling lives in root `scripts/`: `PYTHONPATH=scripts uv run --with py
 
 - **visual-design/** owns the look of a product or document. Use its `scenes/` folder for isometric system scenes. Keep the product's design first. Steer the installed specialists through `skills/upstream-steering/`, never by editing their submodules.
 - **diagrams/** owns structure, evidence and diagram checks. `diagrams/references/pr-description-diagrams.md` holds the GitHub patterns and render check. The PR body standard stays in `writing/`.
-- **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. Read `writing/references/pr-description.md` itself for the PR gate. The old `coding/references/` links do not count. Real excerpts stay in Alex's private vault.
+- **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. The PR body gate admits a structured `--body-file` or the legacy session path signal for `writing/references/pr-description.md`; old `coding/references/` links do not match, and the signal is not proof. Read the installed file itself for the standard. Real excerpts stay in Alex's private vault.
 - **project-management/** owns Alex's work runs: promises, prep, project management, lessons, transcripts, Jira/Confluence and read-only M365. The former `desk` work is at the root, with `scribe/` and `m365/` nested under it.
 - **procedures/** owns Alex's unowned system how-tos: AWS SSO login, Git as acastro2, and repeatable procedure records. Its private state is `${XDG_STATE_HOME:-$HOME/.local/state}/procedures`; it never stores raw session IDs, prompts, credentials, URLs, or commands, and it never saves or changes a skill without Alex's approval.
 - **testing/** owns CI/CD and testing method: `improve-cicd` is folded in, and the shared manual-test, prune-tests, test-shapes, verify-and-test-evidence and real-work-tracking references live in `testing/references/`. It auto-loads.

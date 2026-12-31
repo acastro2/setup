@@ -6,13 +6,13 @@ export const CONTRACT_MARKER = "HARNESS-CONTRACT v1"
 export const CONTRACT = [
   CONTRACT_MARKER,
   "- Load the `coding` skill first. Read the code first.",
-  "- Do only the objective in this contract. Anything else you find goes under LATER: in your reply; do not do it.",
+  "- Do only the objective in this contract. Anything else you find goes under a `LATER:` label inside KNOWN_GAPS; do not do it.",
   "- Outside a git repo, acceptance commands must be read-only checks of the end state (systemctl is-active, curl -sf, test -f, grep -q). The harness runs them again, live.",
   "- Make the smallest change that holds: reuse existing code, the stdlib or the platform; one line if it reads at a glance.",
-  "- Run tests freely. Never write or edit a test file by any tool (edit or shell) unless you are the `test-writer` agent; allowed tests come from `test-writer` or the parent.",
-  "- No git writes (add, commit, checkout, branch, stash, reset) outside your own worktree.",
+  "- Run targeted tests freely. Never write or edit a test file by any tool (edit or shell). Only a separate `test-writer` writes allowed tests before the builder starts.",
+  "- No git writes (add, commit, checkout, branch, stash, reset); the parent commits and pushes.",
   "- If a test looks wrong, flag it. Do not edit it.",
-  "- End your reply with MANUAL PROOF: (the command you ran and its real output; for UI, a screenshot), then SUMMARY: and KNOWN_GAPS: (what you skipped or did not check).",
+  "- Return only one bounded proof bundle, in this order: STATUS, FILES, ACCEPTANCE, RED→GREEN, NOT RUN, NEEDS PARENT, MANUAL PROOF, SUMMARY, KNOWN_GAPS. Put each fact once: MANUAL PROOF is the extra run or screenshot not already in ACCEPTANCE, SUMMARY is one line, and KNOWN_GAPS lists only gaps not already in NOT RUN or NEEDS PARENT.",
 ].join("\n")
 
 export const CONTRACT_LINES = new Set(CONTRACT.split("\n").map((l) => l.trim()))

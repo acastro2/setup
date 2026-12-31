@@ -4,7 +4,7 @@ description: Interactive measured-loop setup — collects the loop config, valid
 
 # Measured-loop goal wizard
 
-Turn one request into a running, goal-driven measured loop: collect the config with the `question`
+Turn one request into a running, goal-driven measured loop: collect the config with the host decision
 tool, validate it mechanically, set a goal, then run the loop in
 [autoresearch-loop.md](autoresearch-loop.md). Read that file before starting the loop and follow
 it exactly.
@@ -24,7 +24,7 @@ the Goal.
 - Scan for candidate answers: package.json scripts, Makefile, pyproject.toml, test, coverage, and
   bundle tooling. Use these as suggestion options.
 
-## 2. Ask everything (ONE batched `question` call)
+## 2. Ask everything (ONE batched host decision call)
 
 - **Goal** — what to improve; include the target number when there is one.
 - **Scope** — files the loop may change (suggest 2–4 globs for this repo); everything else stays

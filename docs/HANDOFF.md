@@ -1,18 +1,16 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, base [0b41ee8](https://github.com/acastro2/setup/commit/0b41ee80bdf724d88758ad7f88eba2abe000f3f6)
+Updated: 2026-12-31, HEAD [860c018](https://github.com/acastro2/setup/commit/860c018b47f2e3619bc14f0a1912e1f044ebbba2)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: the full migration is open. The [worker checks](https://github.com/acastro2/setup/commit/89d2eccaf6f7c21aead4234c898c89b3bef625d9) and [first guide cleanup](https://github.com/acastro2/setup/commit/fa7eaa3afb6dbca074818fa0d7c25d3a23d92177) are live. Both installed guides and all 34 managed skills per client matched the checkout. A real OpenCode worker used the configured model. Both clients credited `coding` after the call succeeded.
-
-The shared worker example still needs a host check. With the right role or model, the installed OpenCode harness rejected the example without the contract footer. Claude added it. Neither host rejected a missing `SKILL:` line when the footer was present. Keep the explicit instruction to read `coding`.
+State: the combined change passed 77 harness tests. Replay against `0b41ee8` matched all 167 decisions (124 denials). A real read through a symlink followed by `..` no longer credits an unrelated file. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills on each client. A second apply made zero changes. The private trace covers 57 OpenCode and 55 Claude guide bullets, 34 skills and 44 registered rules.
 
 Next:
 
-1. Account for each rule in `clients/opencode/AGENTS.md`, `clients/claude/CLAUDE.md`, the managed skills and `harness/src/`. Record its owner, any necessary host difference and how to check it. Keep research notes private.
-2. Keep decisions, permissions, first steps and host bindings in the guides. Move procedures to skills and checks the tools can prove to the harness. Both guides repeat `skills/visual-design/SKILL.md:37`. `skills/coding/SKILL.md:70` assigns tests to the orchestrator, but both guides assign them to `test-writer`. Keep advisory checks advisory. Preserve approvals and privacy rules.
-3. Check the full path in both installed clients, including missing inputs, failed calls, workers and compaction. Show what each host loaded and what the harness allowed, advised or denied. Check `readlink ~/.local/state/harness/current` before applying changes so you do not replace a newer release.
+1. Apply the reviewed harness through the approval tool. Keep the installed alert fix `0b41ee8` in the release.
+2. Sync the verified revision. Check both installed clients, including failures, workers and compaction. Compare the same short review, shared and private writing, contract, UI, PR and consent prompts.
+3. Remove only this block after live verification.
 
 Running processes for this work: none.
 

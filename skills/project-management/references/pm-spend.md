@@ -102,7 +102,7 @@ Publish the rendered HTML through the artifact store configured in `config.artif
 
 1. **Upload `private` first.** Upload `ai-spend-by-project.html` with `visibility_preview` (`private`).
 2. **Hand Alex the private link.** Include the direct URL, reconciled totals, and `voice_check.py` result.
-3. **Share only on explicit yes.** Ask Alex through the `question` tool before changing visibility to `visibility_publish` (`shared`).
+3. **Share only on explicit yes.** Ask Alex through the host decision tool before changing visibility to `visibility_publish` (`shared`).
 
 ## 6. What not to do
 

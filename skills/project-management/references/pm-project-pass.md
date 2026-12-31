@@ -33,7 +33,7 @@ Each check ends in proposed lines, or a one-line "checked clean" for the report.
 
 ## 2. The review, as questions
 
-Alex answers the project pass through the `question` tool rather than a one-line reply (2026-11-13: "ask as questions"). Show the written review first, then ask one question per group:
+Alex answers the project pass through the host decision tool rather than a one-line reply (2026-11-13: "ask as questions"). Show the written review first, then ask one question per group:
 
 - State moves: multi-select, where each option names the ticket, its owner, and the evidence.
 - Reopen or close calls: single choice, with the recommended option first.
@@ -44,7 +44,7 @@ Groups follow the review cap `review.max_lines` in `pm-board.md`, so ask only ab
 
 Record any question Alex skips or answers "leave it" on `open_items`, and do not re-ask it the same week.
 
-Apply each group as soon as Alex answers it, or write his answers to `open_items` or `updates` in the ledger first, because the `question` tool cuts long answers off in the conversation record (on 2026-11-13, two answers were lost and had to be asked again). Never rebuild answers from a summary.
+Apply each group as soon as Alex answers it, or write his answers to `open_items` or `updates` in the ledger first, because the host decision tool can cut long answers off in the conversation record (on 2026-11-13, two answers were lost and had to be asked again). Never rebuild answers from a summary.
 
 ## 3. Writing and read-back (Jira, Atlassian connector)
 

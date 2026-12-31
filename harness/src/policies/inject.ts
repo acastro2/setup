@@ -21,12 +21,12 @@ const CODE_FILE =
   /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|css|scss|html|py|go|rs|java|kt|rb|php|c|h|cc|cpp|cs|swift|sh|bash|zsh|sql|tf|hcl|lua)$/i
 
 const UI_TEXT =
-  "UI file: load the `coding` skill's web UI reference and check accessibility; take a browse screenshot after the change."
+  "UI file (advisory reminder, not a check): load the `coding` skill's web UI reference and the `visual-design` skill for UI rules and accessibility; take a browse screenshot after the change."
 const UNTIL_LOADED =
-  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only for money, auth, data writes or a bug-fix guard; never weaken or skip a test; read writing/references/pr-description.md before any PR body."
-const CODING_TEXT = `Code change: load the \`coding\` skill first (AGENTS.md). ${UNTIL_LOADED}`
-// 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker is a full agent: tell it at once.
-const WORKER_TEXT = `You are a worker with every skill and MCP tool the root has, harness included. Load the \`coding\` skill now, before you read or edit code. ${UNTIL_LOADED}`
+  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only when the `coding` skill part 3 allows it and a separate `test-writer` agent writes it; never weaken or skip a test; read `writing/references/pr-description.md` before any PR body."
+const CODING_TEXT = `Code change (advisory reminder; the \`coding\` skill owns the rules): load the \`coding\` skill first. ${UNTIL_LOADED}`
+// 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker's tools are host-specific; tell it at once.
+const WORKER_TEXT = `You are a coding worker; your tools are only what this host gives this session. Before you read or edit code, load the \`coding\` skill now; it owns the coding rules. ${UNTIL_LOADED}`
 
 // Claude's agent_id names its tracked worker; OpenCode uses the worker session id.
 const actorId = (env: Env): string => env.ev.agentId ?? env.ev.session

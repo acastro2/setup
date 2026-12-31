@@ -7,7 +7,7 @@ import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
 import { append, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState, isCompact } from "./policies/compact.ts"
-import { classifyCoding } from "./policies/coding-evidence.ts"
+import { classifyCoding, classifyPrRead } from "./policies/coding-evidence.ts"
 import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
@@ -532,6 +532,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     // Phase 7 injections ride on the call's decision. Each gets its own journal row, so "once per session" can be checked.
     const denied = base.outcome === "deny" || base.outcome === "ask"
     const coding = denied ? null : classifyCoding(db, ev)
+    const prRead = denied ? null : classifyPrRead(db, ev)
     const inj = denied
       ? []
       : [
@@ -552,6 +553,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     const data = {
       ...(tagged ?? {}),
       ...(coding ? { coding } : {}),
+      ...(prRead ? { pr_read: prRead } : {}),
       ms: Math.max(0, Math.round(performance.now() - t0)),
     }
     append(db, {

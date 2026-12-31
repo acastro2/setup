@@ -81,7 +81,7 @@ Draft the full issue in one pass instead of negotiating item by item:
 1. Write all prose in [Alex's voice](../../writing/references/voice.md): short sentences, plain words, active voice, and zero hype words (see [Never use](../../writing/references/voice.md#never-use)). Lead every item with what a builder can now do, add one concrete proof point from evidence, and attach a try-it link.
 2. Check the voice before anyone sees it. Write the email text (intro, every title and summary) to a file and run `python3 ../writing/scripts/voice_check.py <file> --register comms` from the `project-management` skill root. Fix every blocker and every length warning, then re-run. Never upload a preview that fails.
 3. Save the issue JSON, render both `.artifact.html` and `.email.html` with `project-management/scripts/curator/render_newsletter.py`, and upload the **private** preview artifact first (section 5, steps 2 and 3).
-4. Ask Alex **ONCE** through the `question` tool with the private preview URL and a short summary of the picked items:
+4. Ask Alex **ONCE** through the host decision tool with the private preview URL and a short summary of the picked items:
    - Approve to share the artifact and create the Outlook draft (recommended).
    - Request edits (list all changes in one reply).
 5. If Alex asks for edits, apply every change in one pass, re-screen all edited text against Step A, re-run the voice check, re-render, and re-upload the private preview before sharing.

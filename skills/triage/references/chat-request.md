@@ -27,7 +27,7 @@ Search for an existing home before you make a new one: an open PR, a Jira ticket
 | A code change or a fix | do it; it becomes a PR (`github-pr.md`) |
 | A PR to review or merge | `github-pr.md` |
 | An answer only you can find (a fact, a status, a log) | find it with proof; `archeologist` for the past |
-| A decision that is Alex's | bring him the options in one `question` round |
+| A decision that is Alex's | bring him the options in one host decision round |
 | Work that needs a ticket | `writing` ticket workflow |
 
 ## 4. Close the loop

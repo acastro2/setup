@@ -243,7 +243,7 @@ the body sections, and when an idea may be edited. Research only when Alex asks,
 
 Turn an idea into a spec in `Bard/Specs/`: no watermark, no lanes, no state change. **Read
 [Specs](lessons-specs.md) first**: it owns the decision rounds (every open choice goes to
-Alex through the `question` tool before the spec is written), the format (a decisions table
+Alex through the host decision tool before the spec is written), the format (a decisions table
 plus the six sections of the ticket template), the self-review with the `reviewer` skill, and the
 idea-to-spec links. Never write a spec in a sweep.
 
@@ -465,10 +465,10 @@ kb pull
 - Exit 0 → start the run.
 - Exit 2 (conflict: a file changed both locally and remotely; the local file was NOT
   overwritten and nothing was overwritten remotely) → stop, show the conflict paths,
-  and ask Alex through the `question` tool. A person merges the files; never force or
+  and ask Alex through the host decision tool. A person merges the files; never force or
   retry.
 - Exit 1 (error: network, auth, or missing bucket) → stop, show the output, and ask
-  Alex through the `question` tool (or report the failure). Never continue on a stale
+  Alex through the host decision tool (or report the failure). Never continue on a stale
   copy.
 
 ### End sync (after the writes)

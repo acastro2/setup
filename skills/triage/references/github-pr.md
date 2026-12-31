@@ -19,7 +19,13 @@ they match their source (step 3).
 - Risk: auth, money, data writes, IaC that destroys or replaces, public surfaces. A risky change
   with weak proof is an "ask", not a merge.
 - Repo rules: read the repo's `AGENTS.md`. In Builder Hub, docs ship with code and every
-  capability needs every surface (API, MCP, CLI, SDK, UI).
+  capability needs every surface (API, MCP, CLI, SDK, UI). **Builder Tools is API first:**
+  design and ship the API contract before any other surface, then expose that same API as
+  MCP tools first, then the SDK, the CLI, and the UI. A surface only calls the API and never
+  holds logic or an action the API does not have. A capability is done when all four surfaces
+  have it, or the missing ones are named in the PR as follow-up. This applies only after Alex
+  approves the primitive; never expand a rough ask into all four surfaces and new production
+  infrastructure before he confirms the shape.
 
 Pick the verdict from the table in `SKILL.md`. For `request changes` or `decline`, stop here
 and follow [decline.md](decline.md). Never fix a defect in someone else's design to get to a
@@ -83,8 +89,8 @@ touched none of the packed sources, the zip was stale on main: merge main first.
 
 ## 5. Merge
 
-Hand the checks on the new head to `babysitter`. When they are green, merge through
-`approve_command`:
+Hand the checks on the new head to the CI watcher bound in the host guide. When they are
+green, merge through `approve_command`:
 
 ```text
 gh pr merge <n> -R <owner/repo> --squash --admin

@@ -19,7 +19,7 @@ The R2 bucket is the source of truth; the local folder is a working copy. `kb pu
 on success, 2 when a file changed both locally and remotely (the conflict paths are shown;
 the local file was NOT overwritten and nothing was overwritten remotely), and 1 on an error
 (network, auth, or missing bucket). On exit 2 or 1, stop, show the output, and ask Alex
-through the `question` tool (or report the failure) rather than searching a stale copy.
+through the host decision tool (or report the failure) rather than searching a stale copy.
 The fix for a conflict is a person merging the files, never forcing or retrying. This store
 is read-only, so it never runs `kb push`, and this skill never starts a project-management write
 job to change it.

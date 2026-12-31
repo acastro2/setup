@@ -108,7 +108,7 @@ A new tracker gets its own `references/<tracker>.md`. The core stays tool-free.
 - **Resolve the site, project and types live. Never memorize them.** A stale name files work where nobody looks.
 - **Search for a duplicate** with the title you are about to use. Search again before you retry a failed create: the create may have landed.
 - **For an update, read the current item first**, so you merge instead of overwrite.
-- **Stop at missing inputs, unconfirmed targets, or duplicates.** Ask in one `question` round before creating or updating. Never write silently even when the user pushes to skip checks.
+- **Stop at missing inputs, unconfirmed targets, or duplicates.** Ask in one host decision round before creating or updating. Never write silently even when the user pushes to skip checks.
 
 ### Choose the type
 

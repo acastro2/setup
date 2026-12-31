@@ -17,7 +17,7 @@ flowchart LR
   E --> F[read back]
 ```
 
-Number wiki-pass lines as `P#` after `B#`. Use the same review gate and the same three groups: Needs you, Check the words, and Routine. In Team mode, Alex answers through the `question` tool as [pm-project-pass.md](pm-project-pass.md) section 2 says. Nothing lands without his yes on its line.
+Number wiki-pass lines as `P#` after `B#`. Use the same review gate and the same three groups: Needs you, Check the words, and Routine. In Team mode, Alex answers through the host decision tool as [pm-project-pass.md](pm-project-pass.md) section 2 says. Nothing lands without his yes on its line.
 
 ## 2. Buckets and their checks
 

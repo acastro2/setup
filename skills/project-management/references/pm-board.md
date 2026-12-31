@@ -209,7 +209,7 @@ This is the point of the skill. The board is org-visible and the user must own w
 
    The `Why` line leads with the reason, because it is what he reads. The Answer line is a ready-to-edit default.
 
-5. **He answers in one line.** In Team mode he answers through the `question` tool instead, one question per group, as [pm-project-pass.md](pm-project-pass.md) says. Group words take `all`, `none`, or IDs; a line takes `y`, `n`, a letter, or `edit: <text>`. Apply exactly what he approved. Never write a line he did not answer; put a skipped Needs-you line on `open_items`. Never fill a gap with a guess.
+5. **He answers in one line.** In Team mode he answers through the host decision tool instead, one question per group, as [pm-project-pass.md](pm-project-pass.md) says. Group words take `all`, `none`, or IDs; a line takes `y`, `n`, a letter, or `edit: <text>`. Apply exactly what he approved. Never write a line he did not answer; put a skipped Needs-you line on `open_items`. Never fill a gap with a guess.
 6. **Re-screen anything he edits.** An edited title or comment can quietly reintroduce a vendor name or a privileged reference. Write only after re-screening passes.
 
 ## Connections pass: ideas after the review

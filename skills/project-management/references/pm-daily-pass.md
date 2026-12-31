@@ -56,7 +56,7 @@ Run [pm-wiki-pass.md](pm-wiki-pass.md) only on pages in `config.wiki.pages` whos
 
 ## 6. Review
 
-Use the same gate and groups as `pm-board.md`: R F W B P order, grouped into Needs you, Check the words, and Routine. In Team mode, Alex answers through the `question` tool with one question per group. Cap lines at `review.daily_max_lines` (default 8), while Routine stays exempt as one answer.
+Use the same gate and groups as `pm-board.md`: R F W B P order, grouped into Needs you, Check the words, and Routine. In Team mode, Alex answers through the host decision tool with one question per group. Cap lines at `review.daily_max_lines` (default 8), while Routine stays exempt as one answer.
 
 **Rolling changelog step:** if shipped evidence in the window produces one or more changelog candidates that pass the hard gates in [pm-changelog.md](pm-changelog.md), add **ONE** changelog question to this same review (it counts as one line toward `review.daily_max_lines`). On Alex's yes, run the append, render, in-place artifact update, live verification, cursor update, and Slack message steps from [pm-changelog.md](pm-changelog.md). Verify the Slack message with `voice_check.py --register comms` (fixing any blocker or length warning), store it in the `## Slack` section of the daily report note, and show the exact same message in the final reply inside a fenced `markdown` block for Alex to paste into `config.newsletter.slack_channel` (never send it to Slack). This keeps the shared changelog page current daily with no extra command.
 
