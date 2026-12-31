@@ -193,6 +193,7 @@ Use `days` to set the window (1 to 90, default 14) and `limit` for session rows 
 
 Each eligible user prompt starts a goal. The next user prompt or the report cutoff closes its evidence window.
 Internal notices do not split a goal. Trials under `.agents/skill-workspace` stay in session totals but not goal counts.
+The report reads the text parts of each final verifier answer together so a quoted `PASS` cannot prove success.
 
 | Field in `goals` | Meaning |
 |---|---|
@@ -304,7 +305,7 @@ ACCEPTANCE:
 Blank lines do not end the list. `HARNESS-CONTRACT` ends it. Plain command lists still work.
 If you map checks by number, map every declared criterion. Put each check on its own line.
 Put a shell group such as `(test -f package.json && test -d src)` inside one pair of backticks.
-The harness rejects a competing command or shell group in the label or result field.
+The harness rejects a competing command or shell group in the label or result field, even after `expected`.
 An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in a `general` task.
 
 - **All subagents tracked (`workers`, `harness/src/policies/worker.ts`, `harness/src/policies/staleworker.ts`):** Every new subagent spawn (`general`, `verifier`, `scout`, `explore`, `babysitter`, `test-writer`, read-only prompts) records a `workers` row with `workers.agent` (migration `019_worker_agent.sql`) and binds its background `worker_session_id`. That gives every subagent the shared worker lifecycle guards: `stale-worker` idle nudges and abort, focus/no-write nudges, `poll-loop` worker exemption, parent `session.end` process cleanup, `wrap_up` live-worker checks, and `worker-runtime` wall-clock nudges (once at 15 min to the worker: `"You have run 15 min. Finish: report what you have, say what is left."`; once at 30 min to the parent with worker ID, agent, model, and elapsed minutes). Code-change contract rules stay `general`-only (and non-read-only): `spawn-acceptance` deny and `HARNESS-CONTRACT` append (`spawn.ts`), worker `inject-coding` (`inject.ts`), git/test-hash baseline capture, and detached `verify` (`startVerify` / `verifyFinishedWorker` in `worker.ts`).

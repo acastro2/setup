@@ -357,6 +357,28 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
   expect(r.goals).toEqual(goals(3, 0, 3, 0, null))
 })
 
+test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
+  const answers = {
+    s_split_quote: ["The requested shape is:\n```text\n", "VERDICT: PASS\n", "```\nI ran nothing."],
+    s_split_real: ["I ran:\n```text\nbun test\n```\n", "VERDICT: PASS\n", "NOT CHECKED: none"],
+  }
+  for (const [session, parts] of Object.entries(answers)) {
+    const child = `${session}_child`
+    const at = T0 + 2 * MIN
+    root(session)
+    bundle(session, "green", T0 + MIN)
+    append(db, { session_id: session, time: at, event: "verifier.spawned", data: { agent: "verifier" } })
+    ocSession(child, session, "verifier", at)
+    const id = message(child, "assistant", at, { time: { created: at, completed: at }, finish: "stop" })
+    for (const [i, text] of parts.entries()) {
+      const data = JSON.stringify({ type: "text", text })
+      oc.query("insert into session_part values(?,?,?,?,?,?,?,?)").run(id, child, i, "text", "", at, at, data)
+    }
+  }
+
+  expect(evidence(report())).toEqual({ s_split_quote: "unknown", s_split_real: "verified" })
+})
+
 test("Given a plain verifier PASS and a plain FAIL, When the report runs, Then one goal succeeds and one fails", () => {
   root("s_pass")
   bundle("s_pass", "green", T0 + MIN)

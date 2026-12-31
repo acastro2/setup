@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:17 CST, HEAD [f0368ca](https://github.com/acastro2/setup/commit/f0368ca694d7a9b0d50f7b2cea9bf702d50e976b) (grouped worker checks)
+Updated: 2026-12-31 11:21 CST, HEAD [4be4458](https://github.com/acastro2/setup/commit/4be445837954dac56cdef509086fdbfa6b822ec1) (worker checks and verifier evidence)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -16,6 +16,7 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 
 Expected: 0 fail. An exit status alone must never count as a check.
 The harness must keep a quoted shell group as one check and reject competing checks.
+Quoted verdicts must not count, even when one message stores the quote in several parts.
 The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.

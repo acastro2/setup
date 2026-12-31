@@ -100,6 +100,7 @@ test.each([
   ["one criterion arrowed to two runnable checks", `- AC-1 -> \`${CHECK_A}\` -> \`${CHECK_B}\``],
   ["a shell group as the criterion label", "AC-1: (bun test a && bun test b) -> `bun check`"],
   ["a shell group as the result", "AC-1 -> `bun check` -> (bun test a && bun test b)"],
+  ["a shell group after 'expected'", "AC-1 -> `bun check` -> expected (test -f package.json && test -d src)"],
 ])("given %s, when the worker is spawned, then it is refused as ambiguous", async (_shape, acceptance) => {
   const { decision, recorded } = await spawnChecks(checksPrompt(acceptance))
 
