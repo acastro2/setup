@@ -77,7 +77,8 @@
 
     { "action": "skill", "resource": "*", "effect": "allow" },
     // Claude syncs these from claude.ai. They need Claude-only tools or duplicate local skills.
-    // writing handles shared docs here. The synced docs stub only points to Claude's connector.
+    // writing owns voice and shared documents. Do not resurface the synced copies.
+    { "action": "skill", "resource": "alex-voice", "effect": "deny" },
     { "action": "skill", "resource": "built-in-browser", "effect": "deny" },
     { "action": "skill", "resource": "chrome-browser", "effect": "deny" },
     { "action": "skill", "resource": "computer-use", "effect": "deny" },

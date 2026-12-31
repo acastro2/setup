@@ -43,7 +43,7 @@ Upstream-backed skills are pristine git submodules under `skills/_upstream/<repo
 A submodule carries the whole upstream repo on disk, but only the skills named in `skills/upstreams.json` are built, linked into `~/.agents/skills` or `~/.claude/skills`, or scanned. For example, `skills/_upstream/anthropics-skills/` holds 19 upstream skills, and only `mcp-builder` and `xlsx` are active. Never link or add a skill that is not in the manifest.
 
 `writing` owns the words. Use the requested file or document tool for delivery.
-OpenCode hides Claude's synced `docs` shortcut, not the Word, PDF or Google tools.
+OpenCode hides Claude's synced `alex-voice` and `docs` shortcuts, not the Word, PDF or Google tools.
 `skills/docs/` holds repo notes and specs. It is not a skill.
 
 ## Upstream provenance
