@@ -32,7 +32,7 @@ function looksLikeProgram(prog: string): boolean {
   return (
     /^(?:\.{0,2}\/|~\/)/.test(prog) ||
     (/^[a-z][\w.+-]*$/i.test(prog) && Bun.which(prog) !== null) ||
-    ["cd", "test", "[", "[[", "exit", "set", "command", "source", "export"].includes(prog)
+    ["cd", "test", "[", "[[", "set", "command", "source", "export"].includes(prog)
   )
 }
 
