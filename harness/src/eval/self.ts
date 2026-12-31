@@ -159,6 +159,16 @@ function summarizeBucket(rows: SelfEvalSessionRow[]): SelfEvalBucket {
 const VERDICT_RE =
   /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
+// Shared Markdown container rule: strip nested list markers before blockquotes and opening fences.
+function stripListPrefix(line: string): string {
+  let s = line
+  for (;;) {
+    const next = s.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+    if (next === s) return s
+    s = next
+  }
+}
+
 function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number; end: number } | null {
   const lines: { text: string; start: number }[] = []
   let offset = 0
@@ -199,9 +209,10 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
       quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
     }
     const htmlQuoted = htmlWasQuoted || quoteDepth > 0
+    const body = stripListPrefix(line)
     let mdQuoted = false
     if (!htmlQuoted) {
-      const bq = /^\s{0,3}>\s?(.*)$/.exec(line)
+      const bq = /^\s{0,3}>\s?(.*)$/.exec(body)
       if (bq) {
         mdQuoted = true
         mdQuote = bq[1]!.trim() !== ""
@@ -217,7 +228,7 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
       ignoreLine(i)
       continue
     }
-    const marker = /^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(line)
+    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(body)
     if (marker) {
       fence = marker[1]!
       ignoreLine(i)
