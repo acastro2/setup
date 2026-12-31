@@ -1,10 +1,32 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 12:36 CST, HEAD [c5883b8](https://github.com/acastro2/setup/commit/c5883b8f0f48756669490414b0880b145a2cd441) (verdict after a closed example)
+Updated: 2026-12-31 13:00 CST, HEAD [76e3c23](https://github.com/acastro2/setup/commit/76e3c2357763ce6f42d8d05c3ed8cd37560ee60e) (installed harness checks)
 
 ## Harness completion checks (2026-12-31)
 
-The [harness handoff](../harness/HANDOFF.md) lists the checks for worker commands, checkout identity, PR notices, polling and user goals. These checks do not measure how many tasks users finish.
+All five fixes are live on this Mac. They keep proof with the right task and retry lost PR notices.
+
+| Check | Expected behavior |
+|---|---|
+| Worker commands | Run the exact checks in order. Reject unclear mappings before launch. |
+| Worker identity | Keep each worker in its registered checkout even when replies arrive in reverse order. |
+| PR notices | Retry only failed deliveries, even when GitHub is offline. Report a new commit that fails the same check. |
+| Poll limits | Block the third poll of the same target in ten minutes. Denied calls do not extend the window. |
+| Goal reporting | Count proof only for the user prompt it answers. Ignore quoted verdicts and incomplete replies. |
+
+To check the installed copy, run:
+
+```sh
+readlink ~/.local/state/harness/current
+cd ~/.local/state/harness/current/harness
+bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-loop.test.ts tests/self-eval-evidence.test.ts
+```
+
+The path ended in `76e3c2357763ce6f42d8d05c3ed8cd37560ee60e`. All 55 tests, 13 separate probes and eight replays passed.
+The [CI run](https://github.com/acastro2/setup/actions/runs/53018753640) passed. Use synthetic inputs for the [replay checks](../harness/HANDOFF.md), never live tasks.
+
+`harness_query(report="self_eval", days=1, limit=1)` reported 29 goals: 5 with proof, 1 failed and 23 unknown.
+Check that `goals.started` equals `successes + failed + unknown`. These are not session totals or proof that more users finished their tasks.
 
 ## Skill tooling at repo root (2026-12-31)
 
