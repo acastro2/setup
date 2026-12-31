@@ -27,7 +27,7 @@ deletes a memo.
    file yet: ask Alex to open that memo in Voice Memos once, then rerun). `--min-seconds`
    defaults to 30; memos are often short on purpose, unlike the 120 s HiDock floor.
 2. Skip every `id` already under `voicememos` or `skipped` in `.scribe-state.json`.
-3. Apply [Teams-first dedupe](../SKILL.md#teams-first-dedupe): a memo of a Teams meeting that
+3. Apply [Teams-first dedupe](../guide.md#teams-first-dedupe): a memo of a Teams meeting that
    already has a Teams note is skipped as `teams-covers`, by the same rule as HiDock.
 4. Transcribe each new local memo, reading the file in place (no copy). **Apple's transcript
    first** (Alex, 2026-11-12): recent macOS writes one into the `.m4a` itself
@@ -57,6 +57,6 @@ deletes a memo.
    meeting slot), else a short factual title from content (`Memo about <topic>`), else
    `Untitled memo`. Then name the speaker labels exactly as in the HiDock step 5 rules
    ([hidock.md](hidock.md)): text evidence only, never a guessed name.
-6. Continue at [Summary and write](../SKILL.md#summary-and-write-every-source). State keys are
+6. Continue at [Summary and write](../guide.md#summary-and-write-every-source). State keys are
    `voicememos.<id>` → note path; move `voicememos_last_run` only after the list and every
    transcription finished.

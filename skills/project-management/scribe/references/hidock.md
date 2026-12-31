@@ -47,7 +47,7 @@ keeps every recording until HiNotes removes it; scribe never deletes.
      -o ~/.scribe/transcripts/<stem>.json
    ```
 
-   Runs offline through the model Hex has selected (see **ASR is Hex** in `../SKILL.md`; 60 s of audio
+   Runs offline through the model Hex has selected (see **ASR is Hex** in `../guide.md`; 60 s of audio
    took about 1 s on 2026-11-13). Start time comes from the filename. Speaker labels come from
    `mlx-community/Nemotron-3-Diarization` via mlx-audio: each ASR segment takes the label of the
    span it overlaps most, turns split on 2 s pauses, on speaker change, and at 90 s, and spans
@@ -59,7 +59,7 @@ keeps every recording until HiNotes removes it; scribe never deletes.
    (`rm ~/.scribe/audio/<stem>.mp3`)
    once the JSON exists: Alex wants no local audio copies, the device keeps the recording. The
    JSON carries the file's sha256 in provenance, so the source stays verifiable.
-4. Apply [Teams-first dedupe](../SKILL.md#teams-first-dedupe) before transcribing,
+4. Apply [Teams-first dedupe](../guide.md#teams-first-dedupe) before transcribing,
    as required in the core flow.
 5. Title and attendees for what is left: one calendar match → its subject as `--title` and its
    attendee names as `--attendees`. No match, or no M365 on this host: read the transcript and pick a
@@ -76,6 +76,6 @@ keeps every recording until HiNotes removes it; scribe never deletes.
    transcript supports it, otherwise leave the label alone. On 2026-09-24 this named 16 of 22
    recordings — most calls give no usable evidence, and an unnamed label is the normal outcome.
    In a batch, hand the naming and the summary to one subagent per recording (the batch rule in
-   [Summary and write](../SKILL.md#summary-and-write-every-source)); this session does the
+   [Summary and write](../guide.md#summary-and-write-every-source)); this session does the
    calendar match, the notes, the glossary, and the state.
-6. Continue at [Summary and write](../SKILL.md#summary-and-write-every-source).
+6. Continue at [Summary and write](../guide.md#summary-and-write-every-source).
