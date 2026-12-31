@@ -37,7 +37,8 @@ function truthy(value: unknown): boolean {
 }
 
 function blank(value: string): boolean {
-  return value.trim().length === 0
+  // JS trim misses NEXT LINE and the four ASCII record separators.
+  return !/[^\s\x1c-\x1f\x85]/.test(value)
 }
 
 // JSON.parse keeps the last duplicate key, so scan the accepted text for
