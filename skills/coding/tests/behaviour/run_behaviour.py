@@ -4,7 +4,7 @@ Usage:
   python3 run_behaviour.py <iteration> --baseline-skill DIR [--runs N] [--timeout S] [--model M] [--dry-run]
 
 old_skill: the baseline folder is installed as <iteration>/old-cwd/<name>-<k>/.claude/skills/<basename>,
-and Skill(coding) is denied so the live skill cannot load.
+and Skill(coding) and Skill(testing) are denied so the live skills cannot load.
 """
 import argparse
 import concurrent.futures as cf
@@ -23,7 +23,7 @@ EVALS = Path(__file__).resolve().parents[2] / "evals" / "behaviour"
 # Deny the live skill twice: the Skill tool, and Read on its folder. A baseline that could not load
 # the skill read the live SKILL.md instead (iteration test-ban-2), which made the comparison meaningless.
 LIVE = Path(__file__).resolve().parents[2]
-DENY = ["--disallowedTools", f"Skill(coding),Read(/{LIVE}/**)"]
+DENY = ["--disallowedTools", f"Skill(coding),Skill(testing),Read(/{LIVE}/**),Read(/{LIVE.parent / 'testing'}/**)"]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")

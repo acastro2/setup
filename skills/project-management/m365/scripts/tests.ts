@@ -2,7 +2,7 @@
 /**
  * Tests for m365.ts at its two boundaries: the network and the token cache.
  *
- * Mirrors skills/m365/scripts/tests.py so stdout, stderr and exit code match unittest(verbosity=2).
+ * Mirrors skills/project-management/m365/scripts/tests.py so stdout, stderr and exit code match unittest(verbosity=2).
  */
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";

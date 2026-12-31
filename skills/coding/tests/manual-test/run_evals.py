@@ -78,13 +78,13 @@ def build_config_dir(dest: Path, include_skills: bool) -> None:
     home_skills = home_claude / "skills"
     if home_skills.is_dir():
         for entry in home_skills.iterdir():
-            if entry.name in ("coding", "manual-test"):
+            if entry.name in ("coding", "testing"):
                 continue
             os.symlink(os.path.realpath(entry), skills_dir / entry.name)
 
     if include_skills:
         os.symlink(str(REPO_ROOT / "coding"), skills_dir / "coding")
-        os.symlink(str(REPO_ROOT / "manual-test"), skills_dir / "manual-test")
+        os.symlink(str(REPO_ROOT / "testing"), skills_dir / "testing")
 
 
 def deny_flags() -> list[str]:
@@ -94,7 +94,7 @@ def deny_flags() -> list[str]:
     ]
     # Deduplicate while preserving order.
     seen = set()
-    parts = ["Skill(coding)", "Skill(manual-test)"]
+    parts = ["Skill(coding)", "Skill(testing)"]
     for r in read_rules:
         if r not in seen:
             seen.add(r)
@@ -158,7 +158,7 @@ def load_triggers() -> list[dict]:
 
 
 def render_prompt(ev: dict, cfg: str, fixtures_dir: Path) -> str:
-    inv = "/manual-test " if (cfg == "with_skill" and ev["name"] == "direct-wrapper-invocation") else ""
+    inv = "/testing " if (cfg == "with_skill" and ev["name"] == "direct-wrapper-invocation") else ""
     return ev["prompt"].replace("{FIXTURES}", str(fixtures_dir)).replace("{INVOCATION}", inv)
 
 
@@ -326,7 +326,7 @@ def run_trigger_job(
         "wall_s": round(wall, 1),
         "skills_called": skills,
         "coding_triggered": triggered(skills, "coding"),
-        "manual_test_invoked": triggered(skills, "manual-test"),
+        "manual_test_invoked": triggered(skills, "testing"),
     }
     json.dump(rec, open(run_dir / "run.json", "w"), indent=2)
     return rec

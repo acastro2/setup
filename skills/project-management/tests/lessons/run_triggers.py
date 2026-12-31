@@ -9,7 +9,7 @@ and no process group, and it writes a temp command file under <repo>/.claude/com
 installed through the ~/.claude/skills symlink, and tests the real description.
 
 Each query is one `claude -p` with --strict-mcp-config --tools "Skill,Read", in its own process group, in a neutral cwd
-under <out-dir>/cwd/. Triggered = a Skill tool_use whose input skill is `desk`. A Read of a desk path
+under <out-dir>/cwd/. Triggered = a Skill tool_use whose input skill is `project-management`. A Read of a project-management path
 is recorded as well, but the verdict is the Skill call. Any tool other than Skill or Read is recorded as `other_tools`.
 """
 import argparse, json, os, pathlib, subprocess, time, uuid, concurrent.futures as cf
@@ -24,7 +24,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("out")
 ap.add_argument("--runs", type=int, default=2)
 ap.add_argument("--set", default="lessons", choices=["lessons", "weekly", "curator"],
-                help="which desk/evals/<set>/trigger-evals.json to run; every set must trigger desk")
+                help="which project-management/evals/<set>/trigger-evals.json to run; every set must trigger project-management")
 ap.add_argument("--indices", help="comma list of query indexes to run; default all")
 ap.add_argument("--workers", type=int, default=8)
 ap.add_argument("--rescore", action="store_true", help="no new runs: re-read the saved transcripts and rewrite results.json")
@@ -84,8 +84,8 @@ def rescore(i, k, q, d, code, timed_out, wall):
     skills, reads, other = analyse(d / "transcript.jsonl")
     r = {"i": i, "run": k, "query": q["query"], "should_trigger": q["should_trigger"], "exit": code,
          "timed_out": timed_out, "wall_s": wall, "skills_called": skills,
-         "triggered": "desk" in skills,
-         "read_desk": [x for x in reads if "/skills/desk" in x], "other_tools": other}
+         "triggered": "project-management" in skills,
+         "read_desk": [x for x in reads if "/skills/project-management" in x], "other_tools": other}
     json.dump(r, open(d / "run.json", "w"), indent=2)
     return r
 
@@ -108,5 +108,5 @@ tp = sum(r["triggered"] for r in runs if r["should_trigger"]); fp = sum(r["trigg
 fn = sum(not r["triggered"] for r in runs if r["should_trigger"])
 summary = {"total": len(res), "passed": sum(r["pass"] for r in res), "run_level": {"tp": tp, "fp": fp, "fn": fn},
            "precision": tp / (tp + fp) if tp + fp else None, "recall": tp / (tp + fn) if tp + fn else None}
-json.dump({"skill_name": "desk", "model": MODEL, "results": res, "summary": summary}, open(OUT / "results.json", "w"), indent=2)
+json.dump({"skill_name": "project-management", "model": MODEL, "results": res, "summary": summary}, open(OUT / "results.json", "w"), indent=2)
 print(json.dumps(summary))

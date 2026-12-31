@@ -1,10 +1,10 @@
-"""Run every improve-cicd behaviour eval with the skill and without it. Each run is its own process group.
+"""Run every CI/CD behaviour eval of the testing skill with the skill and without it. Each run is its own process group.
 
 Usage:
   python3 -I run_behaviour.py <iteration> [--runs N] [--only a,b] [--model M] [--timeout S] [--dry-run]
 
-with_skill:    prompt starts "Use my improve-cicd skill. "
-without_skill: no skill line; Skill(improve-cicd) and Read of the skill folder are denied.
+with_skill:    prompt starts "Use my testing skill. "
+without_skill: no skill line; Skill(testing) and Read of the skill folder are denied.
 """
 import argparse
 import concurrent.futures as cf
@@ -22,7 +22,7 @@ from claude_stream import final_result, skills_invoked  # noqa: E402
 LIVE = Path(__file__).resolve().parents[2]
 EVALS = LIVE / "evals" / "behaviour"
 # Absolute paths need a leading // in Claude Code permission syntax; LIVE already starts with "/".
-DENY = ["--disallowedTools", f"Skill(improve-cicd),Read(/{LIVE}/**)"]
+DENY = ["--disallowedTools", f"Skill(testing),Read(/{LIVE}/**)"]
 TOOLS = "Skill,Read"
 CONFIGS = ("with_skill", "without_skill")
 
@@ -59,7 +59,7 @@ if not a.dry_run:
 
 
 def prompt_of(ev, cfg):
-    line = "Use my improve-cicd skill. " if cfg == "with_skill" else ""
+    line = "Use my testing skill. " if cfg == "with_skill" else ""
     return ev["prompt"].replace("{SKILL_LINE}", line).replace("{FIXTURES}", str(FIX))
 
 

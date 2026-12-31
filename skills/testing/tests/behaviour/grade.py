@@ -1,4 +1,4 @@
-"""Grade an improve-cicd behaviour iteration: code checks on the yaml blocks, one jev call per run for [jev] ones.
+"""Grade a CI/CD behaviour iteration of the testing skill: code checks on the yaml blocks, one jev call per run for [jev] ones.
 
 Usage: python3 -I grade.py <iteration>
 Writes grading.json per run and benchmark.json at the iteration root.

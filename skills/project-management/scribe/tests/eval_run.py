@@ -4,7 +4,7 @@ Usage: python3 eval_run.py <iteration-dir> [--runs N]
 
 Safe-run rules (repo standard): `--strict-mcp-config --tools "Skill,Read"`, so a run can read
 the fixtures but cannot run a script, reach M365, or write the vault. The baseline denies
-Skill(scribe). Fixtures are copied to <iteration>/fixtures so no run reads them from inside the
+Skill(project-management). Fixtures are copied to <iteration>/fixtures so no run reads them from inside the
 skill folder (a baseline once read ../SKILL.md through a fixture path, 2026-11-11).
 """
 import argparse, concurrent.futures as cf, json, os, pathlib, re, shutil, subprocess, time
@@ -13,11 +13,11 @@ EVALS = pathlib.Path(__file__).resolve().parent.parent / "evals"
 # No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 MODEL = os.environ.get("ANTHROPIC_MODEL")
 HOME = pathlib.Path.home()
-# A typed `/scribe` loads the skill as a slash command, which Skill(scribe) does not block: iteration-1's
+# A typed `/scribe` loads the skill as a slash command, which a Skill deny does not block: iteration-1's
 # first baseline read references/voicememos.md (2026-11-12). So the baseline drops the slash and is also
 # denied every read of the skill's files.
-DENY = ["--disallowedTools", "Skill(scribe)",
-        f"Read({HOME}/.claude/skills/scribe/**)", f"Read({HOME}/.agents/skills/scribe/**)"]
+DENY = ["--disallowedTools", "Skill(project-management)",
+        f"Read({HOME}/.claude/skills/project-management/**)", f"Read({HOME}/.agents/skills/project-management/**)"]
 
 
 def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
@@ -26,7 +26,7 @@ def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
     json.dump({"eval_id": ev["id"], "eval_name": ev["name"], "prompt": ev["prompt"],
                "assertions": [c["text"] for c in ev["checks"]]},
               open(d.parent.parent / "eval_metadata.json", "w"), indent=2)
-    prompt = ev["prompt"] if cfg == "with_skill" else re.sub(r"^/scribe\b", "Scribe", ev["prompt"])
+    prompt = ev["prompt"] if cfg == "with_skill" else re.sub(r"^/(?:scribe|project-management)\b", "Scribe", ev["prompt"])
     cmd = ["claude", "-p", prompt, *(["--model", MODEL] if MODEL else []), "--strict-mcp-config", "--tools", "Skill,Read",
            "--output-format", "stream-json", "--verbose", *([] if cfg == "with_skill" else DENY)]
     t0 = time.time()
@@ -48,7 +48,7 @@ def run(it: pathlib.Path, ev: dict, cfg: str, k: int) -> str:
         for c in (e.get("message", {}) or {}).get("content", []) if isinstance(e.get("message"), dict) else []:
             if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
                 skills.append(c.get("input", {}).get("skill") or c.get("input", {}).get("command"))
-            if isinstance(c, dict) and c.get("type") == "tool_use" and "/skills/scribe/" in json.dumps(c.get("input", {})):
+            if isinstance(c, dict) and c.get("type") == "tool_use" and "/skills/project-management/" in json.dumps(c.get("input", {})):
                 skills.append("read:" + c["input"].get("file_path", "?").split("/skills/")[-1])
     (d / "outputs" / "reply.md").write_text(res.get("result", ""))
     u = res.get("usage", {})

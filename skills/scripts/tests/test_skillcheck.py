@@ -222,10 +222,10 @@ def test_this_repo_passes_its_own_gate() -> None:
     # adding or removing one is a deliberate edit here.
     expected = set("""
         agent-creator archeologist aws-sso-login browser-apple-events browser-control
-        browser-cookie-auth builder-demo cf-cli coding desk git-pull-acastro2 handoff
-        improve-cicd jev m365 manual-test mesh-measure ops-console-design
-        ops-console-scenes personal-finance-advisor printed-part-modeling prune-tests
-        research reviewer rex scribe terminal-report triage writing
+        browser-cookie-auth builder-demo cf-cli coding git-pull-acastro2 handoff
+        jev mesh-measure ops-console-design ops-console-scenes
+        personal-finance-advisor printed-part-modeling project-management
+        research reviewer rex terminal-report testing triage writing
     """.split())
     assert {path.parent.name for path in discover_skills(repo)} == expected
 

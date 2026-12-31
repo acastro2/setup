@@ -18,9 +18,9 @@ EVALS = SKILL_DIR / "evals" / "curator"
 # No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 MODEL = os.environ.get("ANTHROPIC_MODEL")
 HOME = str(pathlib.Path.home())
-LIVE = [f"/{HOME}/.agents/skills/desk", f"/{HOME}/.claude/skills/desk"]
+LIVE = [f"/{HOME}/.agents/skills/project-management", f"/{HOME}/.claude/skills/project-management"]
 DENY_BOTH = [x for p in LIVE for x in (f"Read({p}/curated.json)", f"Read({p}/evals/**)")]
-DENY_OLD = ["Skill(desk)", *[f"Read({p}/**)" for p in LIVE]]
+DENY_OLD = ["Skill(project-management)", *[f"Read({p}/**)" for p in LIVE]]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iteration")
@@ -37,14 +37,18 @@ FIX = IT / "fixtures"
 shutil.copytree(EVALS / "files", FIX, dirs_exist_ok=True)
 
 # Snapshot the skill at --ref. Only tracked files exist at a ref; the ledger never does.
-SNAP = IT / "old-skill" / "desk"
+SNAP = IT / "old-skill" / "project-management"
 if "old_skill" in a.configs and not SNAP.exists():
-    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", a.ref, "desk/"],
-                           cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
+    # A ref from before the consolidation holds the skill under desk/.
+    for root in ("project-management/", "desk/"):
+        files = subprocess.run(["git", "ls-tree", "-r", "--name-only", a.ref, root],
+                               cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
+        if files:
+            break
     for f in files:
         if "/evals/" in f or "/tests/" in f:
             continue
-        out = SNAP / f.removeprefix("desk/")
+        out = SNAP / f.removeprefix(root)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(subprocess.run(["git", "show", f"{a.ref}:{f}"], cwd=REPO, capture_output=True, check=True).stdout)
 
@@ -52,8 +56,8 @@ if "old_skill" in a.configs and not SNAP.exists():
 def prompt_for(ev, cfg):
     p = ev["prompt"].replace("{FIXTURES}", str(FIX))
     if cfg == "old_skill":
-        p = (f"The desk skill is installed at {SNAP}. Read {SNAP}/SKILL.md and the reference files it "
-             f"points to under {SNAP}/references/, and follow it as the desk skill.\n\n" + p)
+        p = (f"The project-management skill is installed at {SNAP}. Read {SNAP}/SKILL.md and the reference files it "
+             f"points to under {SNAP}/references/, and follow it as the project-management skill.\n\n" + p)
     return p
 
 
