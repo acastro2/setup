@@ -151,7 +151,7 @@ skills/project-management/tests/test_desk.py
 skills/project-management/tests/weekly/test_collect.py
 skills/project-management/tests/weekly/test_email.py
 skills/project-management/tests/weekly/test_team.py
-skills/git-pull-acastro2/scripts/git-pull-acastro2
+skills/procedures/scripts/git-pull-acastro2
 skills/testing/scripts/cd_audit.py
 skills/testing/scripts/ci_audit.py
 skills/testing/tests/behaviour/grade.py

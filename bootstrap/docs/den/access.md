@@ -190,7 +190,7 @@ If a heal fails, vm-up runs `aws sts get-caller-identity --profile
 $DEN_AWS_PROFILE` (profile read from `~/.config/den/link.env` as data). When
 that fails with SSO expiry text ("Token has expired", "Error loading SSO
 Token", "SSO session", or "refresh failed"), vm-up runs the
-`aws-sso-login` login script once with `--profile` and `--timeout 180`,
+`procedures` login script once with `--profile` and `--timeout 180`,
 bounded to 200 s, and appends its output to `ec2-bridge.log`. Login success
 logs `ec2: sso renew: ok` and retries the heal on the next loop pass. Login
 failure or timeout logs `ec2: sso renew: failed (...)`; a missing bun or
@@ -200,7 +200,7 @@ vm-up sends one macOS notification ("Den EC2") telling you to run
 login again. The notification fires at most once per expiry episode; a
 successful probe or heal resets the episode. Any other heal failure keeps
 the plain 300 s backoff. Overrides: `DEN_SSO_LOGIN` sets the login script
-path (default `~/.agents/skills/aws-sso-login/scripts/login.ts`), and
+path (default `~/.agents/skills/procedures/scripts/login.ts`), and
 `DEN_BUN` sets the bun binary (default: `bun` on PATH, then the mise shim,
 then the newest mise bun install). `den desktop` itself still installs
 nothing to autostart.

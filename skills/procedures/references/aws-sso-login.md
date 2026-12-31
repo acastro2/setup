@@ -1,14 +1,11 @@
----
-name: aws-sso-login
-description: "Renew an expired AWS IAM Identity Center (SSO) session from Linux using `aws sso login --no-browser --use-device-code` and the connected Mac Edge `browse` extension. Use when AWS CLI fails with `Token has expired and refresh failed`, `Error loading SSO Token`, or `SSO session associated with this profile has expired`, or when asked to run `aws sso login` or renew `myqops` or any AWS SSO session without asking Alex to run it manually. Not for general browser automation; use `browser-control` for that."
----
+# AWS SSO login guide
 
-# AWS SSO Login
+Use this guide for an expired AWS IAM Identity Center (SSO) session on the Linux host.
 
 ## Run it
 
 ```bash
-~/.agents/skills/aws-sso-login/scripts/login.ts
+~/.agents/skills/procedures/scripts/login.ts
 ```
 
 Common flags:

@@ -186,7 +186,7 @@ AWS SSO token expires: when it does, `den-link-transport.service` and
 `den-link.service` restart-loop with `AWS identity check failed`, Lima port
 `43222` is closed, and Mac `ssh den-ec2`/Rex fails with
 `Connection closed by UNKNOWN port 65535`. Renew the SSO session with the
-`aws-sso-login` skill, then check `ss -Hltn '( sport = :43222 )'` in Lima.
+`procedures` skill, then check `ss -Hltn '( sport = :43222 )'` in Lima.
 
 For Mac-only access without Lima, set `DEN_EC2_ACCESS=mac-ssm` in the Mac's
 0600 `~/.config/den/link.env`, install `aws` and `session-manager-plugin` on

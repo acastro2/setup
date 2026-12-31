@@ -639,7 +639,7 @@ ec2_sso_bun() {
 # One SSO login attempt. Sets EC2_SSO_RENEW_MSG; returns 0 ok, 1 failed, 2 unavailable.
 ec2_sso_renew() {
   local profile="$1" script bun rc=0
-  script="${DEN_SSO_LOGIN:-$HOME/.agents/skills/aws-sso-login/scripts/login.ts}"
+  script="${DEN_SSO_LOGIN:-$HOME/.agents/skills/procedures/scripts/login.ts}"
   bun=$(ec2_sso_bun) || bun=""
   if [ -z "$bun" ] || [ ! -x "$bun" ]; then
     EC2_SSO_RENEW_MSG="bun missing"

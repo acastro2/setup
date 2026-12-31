@@ -12,6 +12,7 @@ These commands come from skills. Do not add duplicate command files.
 | `/research` | Lookups, grilling, broad searches (50 scouts by default, or `--lanes N`), measured loops and offline proposals. |
 | `/project-management` | Meeting prep, transcripts, Microsoft 365 lookups, commitments, boards, Jira, Confluence, reports and lessons. |
 | `/testing` | Test design, manual checks, pruning, and CI/CD audits and improvements. |
+| `/procedures` | AWS SSO login, Git as acastro2, and recording repeatable procedures. |
 
 The `m365` shell command stays read-only. The model for each role comes from
 `plugins/provider-profile.ts`, not from any skill.

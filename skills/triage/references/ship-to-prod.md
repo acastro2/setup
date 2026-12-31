@@ -64,7 +64,7 @@ Two paths, and a change can need both:
 | A web or API behavior | call it in prod and show the response |
 
 `btools-ro` is read-only on the prod account `123456789012`. If AWS reports an expired SSO
-token, use the `aws-sso-login` skill.
+token, use the `procedures` skill.
 
 Report exactly what you read. If you proved only part (for example the image but not the
 running pod), say which part.
