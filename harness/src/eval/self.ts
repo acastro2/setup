@@ -343,7 +343,7 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
              and json_valid(sm.data) and json_extract(sm.data, '$.finish') = 'stop'
              and sp.session_id in (${chunk.map(() => "?").join(",")})
              and sp.time_created >= ? and sp.time_created < ? and sm.time_created < ?
-           order by sm.time_created asc, sm.seq asc, sm.id asc, sp.ordinal asc`,
+           order by sm.time_created asc, sm.id asc, sp.ordinal asc`,
         )
         .all(...chunk, since, until, until) as {
         session_id: string
