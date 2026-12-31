@@ -90,7 +90,7 @@ to a source.
 1. **Dispatch a background subagent** so you keep working while it reads. Use `scout` here, `Task` in Claude Code, and `general` only when the reading must also change code. Read it yourself when the job is one page or one question: delegation costs more than it saves at that size.
 2. **Primary sources only.** Official docs, source code, specs, first-party APIs. Follow every claim back to the source that owns it, not to a secondary write-up of it. A blog post is a lead, never a citation.
 3. **Cite every claim** with a URL or a Context7 library ID, right next to the claim that depends on it.
-4. **Save it where the repo already keeps such notes**, and match that convention. If there is no convention, pick a sensible path and tell the user where it went. Notes for Alex's own knowledge base go to the Obsidian vault through `desk` (lessons pillar), not into the repo.
+4. **Save it where the repo already keeps such notes**, and match that convention. If there is no convention, pick a sensible path and tell the user where it went. Notes for Alex's own knowledge base go to the Obsidian vault through `project-management` (lessons), not into the repo.
 
 Tell the subagent the question, which sources to trust, the exact file path, and the citation
 format. Ask it to report the path and the claims it could not source. Read the file before you

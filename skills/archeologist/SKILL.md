@@ -5,7 +5,8 @@ description: >
   or when a meeting happened, and review shipped work (PRs, reviews, commits). Use for history
   questions, lost context, past communications, and activity reviews. Read-only; returns a
   sourced, confidence-scored briefing with session IDs for resumption. Not for writing
-  notes, that is desk (lessons pillar), or fetching transcripts, that is scribe.
+  notes, that is project-management (lessons), or fetching transcripts, that is
+  project-management's scribe job.
 ---
 
 # Archeologist: Context Excavation Specialist
@@ -39,7 +40,7 @@ Use the tiers below for cross-store searches or when the named source is not eno
 | [D: Knowledge vault](references/obsidian.md) | Tier 1: personal decisions and session notes in the knowledge vault (root `$(kb root)`), plus the formal record in `Evidence/` (docx, pptx, pdf: always use the `--pre` flags); search Scribe meeting transcripts before M365 for who-said or meeting questions. |
 | [E: Developer docs](references/developer-docs.md) | Tier 2: project CONTEXT.md, ADRs, READMEs, and plans; markdown only, not source code. |
 | [F: OneDrive Architecture](references/onedrive-architecture.md) | Tier 2: formal ADRs, SADs, SIPs, briefs, and policy; includes docx extraction and path fallback. |
-| [G: Microsoft 365](references/microsoft-365.md) | Tier 2, promoted for communications: Teams, tenant SharePoint, Outlook mail/calendar; the `claude_ai_Microsoft_365` connector where the host has it, otherwise the `m365` CLI. |
+| [G: Microsoft 365](references/microsoft-365.md) | Tier 2, promoted for communications: Teams, tenant SharePoint, Outlook mail/calendar; the `claude_ai_Microsoft_365` connector where the host has it, otherwise the `m365` CLI reader in `project-management` (read-only lookups only; never start its write jobs). |
 | [J: Slack](references/slack.md) | Tier 2, promoted for communications: DMs, channels, threads, canvases; the Slack MCP in Claude Code and Cursor, OpenCode's native Slack tools. |
 | [I: GitHub activity](references/github-activity.md) | Tier 2, promoted for shipped work: authored/reviewed PRs and commits across orgs via `gh`; a merged PR outranks transcript claims. |
 | [B: Legacy opencode](references/opencode.md) | Tier 3: frozen history before the Claude Code migration, or when other stores are empty. |
@@ -314,7 +315,9 @@ diminishing returns.
 
 ## Guardrails
 
-- **READ-ONLY**: never write/edit/modify any store. Strictly forbidden. For M365 this means
+- **READ-ONLY**: never write/edit/modify any store. Strictly forbidden. Reading through
+  `project-management` (knowledge vault, Scribe transcripts, m365 CLI) stays read-only here:
+  never start a project-management write, promise, board, newsletter, or vault push. For M365 this means
   search/list/read tools ONLY — never send/create/delete/update/forward, even though the
   connector exposes them. The same holds for Slack: never send, schedule, draft, react,
   create, update, or upload.
@@ -370,7 +373,7 @@ justifies the handoff. Each host has its own rules and tools for delegation; use
 - **Availability is session-specific:** source references preserve tool names and examples,
   not a promise that this host has them. For G there are two paths — the
   `claude_ai_Microsoft_365` connector (load its schemas with ToolSearch where the host exposes
-  it) and the `m365` CLI (check with `command -v m365 && m365 --json doctor`). Try the
+  it) and the `m365` CLI reader in `project-management` (check with `command -v m365 && m365 --json doctor`; read-only lookups only, never start a project-management write, script, or vault sync). Try the
   connector first, fall back to the CLI, and if neither works report G unavailable with the
   reason. Never confuse an unavailable/unreadable store with no results or infer evidence from
   it. For I, check `gh` installation and authentication as the reference directs; include it

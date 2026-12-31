@@ -11,7 +11,7 @@ VAULT="$(kb root)"
 ```
 
 `kb root` prints the local working copy of the knowledge vault: `$KNOWLEDGE_ROOT` if set,
-else its default. `desk` (lessons pillar) and `scribe` resolve the root the same way.
+else its default. `project-management` (lessons and promises) and its scribe job resolve the root the same way.
 Never hard-code the path.
 
 Before you read any vault file, run `kb pull` to bring remote changes into the local copy.
@@ -21,7 +21,8 @@ the local file was NOT overwritten and nothing was overwritten remotely), and 1 
 (network, auth, or missing bucket). On exit 2 or 1, stop, show the output, and ask Alex
 through the `question` tool (or report the failure) rather than searching a stale copy.
 The fix for a conflict is a person merging the files, never forcing or retrying. This store
-is read-only, so it never runs `kb push`.
+is read-only, so it never runs `kb push`, and this skill never starts a project-management write
+job to change it.
 
 **No local working copy.** On a host without the working copy (a cloud agent), do not
 search a local path: search the bucket with AI Search (see docs/specs/knowledge-base.md),
@@ -35,10 +36,10 @@ filing rules, and the frontmatter `type` values. Read it before you write to the
 
 | Folder | Written by | What it holds | Search it for |
 | --- | --- | --- | --- |
-| `Bard/` | `desk` (lessons pillar) | One note per lesson or decision, titled as a full sentence. Topic hubs (`type: hub`), `Bard Index.md`, `Bard.base`, `.bard-state.json`. | Decisions, fixes, "why did we", "how did we". Search first. |
-| `Scribe/Meetings/Transcripts/` | `scribe` skill | One note per meeting: summary, decisions, actions, verbatim transcript. Filename `YYYY-MM-DD HHMM <title>.md`, local time. `Scribe/Glossary.md` holds term fixes. | "Who said", "when did we meet", "what was decided in <meeting>". |
-| `Evidence/` | `desk` (lessons pillar) | Copies of authored deliverables: ADRs, RFCs, SOWs, tech briefs, decks, reports, templates, `Confidential/`. Mostly docx, pptx, xlsx, pdf. `README.md` indexes it and records what was left out. | The formal record: what was proposed, decided, or shipped on paper. |
-| `Desk/` | `desk` (TODO pillar) | `state.json` (intake cursors) and `promises.json` (open and closed promises). | Open promises and who waits on them. |
+| `Bard/` | `project-management` (lessons) | One note per lesson or decision, titled as a full sentence. Topic hubs (`type: hub`), `Bard Index.md`, `Bard.base`, `.bard-state.json`. | Decisions, fixes, "why did we", "how did we". Search first. |
+| `Scribe/Meetings/Transcripts/` | `project-management` (scribe) | One note per meeting: summary, decisions, actions, verbatim transcript. Filename `YYYY-MM-DD HHMM <title>.md`, local time. `Scribe/Glossary.md` holds term fixes. | "Who said", "when did we meet", "what was decided in <meeting>". |
+| `Evidence/` | `project-management` (lessons) | Copies of authored deliverables: ADRs, RFCs, SOWs, tech briefs, decks, reports, templates, `Confidential/`. Mostly docx, pptx, xlsx, pdf. `README.md` indexes it and records what was left out. | The formal record: what was proposed, decided, or shipped on paper. |
+| `Desk/` | `project-management` (promises) | `state.json` (intake cursors) and `promises.json` (open and closed promises). | Open promises and who waits on them. |
 | `Hermes/` | Wolfie agent | Agent memory, research, tasks, decisions. | Only when the question names Wolfie or CareerOS. |
 | `00 Inbox/` to `40 Writing/` | The owner | Captures, work notes, personal notes, knowledge, writing. | Context that no agent recorded. |
 | `90 Archive/` | The owner, once | Frozen notes. | Old context. Treat it as stale and say so in the briefing. |
@@ -60,10 +61,10 @@ To build the same setup on another machine:
 3. **Contract.** Put an `AGENTS.md` at the vault root. It names the zones, the managed
    folders that agents own (people never hand-edit them), the filing rules, and the
    required frontmatter `type`.
-4. **Writers.** Run `/desk lessons bootstrap`. It proposes a topic hub list for you to approve,
+4. **Writers.** Run `/project-management lessons bootstrap` (or the project-management lessons job). It proposes a topic hub list for you to approve,
    then scaffolds `Bard/`, the hubs, and `Bard.base` (see
-   `desk/references/lessons-obsidian-setup.md`).
-   Run `scribe` to create `Scribe/`. `desk` creates `Evidence/` the first time it copies a
+   `project-management/references/lessons-obsidian-setup.md`).
+   Run the `project-management` scribe job to create `Scribe/`. `project-management` creates `Evidence/` the first time it copies a
    deliverable.
 5. **Evidence boundary.** Copy authored work only. Never copy third-party personal data
    or live credentials into the vault: record that work as a `Bard` note instead.
@@ -90,7 +91,7 @@ because the sandbox kills `swift <file>` scripts. Measured: 13 slides in 3.5 sec
 | Question | Search first | Then |
 | --- | --- | --- |
 | Decision, fix, lesson | `Bard/` | `Evidence/`, then the zones |
-| Meeting, who said, when | `Scribe/Meetings/Transcripts/` | Microsoft 365 (`claude_ai_Microsoft_365` connector or the `m365` CLI) |
+| Meeting, who said, when | `Scribe/Meetings/Transcripts/` | Microsoft 365 (`claude_ai_Microsoft_365` connector or the `m365` CLI reader in `project-management`) |
 | Formal document, proposal, ADR | `Evidence/` | `Bard/` for the reasoning behind it |
 | Anything else | The whole vault | |
 

@@ -53,4 +53,4 @@ Inline review comments on lines: post them with the review, through
 - Nothing ships. Do not run `ship-to-prod.md`.
 - If the author pushes fixes later, the next triage starts from step 1 of `github-pr.md` on
   the new head.
-- If the request is a `desk` promise, close it with the decline link as the evidence.
+- If the request is a `project-management` promise, close it with the decline link as the evidence.

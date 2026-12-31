@@ -8,7 +8,7 @@ Two ways in, and the host decides which:
 | Host | Path |
 |---|---|
 | Claude Code | the `claude_ai_Microsoft_365` MCP connector |
-| OpenCode, plain shell | the **`m365` CLI** (skill `m365`) |
+| OpenCode, plain shell | the **`m365` CLI** reader in `project-management` (`project-management/m365/guide.md`); read-only lookups only, never a project-management write |
 
 ## Availability check (do this first, cheaply)
 
@@ -44,7 +44,7 @@ and ask Alexandre to run `m365 login` — it needs a browser and cannot be done 
 | read one message | `read_resource` | `m365 mail read <id>` |
 | meetings by subject/date | `outlook_calendar_search` | `m365 calendar search --after D --before D` |
 
-The CLI's full surface is in the `m365` skill's `references/cli-reference.md`. Its outputs are
+The CLI's full surface is in `project-management/m365/references/cli-reference.md`. Its outputs are
 trimmed, not Graph pass-throughs; use `m365 request GET <path>` for a field a verb drops.
 
 ## What to pull

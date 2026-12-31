@@ -16,8 +16,8 @@ The request: someone asked Alex for something in a chat, and Alex pasted the lin
 Write one line: who asks, what they want, by when, and the evidence of done. If the thread does
 not say what done is, that is the first question, to Alex, not to the requester.
 
-Search for an existing home before you make a new one: an open PR, a Jira ticket, a `desk`
-promise. Add to it rather than duplicate it
+Search for an existing home before you make a new one: an open PR, a Jira ticket, a
+`project-management` promise. Add to it rather than duplicate it
 ([Atlassian triage-issue skill](https://github.com/atlassian/atlassian-mcp-server/blob/5d300c892a43513c4c5d3ecb534bf9c78b6d6389/skills/triage-issue/SKILL.md)).
 
 ## 3. Do it
@@ -36,5 +36,5 @@ promise. Add to it rather than duplicate it
   link. Show it to Alex; send only after he approves it. A reply in his name is outward-facing.
 - Slack: `slack_send_message` with `thread_ts` of the parent. Teams: give Alex the text to paste;
   this host cannot post to Teams.
-- If the ask is a `desk` promise, mark it done with the evidence link
-  (`desk` "done <n>").
+- If the ask is a `project-management` promise, mark it done with the evidence link
+  (`project-management` "done <n>").
