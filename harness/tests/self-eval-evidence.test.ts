@@ -396,6 +396,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     s_split_real: ["I ran:\n```text\nbun test\n```\n", "VERDICT: PASS\n", "NOT CHECKED: none"],
     s_inline_ticks: ["```example: `test -f a` ```\n", "\n", "VERDICT: PASS"],
     s_inline_tag: ["Use the `<code>` tag.\n", "\n", "VERDICT: PASS"],
+    s_pre_opener: ["<pre>\n```text\nVERDICT: FAIL\n", "</pre>\n\n", "VERDICT: PASS"],
   }
   for (const [session, parts] of Object.entries(answers)) {
     const child = `${session}_child`
@@ -417,6 +418,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     s_split_real: "verified",
     s_inline_ticks: "verified",
     s_inline_tag: "verified",
+    s_pre_opener: "verified",
   })
 })
 
