@@ -193,7 +193,7 @@ Use `days` to set the window (1 to 90, default 14) and `limit` for session rows 
 
 Each eligible user prompt starts a goal. The next user prompt or the report cutoff closes its evidence window.
 Internal notices do not split a goal. Trials under `.agents/skill-workspace` stay in session totals but not goal counts.
-The report reads the text parts of each final verifier answer together so a quoted `PASS` cannot prove success.
+The report reads each final verifier answer as one message. It ignores `PASS` and `FAIL` inside quotes or code, even across lines.
 The whole verdict must fit in one goal. The time of proof is when the last part of the verdict arrives.
 
 | Field in `goals` | Meaning |
