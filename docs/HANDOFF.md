@@ -1,12 +1,12 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 00:36 CST, HEAD [f49d239](https://github.com/acastro2/setup/commit/f49d239adcc01d6f1555667ecbb7b1a9636ade08) (skills docs consolidated at the setup root)
+Updated: 2026-12-31 00:45 CST, HEAD [496dbbd](https://github.com/acastro2/setup/commit/496dbbd01d6b6a8ff610b6dc9482138d9126911f) (skills docs consolidated at the setup root)
 
 ## Skills docs at the setup root (2026-12-31)
 
 State: the old standalone skills docs now live at the setup root. Inventory and provenance: `docs/skills.md`. Detailed rules: `docs/skills-maintenance.md`. This handoff: `docs/HANDOFF.md`. Specs: `docs/specs/`. Postmortems: `docs/postmortems/`. Review rules: root `REVIEW.md`. License for `skills/` only: root `LICENSE.skills`.
 Layout: root `upstreams.json` is the built-skill manifest. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. `skills/scripts/`, `skills/skillcheck/`, `skills/_upstream/`, and `skills/.build/` keep their roles.
-The retired personal finance skill is gone. Do not restore it or its references.
+The isolated install removed the retired advisor from both clients. A second run made no changes. See the [Skills section](../README.md#skills) for the current counts.
 Local check from the repo root: `bun skills/scripts/skills_build.ts`, then `(cd skills && uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py)`, and root `pre-commit run --all-files` before a commit. CI separately calls `(cd skills && ./scripts/check.sh)` from the repo root; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`.
 
 Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.
@@ -16,18 +16,18 @@ The clients must reuse the same label. They do not read chat history or save ste
 
 ## 3D modeling (2026-12-30)
 
-`3d-modeling/SKILL.md` is the one local skill for web GLB/glTF models and 3D icons,
+`skills/3d-modeling/SKILL.md` is the one local skill for web GLB/glTF models and 3D icons,
 mesh measurement and repair, parametric printed parts, and Bambu Studio slicing.
 The old `mesh-measure` and `printed-part-modeling` entries are folded into it as
 `references/measurement.md` and `references/printing.md`; it carries the five old
 references, `scripts/meshprobe.py`, `scripts/build_template.py`, and new focused
 guides for web models, SVG logos, solid checks and one dual-output example.
 Flat 2D-only work stays in `visual-design`; native CAD goes to `cad` and stress to
-`fea`. Expect 19 local skills. Never start a print in Bambu Studio.
+`fea`. Never start a print in Bambu Studio.
 
-Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck` and
+Check: `(cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck)` and
 `(cd skills && uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py)`. The example
-in `3d-modeling/SKILL.md` should measure a 4.600 mm hole in a fresh directory.
+in `skills/3d-modeling/SKILL.md` should measure a 4.600 mm hole in a fresh directory.
 
 The [badge check](../skills/3d-modeling/references/worked-example.md) ran in Brave
 at desktop and emulated phone widths. Studio sliced 16 layers offline. It logged
