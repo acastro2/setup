@@ -96,8 +96,12 @@ test.each([
   expect(recorded).toEqual([[CHECK_A, CHECK_B]])
 })
 
-test("given one criterion arrowed to two runnable checks, when the worker is spawned, then it is refused as ambiguous", async () => {
-  const { decision, recorded } = await spawnChecks(checksPrompt(`- AC-1 -> \`${CHECK_A}\` -> \`${CHECK_B}\``))
+test.each([
+  ["one criterion arrowed to two runnable checks", `- AC-1 -> \`${CHECK_A}\` -> \`${CHECK_B}\``],
+  ["a shell group as the criterion label", "AC-1: (bun test a && bun test b) -> `bun check`"],
+  ["a shell group as the result", "AC-1 -> `bun check` -> (bun test a && bun test b)"],
+])("given %s, when the worker is spawned, then it is refused as ambiguous", async (_shape, acceptance) => {
+  const { decision, recorded } = await spawnChecks(checksPrompt(acceptance))
 
   expect(decision.outcome).toBe("deny")
   expect(decision.message).toMatch(/ambig/i)
