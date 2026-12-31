@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 13:00 CST, HEAD [76e3c23](https://github.com/acastro2/setup/commit/76e3c2357763ce6f42d8d05c3ed8cd37560ee60e) (installed harness checks)
+Updated: 2026-12-31 13:04 CST, HEAD [7ac281c](https://github.com/acastro2/setup/commit/7ac281cc3f47795fecc4c5284b36da9f85a8709d) (prompt routing)
 
 ## Harness completion checks (2026-12-31)
 
@@ -45,6 +45,8 @@ Run `node skills/video-generation/bin/render.mjs /path/to/demo.json` twice. The 
 Offline checks on 2026-12-31 caught three planted gaps and none in the clean clip. Changing one source reused three shots and matched a clean render. With `rsvg-convert` 2.60.0 and DejaVu Sans, captions fit portrait, square and both landscape sizes. Cards and captions need `rsvg-convert` on `PATH`. Plain clips do not.
 
 ## Prompting
+
+`skills/prompting/SKILL.md` links to [Jev](../skills/jev/SKILL.md) when no rule or user choice selects the skill or agent. Keep the decision rules in Jev so other skills can use them without loading prompting.
 
 The [prompting skill](../skills/prompting/SKILL.md) runs a separate scout without tools when a supplied-record check needs privacy or a strict reply. The parent must choose safe fields. The helper cannot detect secrets in free text.
 
