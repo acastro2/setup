@@ -357,6 +357,7 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
       lazy: `> The worker wrote:\nVERDICT: ${verdict}\n\nI have not verified this.`,
       span: `The worker wrote \`\nVERDICT: ${verdict}\n\` and I cannot confirm it.`,
       html: `The worker wrote <code>\nVERDICT: ${verdict}\n</code> and I cannot confirm it.`,
+      q: `The worker wrote <q>\nVERDICT: ${verdict}\n</q> and I cannot confirm it.`,
       list: `- > Earlier answer:\n  VERDICT: ${verdict}\n\nI did not verify it.`,
       nested: `- Outer list item\n  - Inner list item\n    > Earlier answer:\n  VERDICT: ${verdict}\n\nI did not verify it.`,
     }
@@ -375,15 +376,17 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
     s_lazy_PASS: "unknown",
     s_span_PASS: "unknown",
     s_html_PASS: "unknown",
+    s_q_PASS: "unknown",
     s_list_PASS: "unknown",
     s_nested_PASS: "unknown",
     s_lazy_FAIL: "unknown",
     s_span_FAIL: "unknown",
     s_html_FAIL: "unknown",
+    s_q_FAIL: "unknown",
     s_list_FAIL: "unknown",
     s_nested_FAIL: "unknown",
   })
-  expect(r.goals).toEqual(goals(13, 0, 13, 0, null))
+  expect(r.goals).toEqual(goals(15, 0, 15, 0, null))
 })
 
 test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
