@@ -1,11 +1,27 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30 21:34 CST, HEAD [01bbbb3](https://github.com/acastro2/setup/commit/01bbbb301efb7d48735c36d11c43dbf1a5f1c511) (OpenCode and Claude loaded `/procedures`; all 11 Claude routing checks passed)
+Updated: 2026-12-30 23:20 CST, HEAD [4e8da1c](https://github.com/acastro2/setup/commit/4e8da1c) (retired two skills; one browser-control router with specialist guides)
 
 Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.
 The [repeat check](../procedures/references/repeat.md#verify-it) uses a temporary state directory.
 Both installed clients shared the same result: `first`, `seen`, `suggest`, `seen`.
 The clients must reuse the same label. They do not read chat history or save steps without approval.
+
+## Browser control and retired skills (2026-12-30)
+
+`browser-control/SKILL.md` is the one browser router for 20 local skills. It loads the
+browse MCP from the live host: OpenCode loads `browse:browse`, and Claude Code reads the MCP
+resource `skill://browse/SKILL.md` when available. The `browse` CLI stays as the fallback.
+Apple Events (`apple-events/guide.md`) apply only when Alex asks for them; cookie auth
+(`cookie-auth/guide.md`) applies only to authorized automation after confirming service
+scope. Neither is a fallback. No local copy of the browse instructions, timer, or submodule.
+
+The retired manual agent-definition skill and Cloudflare CLI skill were removed, including
+`cf-env.sh`. `skills/scripts/check.sh` and both baselines point at the moved browser paths;
+both upstream audit scripts skip the old browse path. The relay serves the current guide.
+
+Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck` and the browser suites
+under `browser-control/`. Expect 20 local skills and no references to the two retired skills.
 
 ## Visual design and diagrams
 

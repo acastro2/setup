@@ -38,8 +38,8 @@ own folder: `scripts/`, `references/`, `assets/`. A path outside the repo is all
 for a work artifact the skill cites, such as an incident's evidence file, and the exact span
 is recorded in `skillcheck/policy.py` under `external_paths`. Why: a skill that calls
 `~/.claude/scripts/...` breaks the day that tree moves, and two copies of the same helper
-drift apart. `browser-cookie-auth`, `cf-cli`, and `research` were rebuilt this way on
-2026-10-26.
+drift apart. `research` was rebuilt this way on 2026-10-26, and `browser-control` now
+holds its specialist guides and scripts.
 
 **Never hardcode a model in a skill.** Name the role (scout, smart, or the host default), read the
 model from the host config, and let the host route it; if the spawn tool exposes no override, omit
@@ -84,7 +84,7 @@ Run this when Alex asks to resync, re-audit, or refresh the upstreams. PR #8 (20
 9. **Record.** Update the README Pin column, the skill's `PROVENANCE.md` or `UPSTREAM.md`, and the repo's handoff file (`handoff` skill).
 10. **Gate and ship.** Locally, `pre-commit run --all-files` and the tests of each skill you changed must pass. CI runs the full `./scripts/check.sh` on the PR. Commit by area. pre-commit stashes unstaged files during a commit, so commit together any changes that depend on each other: a skillcheck policy with the copies it exempts, a hook exclude with the file it names. Push and open the PR as acastro2 (`GH_TOKEN=$(gh auth token --user acastro2)` for that one command). Write the body with `writing` (`writing/references/pr-description.md`, the full standards, not the old `coding/references/` forward), and confirm CI passes.
 
-**Why:** On 2026-11-13 an agent called a correct sync report false, because its checkout was detached and 21 commits behind `origin/main`. The same agent first listed `cf-cli` as derived from cloudflare/skills on a 0.81 character ratio, but the two files share 0 of 45 long lines. Pins were missing for most rows, so drift was visible only when someone checked by hand.
+**Why:** On 2026-11-13 an agent called a correct sync report false, because its checkout was detached and 21 commits behind `origin/main`. The same agent first listed a skill as derived from another repo on a 0.81 character ratio, but the two files share 0 of 45 long lines. Pins were missing for most rows, so drift was visible only when someone checked by hand.
 
 ## Skill anatomy
 

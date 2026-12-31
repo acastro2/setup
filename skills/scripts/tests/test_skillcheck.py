@@ -221,8 +221,8 @@ def test_this_repo_passes_its_own_gate() -> None:
     # Every local skill by name. A literal, so a lost or revived skill cannot pass:
     # adding or removing one is a deliberate edit here.
     expected = set("""
-        agent-creator archeologist browser-apple-events browser-control
-        browser-cookie-auth builder-demo cf-cli coding diagrams handoff
+        archeologist browser-control
+        builder-demo coding diagrams handoff
         jev mesh-measure
         personal-finance-advisor printed-part-modeling procedures project-management
         research reviewer rex terminal-report testing triage visual-design writing

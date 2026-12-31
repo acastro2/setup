@@ -1,8 +1,3 @@
----
-name: browser-cookie-auth
-description: Reuse an already-authenticated interactive browser session (SSO/passkey login) to authenticate scripted automation against an internal web service, by caching session cookies to disk with a TTL instead of re-triggering login on every run. Use when building a new REST/API automation against an internal tool that only supports interactive SSO (no service principal, no API key) -- e.g. a new SharePoint site, an internal wiki, an internal dashboard -- and you want the same "log in once, reuse the session" pattern already used for the SharePoint page assistant. Do NOT use to access a service the operator isn't already personally authorized to use, and do not use it as a substitute for a real service credential when one is available.
----
-
 # Browser Cookie Auth
 
 Pattern for scripted automation against internal services that only support interactive
@@ -59,7 +54,7 @@ specific service named and confirmed first.
 ## Usage
 
 ```bash
-python3 scripts/cookie_auth.py <service_slug> <url> \
+python3 "$HOME/.agents/skills/browser-control/cookie-auth/scripts/cookie_auth.py" <service_slug> <url> \
   [--cookie-names FedAuth,rtFa] [--ttl-hours 7] [--refresh] \
   [--browser chromium|msedge|chrome] [--timeout 120]
 ```

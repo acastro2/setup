@@ -36,7 +36,7 @@ run "$UV" run --with pyyaml==6.0.4 python -m skillcheck
 
 # --- tests ---------------------------------------------------------------------
 run "$UV" run --with pytest==9.2.0 --with pyyaml==6.0.4 --with requests==2.34.2 python -m pytest scripts/tests -q
-run "$UV" run --with pytest==9.2.0 --with requests==2.34.2 python -m pytest browser-cookie-auth/tests -q
+run "$UV" run --with pytest==9.2.0 --with requests==2.34.2 python -m pytest browser-control/cookie-auth/tests -q
 run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/lessons -q
 run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/weekly -q
 run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/test_desk.py -q
@@ -46,9 +46,9 @@ run python3 -m unittest discover -s project-management/tests/curator -p 'test_*.
 # Apple Events exist only on macOS and the suite raises by design elsewhere, so skip it
 # rather than fail the gate on a Linux runner.
 if [ "$(uname -s)" = "Darwin" ]; then
-  run python3 -m unittest discover -s browser-apple-events/tests -p 'test_*.py'
+  run python3 -m unittest discover -s browser-control/apple-events/tests -p 'test_*.py'
 else
-  echo "== browser-apple-events: skipping (Apple Events need macOS)"
+  echo "== browser-control/apple-events: skipping (Apple Events need macOS)"
 fi
 run python3 -m unittest discover -s writing/tests -p 'test_*.py'
 run_in project-management/m365/scripts python3 -m unittest tests
