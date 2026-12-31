@@ -9,11 +9,35 @@ import {
   openSync,
   realpathSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeSync,
 } from "node:fs"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 import { append } from "../ledger/journal.ts"
+
+// A repo's committed handoff file, root HANDOFF.md first, then docs/HANDOFF.md. Reads no contents.
+// A symlink that resolves outside the checkout does not count.
+export function repoHandoffFile(repo: string): "HANDOFF.md" | "docs/HANDOFF.md" | null {
+  let root: string
+  try {
+    root = realpathSync(repo)
+  } catch {
+    return null
+  }
+  for (const rel of ["HANDOFF.md", "docs/HANDOFF.md"] as const) {
+    const file = join(root, rel)
+    try {
+      if (!statSync(file).isFile()) continue
+      const real = realpathSync(file)
+      if (real !== root && !real.startsWith(root + sep)) continue
+      return rel
+    } catch {
+      // absent, unreadable, or broken link: try the next candidate
+    }
+  }
+  return null
+}
 
 interface WorkstreamRow {
   id: string

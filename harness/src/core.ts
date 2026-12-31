@@ -21,7 +21,7 @@ import { objectiveLine } from "./policies/objective.ts"
 import { rememberAgentPid } from "./policies/cgroup.ts"
 import { killedLine } from "./policies/janitor.ts"
 import { handlePrompt } from "./policies/prompt.ts"
-import { agentOf, hasPendingQuestion } from "./policies/root.ts"
+import { agentOf, hasPendingQuestion, nonRoot } from "./policies/root.ts"
 import { agentData, lastProcId, runtimeInjections, staleInjections, workerStartData } from "./policies/staleworker.ts"
 import { focusInjections } from "./policies/focus.ts"
 import { agentMessageInjections, drainQueuedAgentMessages } from "./policies/agentmsg.ts"
@@ -36,7 +36,7 @@ import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { parse } from "./shell/parse.ts"
 import { cdDir } from "./shell/parse.ts"
-import { writeLive } from "./worktree/handoff.ts"
+import { repoHandoffFile, writeLive } from "./worktree/handoff.ts"
 import { land, spawnGit } from "./worktree/lifecycle.ts"
 import { ALLOW, type Decision, type HarnessEvent } from "./types.ts"
 
@@ -328,6 +328,21 @@ const joinContext = (parts: (string | null | undefined)[]): string | undefined =
   return t || undefined
 }
 
+// Repo handoff guidance for root sessions: Claude session.start, OpenCode first prompt, both after compaction.
+function repoHandoffLine(env: Env, off: boolean): string | null {
+  if (off) return null
+  const { db, ev } = env
+  const claudeStart = ev.tool === "claude" && ev.event === "session.start"
+  const opencodeCompact = ev.tool === "opencode" && isCompact(env)
+  const opencodeFirstPrompt = ev.tool === "opencode" && ev.event === "prompt" && env.turn === 1
+  if (!claudeStart && !opencodeCompact && !opencodeFirstPrompt) return null
+  if (nonRoot(db, ev)) return null
+  const repo = repoOf(ev.cwd)
+  const rel = repo ? repoHandoffFile(repo) : null
+  if (!rel) return null
+  return `Repo handoff: ${rel}. Read it and check its Updated SHA and status against the repo before work. Re-read, then edit only your own block at milestones, direction changes, or before leaving a process running: keep State (with proof), <=400 words per own block and <=3 Next items, update Updated with HEAD, and remove only your own finished block. List any running process by name, port, PID, and kill command. Never add secrets; private names only in confirmed private repos. Never create a second copy, and do not create a handoff file unless Alex asks. Edit \`.harness/HANDOFF.live.md\` only with \`workstream_update\`.`
+}
+
 // Runs the policies for one tool call in order. The first deny ends the chain and wins; else the first
 // hit that names a rule leads. Every policy's data goes to the journal row.
 function chain(...policies: (() => Out | null)[]): Out | null {
@@ -356,6 +371,7 @@ async function route(env: Env, off: boolean): Promise<Out> {
       const text = joinContext([
         takeInbox(ev.session),
         ...context,
+        repoHandoffLine(env, off),
         off ? null : objectiveLine(db, ev.session),
         off ? null : killedLine(db, ev.session, ev.time),
       ])
@@ -374,6 +390,7 @@ async function route(env: Env, off: boolean): Promise<Out> {
         takeInbox(ev.session),
         ...(off ? [] : liveNeighbours(db, ev)),
         off ? null : liveHandoffLine(db, ev),
+        repoHandoffLine(env, off),
         off ? null : keptProcessLine(db, ev.session, ev.time),
         restored?.text,
       ])

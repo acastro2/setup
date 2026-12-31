@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 13:00 CST, HEAD [76e3c23](https://github.com/acastro2/setup/commit/76e3c2357763ce6f42d8d05c3ed8cd37560ee60e) (installed harness checks)
+Updated: 2026-12-31 13:06 CST, HEAD [7ac281c](https://github.com/acastro2/setup/commit/7ac281cc3f47795fecc4c5284b36da9f85a8709d) (check both clients without the handoff skill)
 
 ## Harness completion checks (2026-12-31)
 
@@ -308,16 +308,11 @@ Gotchas and dead ends:
 - PR description: the number check flags correct derived numbers (`429`), and the word limit counts notes outside the fenced body. Check those flags by hand.
 - `checks.yml` runs on pull requests only, so a direct push to main gets no CI.
 
-## handoff skill
+## Repo handoff guidance
 
-State: `handoff/SKILL.md` reviewed and rewritten, pushed in `0aacd4a`: check the file against the repo on read, re-read before a write, one block per workstream, 400-word limit, gotchas section, never secrets. The AGENTS.md rule in opencode_config (`f0065cb`) and `~/.claude/CLAUDE.md` (`03cfdc9`) is committed. Checked 2026-11-16 by `git log`.
+State: the [harness](../harness/README.md#repo-handoff-guidance) supplies repo handoff instructions. `terminal-report` remains a shared skill. On 2026-12-31, `./bin/setup-apply --home <temporary-home> --profile home` removed stale `handoff` links and linked 35 skills in each client (18 local, 17 built).
 
-Next:
-1. Optional: a behaviour eval in which a fresh agent reads only this file and must state its next command. It needs a fixture with a running server and a HANDOFF.md; the trigger runner cannot set that up.
-
-Gotchas and dead ends:
-- Trigger runs: `python3 scripts/run_triggers.py --skill handoff <out>`. Results are in `~/.agents/skill-workspace/alex-skills/handoff/triggers-*`.
-- SessionStart hook to auto-load the file: Alex said not now (2026-11-16).
+Next: apply the approved harness before syncing the clients. Verify `~/.agents/skills/` and `~/.claude/skills/` have `terminal-report` but no `handoff` link.
 
 ## projects-curator
 

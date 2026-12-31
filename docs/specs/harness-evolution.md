@@ -437,7 +437,7 @@ If the main checkout has uncommitted changes of its own (Alex editing by hand), 
 - The `workstreams` table holds each live workstream: owner, worktrees in order, state, next steps, running processes, updated.
 - The harness renders it into a read-only `.harness/HANDOFF.live.md` in every worktree at `session.start` and after each change. Agents read it to see who does what, and where.
 - Agents change their own entry with the `workstream_update` MCP tool, never by editing the file.
-- The committed `HANDOFF.md` keeps only lasting context: repo gotchas and long-running items, 150 lines at most. The `handoff` skill changes to match, and the repo's own `docs/HANDOFF.md` is the first one to clean up.
+- The committed `HANDOFF.md` keeps only lasting context: repo gotchas and long-running items, 150 lines at most. The harness injects concise repo handoff guidance for root sessions instead of a standalone `handoff` skill, and the repo's own `docs/HANDOFF.md` is the first one to clean up.
 
 **Conflict watch (D79 to D82).** Agents in many worktrees keep hitting merge conflicts, so the waker watches for them and fixes them:
 

@@ -222,7 +222,7 @@ def test_this_repo_passes_its_own_gate() -> None:
     # adding or removing one is a deliberate edit here.
     expected = set("""
         3d-modeling archeologist browser-control
-        coding diagrams handoff
+        coding diagrams
         jev
         procedures project-management prompting
         research reviewer rex terminal-report testing triage video-generation visual-design writing

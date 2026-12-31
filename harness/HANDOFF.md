@@ -1,6 +1,12 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 12:36 CST, HEAD [c5883b8](https://github.com/acastro2/setup/commit/c5883b8f0f48756669490414b0880b145a2cd441) (verdict after a closed example)
+Updated: 2026-12-31 13:06 CST, HEAD [7ac281c](https://github.com/acastro2/setup/commit/7ac281cc3f47795fecc4c5284b36da9f85a8709d) (check repo handoff guidance)
+
+## 2026-12-31: Repo handoff guidance
+
+State: [repo handoff guidance](README.md#repo-handoff-guidance) replaces the standalone skill. On 2026-12-31, 40 checks passed through `src/adapters/claude.ts` and `src/adapters/opencode-plugin.ts`. In a linked worktree, the prompt named the worktree's file, not the main checkout's file. All 24 synthetic tool decisions matched the installed version.
+
+Next: after apply, check Claude Code at startup, OpenCode on its first prompt and both after compaction. Use a temporary `HARNESS_STATE_DIR` and a test repo. Expect `Repo handoff: HANDOFF.md` before `docs/HANDOFF.md` in the lookup order. Expect no file contents. The harness still generates `.harness/HANDOFF.live.md` separately.
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 

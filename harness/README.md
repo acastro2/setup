@@ -324,6 +324,20 @@ An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in
 - **Janitor (`harness/src/policies/janitor.ts`):** Kills test/build runs (`vitest`, `jest`, `esbuild`, `webpack`, `tsc`, `pytest`) in live session trees at 60 s tree CPU time or 10 min wall time, orphaned test/build runs past 10 min wall time, and orphaned dev servers (`vite`, `nodemon`, `playwright-mcp`) past 30 min wall time. Skips `keep_process` trees and harness scripts.
 - **Process lifecycle (`harness/src/policies/processes.ts`, `harness/src/ledger/killaudit.ts`):** Unkept session processes and background worker processes are terminated on `session.end`. `keep_process(keep=true)` exempts a PID and records it for the handoff; kills are audited via `killaudit.ts`.
 
+### Repo handoff guidance
+
+The standalone `handoff` skill is retired. A root session gets a short `Repo handoff: <relative filename>` instruction when the repo has a regular `HANDOFF.md` at its root or, if not, in `docs/`. It names the file only: it never reads or injects its contents, never writes or creates files, and ignores a symlink that resolves outside the checkout.
+
+Claude gets it on session start, OpenCode on its first prompt, and both after compaction. It does not appear on later ordinary prompts, in workers or subagents, when no file exists, or when the harness is disabled. Existing rules, state, compaction restore, and live handoff behavior are unchanged.
+
+- **Check before work:** Read the file, take its `Updated:` HEAD and status, and compare with the repo: `git log --oneline <sha>..HEAD`, `git status --short`, branch and PR state, uncommitted files, and running processes (`lsof -i :<port>`, `ps -p <pid>`). Fix a false claim before work and say so in one line; the repo wins over the file.
+- **Write at every milestone, direction change, Alex decision that changes the next session, or before leaving a process running.** Re-read the file just before writing. Edit only your own workstream block and your own rows in `## Running processes` and `## Pointers`; leave other workstreams alone even when stale and report stale blocks to Alex. Update `Updated:` with the current `HEAD` and short reason.
+- **Shape and limits:** `# HANDOFF: <repo>`, `Updated: <YYYY-MM-DD HH:MM TZ>, HEAD <short sha> (<reason>)`, and one `## <workstream>` block per stream with `State:` (what works, what is half done, branch, PR, checked date and command or "not re-checked") and `Next:` (at most 3 items with exact commands or paths). `Blockers:` and `Gotchas and dead ends:` are optional. Keep each block to 400 words or less, rewrite it to current truth instead of appending, and delete a finished workstream block and its merged PR pointers.
+- **Running processes:** name, port, PID, start time, workstream, and kill command. Remove the row when killed. If the repo has no handoff file, put the same line in the final reply.
+- **Do not put in the file:** decisions (link the ADR; dead ends go under Gotchas), history (git owns it), or anything a fresh session finds in seconds. Never add secrets or tokens. Private names (employers, ticket keys, people, account IDs) only when the repo is confirmed private with `gh repo view --json visibility`; if the command cannot run or returns unknown, fail closed and omit them.
+- **File rules:** root first, then `docs/HANDOFF.md`; never create a second copy. Do not create one unless Alex asks; then use the root file.
+- **Live handoff:** `.harness/HANDOFF.live.md` in each worktree is rendered read-only by the harness (`renderLive`/`writeLive`). Agents read it to see other sessions' worktrees and update their own entry only with `workstream_update`, never by editing the file.
+
 ### Retry trial (`HARNESS_RETRY_TRIAL`)
 
 When a general worker's verify verdict is `red` or `partial`, the harness assigns a retry arm so we can measure whether a fresh worker beats a follow-up (2026-12-29).
