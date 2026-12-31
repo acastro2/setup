@@ -2,6 +2,7 @@
 // Evidence (2026-12-05): an Opus driver ran 14,030 calls, mostly poll loops (`sleep 58` x64, `gh run view`,
 // `gh pr checks`, `git fetch`), re-reading ~505k tokens per call while staying under the 60 s long-wait cap.
 import { createHash } from "node:crypto"
+import { resolve } from "node:path"
 import { scrub } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 import { parse } from "../shell/parse.ts"
@@ -268,17 +269,17 @@ function gitSubcommand(c: string[]): string | null {
 
 function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
   if (c[0] !== "git") return null
-  let dir: string | null = null
+  let checkout = cwd || "_"
   let i = 1
   for (; i < c.length; i++) {
     const a = c[i]!
     if (a === "--") return null
     if (a === "-C") {
-      if (i + 1 < c.length) dir = c[++i]!
+      if (i + 1 < c.length) checkout = resolve(checkout, c[++i]!)
       continue
     }
     if (a.startsWith("-C") && a.length > 2) {
-      dir = a.slice(2)
+      checkout = resolve(checkout, a.slice(2))
       continue
     }
     if (GIT_GLOBAL_VAL.has(a)) {
@@ -306,7 +307,6 @@ function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
     else refspecs.push(a)
   }
   refspecs.sort()
-  const checkout = dir || cwd || "_"
   // Keep URL credentials out of the poll key. Hash the tuple so refspecs can contain commas.
   const remoteNorm = (remote ?? "_").replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/?#@]*@/, "$1")
   const digest = createHash("sha256")
