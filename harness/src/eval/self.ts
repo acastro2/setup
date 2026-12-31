@@ -180,12 +180,14 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; index: number 
         continue
       }
     }
-    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
     if (fence) {
-      if (marker && marker[1]!.startsWith(fence) && !marker[2]!.trim()) fence = ""
+      // Inside a fence only a bare closing fence line closes it, never list text.
+      const closer = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
+      if (closer && closer[1]!.startsWith(fence) && !closer[2]!.trim()) fence = ""
       offset += line.length
       continue
     }
+    const marker = /^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(line)
     if (marker) {
       fence = marker[1]!
       offset += line.length
