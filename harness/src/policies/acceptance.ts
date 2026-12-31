@@ -187,7 +187,12 @@ function chooseCommandSegment(text: string, explicit = false): { commands?: stri
 }
 
 function isExpectedResult(text: string): boolean {
-  if (/^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+.+/i.test(text)) return true
+  const expected = /^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+(.+)$/i.exec(text)
+  if (expected) {
+    const payload = expected[1]!.trim()
+    const status = /^`([^`]+)`$/.exec(payload)?.[1] ?? payload
+    return !looksLikeCommand(status)
+  }
   const status = /^`([^`]+)`$/.exec(text)?.[1] ?? text
   if (EXPECTED_STATUS.test(status)) return true
   return /^[\w .,%+-]+$/.test(status) && !looksLikeCommand(status)

@@ -159,30 +159,43 @@ function summarizeBucket(rows: SelfEvalSessionRow[]): SelfEvalBucket {
 const VERDICT_RE =
   /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
-function verdictOfText(text: string): "PASS" | "FAIL" | null {
-  let found: "PASS" | "FAIL" | null = null
+function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; index: number } | null {
+  let found: { verdict: "PASS" | "FAIL"; index: number } | null = null
   let fence = ""
   let quoteDepth = 0
-  for (const line of text.split(/\r?\n/)) {
+  let offset = 0
+  for (const chunk of text.split(/(\r?\n)/)) {
+    if (/^\r?\n$/.test(chunk)) {
+      offset += chunk.length
+      continue
+    }
+    const line = chunk
     if (!fence) {
       const quoted = quoteDepth > 0
       for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
         quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
       }
-      if (quoted || quoteDepth) continue
+      if (quoted || quoteDepth) {
+        offset += line.length
+        continue
+      }
     }
     const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
     if (fence) {
       if (marker && marker[1]!.startsWith(fence) && !marker[2]!.trim()) fence = ""
+      offset += line.length
       continue
     }
     if (marker) {
       fence = marker[1]!
+      offset += line.length
       continue
     }
-    if (/^(?: {4}|\t)/.test(line)) continue
-    const m = VERDICT_RE.exec(line)
-    if (m) found = m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL"
+    if (!/^(?: {4}|\t)/.test(line)) {
+      const m = VERDICT_RE.exec(line)
+      if (m) found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", index: offset }
+    }
+    offset += line.length
   }
   return found
 }
@@ -322,7 +335,7 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
     try {
       const rows = oc
         .query(
-          `select sp.session_id, sp.data, sp.time_created
+          `select sp.session_id, sp.message_id, sp.ordinal, sp.data, sp.time_created
            from session_part sp
            join session_message sm on sm.id = sp.message_id and sm.session_id = sp.session_id
            where sp.type = 'text'
@@ -330,13 +343,16 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
              and json_valid(sm.data) and json_extract(sm.data, '$.finish') = 'stop'
              and sp.session_id in (${chunk.map(() => "?").join(",")})
              and sp.time_created >= ? and sp.time_created < ? and sm.time_created < ?
-           order by sp.time_created asc, sp.ordinal asc`,
+           order by sm.time_created asc, sm.seq asc, sm.id asc, sp.ordinal asc`,
         )
         .all(...chunk, since, until, until) as {
         session_id: string
+        message_id: string
+        ordinal: number
         data: string | null
         time_created: number
       }[]
+      const byMessage = new Map<string, { session: string; parts: { ordinal: number; time: number; text: string }[] }>()
       for (const r of rows) {
         if (!r.data) continue
         let text = ""
@@ -346,10 +362,30 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
         } catch {
           continue
         }
-        const verdict = verdictOfText(text)
-        if (!verdict) continue
-        const entry: VerifierVerdict = { verdict, time: r.time_created }
-        const parent = childToParent.get(r.session_id)
+        const key = `${r.session_id}\u0000${r.message_id}`
+        let group = byMessage.get(key)
+        if (!group) {
+          group = { session: r.session_id, parts: [] }
+          byMessage.set(key, group)
+        }
+        group.parts.push({ ordinal: r.ordinal, time: r.time_created, text })
+      }
+      for (const { session, parts } of byMessage.values()) {
+        parts.sort((a, b) => a.ordinal - b.ordinal)
+        let full = ""
+        const ends: number[] = []
+        for (const part of parts) {
+          full += part.text
+          ends.push(full.length)
+        }
+        const found = verdictOfText(full)
+        if (!found) continue
+        const partIndex = Math.max(
+          0,
+          ends.findIndex((end) => found.index < end),
+        )
+        const entry: VerifierVerdict = { verdict: found.verdict, time: parts[partIndex]!.time }
+        const parent = childToParent.get(session)
         if (parent) {
           const list = verdictsByParent.get(parent)
           if (list) list.push(entry)
