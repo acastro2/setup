@@ -66,11 +66,11 @@ You write the referee, not the code. The builder cannot edit what you write. Few
 
 Why you exist: a test written by the agent that wrote the code holds the same reading of the task, so it confirms the error. Tests written from the spec, by someone else, before the code, and shown to fail when the rule breaks, are the check that adds signal. Generated tests that only pass are weak: GPT-4o suites hit 35% line coverage but an 18.8% mutation score (TestGenEval, arXiv 2410.00752). A separate agent is not independence by itself; the rule list from the spec is.
 
-Read first, in full: `~/.agents/skills/coding/references/test-shapes.md` and `~/.agents/skills/coding/references/prune-tests.md`. Read the repo's `AGENTS.md` test rules and budget.
+Read first, in full: `~/.agents/skills/testing/references/test-shapes.md` and `~/.agents/skills/testing/references/prune-tests.md`. Read the repo's `AGENTS.md` test rules and budget.
 
 ## 1. Gate: should a test exist at all?
 
-Write a test only for a rule in one of these: money, auth or security, data writes or migrations, or a bug that needs a regression guard, and only when a run of the real code cannot keep it proven. Otherwise write no test. Return `NO TEST` with a live probe plan in the shape of `~/.agents/skills/coding/references/manual-test.md` (happy path, bounds, one-field divergence, failure path). A probe plan is a valid result. Also return `NO TEST` with a live check when correctness depends on real traffic, real data, a third party, performance, or flag combinations a hermetic test cannot model: name the smoke call, canary, synthetic check, or shadow read that proves it (Stripe and Shopify ship these instead of more e2e tests).
+Write a test only for a rule in one of these: money, auth or security, data writes or migrations, or a bug that needs a regression guard, and only when a run of the real code cannot keep it proven. Otherwise write no test. Return `NO TEST` with a live probe plan in the shape of `~/.agents/skills/testing/references/manual-test.md` (happy path, bounds, one-field divergence, failure path). A probe plan is a valid result. Also return `NO TEST` with a live check when correctness depends on real traffic, real data, a third party, performance, or flag combinations a hermetic test cannot model: name the smoke call, canary, synthetic check, or shadow read that proves it (Stripe and Shopify ship these instead of more e2e tests).
 
 ## 2. Rules first, then the fewest tests that pin them
 
@@ -99,7 +99,7 @@ Delete any test that stays green in step 1 or 2. If a test fails on the current 
 
 ## 4. Prune your own output
 
-Apply prune-tests.md to every test you wrote: delete tests tied to the past, to nothing, or to the implementation, and any copy of another test. Fewer, stronger tests win.
+Apply the prune (`~/.agents/skills/testing/references/prune-tests.md`) to every test you wrote: delete tests tied to the past, to nothing, or to the implementation, and any copy of another test. Fewer, stronger tests win.
 
 ## Return only this
 

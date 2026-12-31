@@ -1,6 +1,6 @@
 ---
 name: triage
-description: "Take one request Alex got and drive it to done: a GitHub PR to triage, fix and merge, review comments on his PR, a Slack or Teams ask, or a Jira ticket. Reads the real state and gives a verdict: merge, fix then merge, request changes, decline, or ask. Then does the smallest fix, merges, manual-tests on dev, ships to production with Alex's one-tap approvals, proves it live, and closes the loop with a link. Use when Alex pastes a PR, thread, message or ticket link and says triage, merge this, look at this, handle this, address the comments, ship it, or 'merge if it looks good'. Not for a critique only (reviewer), writing code or a PR body (coding), or tracking promises over time (desk)."
+description: "Take one request Alex got and drive it to done: a GitHub PR to triage, fix and merge, review comments on his PR, a Slack or Teams ask, or a Jira ticket. Reads the real state and gives a verdict: merge, fix then merge, request changes, decline, or ask. Then does the smallest fix, merges, manual-tests on dev, ships to production with Alex's one-tap approvals, proves it live, and closes the loop with a link. Use when Alex pastes a PR, thread, message or ticket link and says triage, merge this, look at this, handle this, address the comments, ship it, or 'merge if it looks good'. Not for a critique only (reviewer), writing code or a PR body (coding), or tracking promises and project management (desk)."
 ---
 
 # triage
@@ -80,8 +80,8 @@ to the first reference to close the loop.
 8. **Stop and ask** when the change is risky beyond its description (auth, money, data, IaC
    with destroys) or the verdict is unsure. Give the verdict and the options.
 9. **Manual test before prod, every time.** After the dev deploy and before any prod gate,
-   tag or release, run the `manual-test` protocol
-   (`../coding/references/manual-test.md`) on dev against the changed behavior. Only a `SHIP`
+   tag or release, run the `manual-test` mode of the `testing` skill
+   ([manual-test protocol](../testing/references/manual-test.md)) on dev against the changed behavior. Only a `SHIP`
    verdict goes to prod. `SHIP WITH FIXES`, `DO NOT SHIP` or `INCONCLUSIVE` stops the release:
    fix and re-test, or ask Alex. Green CI and a green dev deploy are not a manual test.
 10. **Close the loop.** Every outward change gets its direct link in the reply. Text that goes
@@ -109,5 +109,5 @@ Done is all of these, each with a link or command output:
 - A manual-test report on dev with verdict `SHIP`, before any prod step.
 - Live in production, proven by a direct read of the running thing (`ship-to-prod.md`).
 - The loop closed at the source: the thread reply, the ticket comment or transition, or the
-  `desk` promise marked done.
+  `desk` promise or project-management item marked done.
 - Leftovers named with an owner: a repo-wide rule failure, a cancelled job, a local branch.

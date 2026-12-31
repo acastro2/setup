@@ -17,8 +17,8 @@ flowchart LR
 
 1. Find how the repo reaches prod: its `AGENTS.md` and `.github/workflows/`.
 2. Hand the dev runs to `babysitter`. Wait for green before any prod step.
-3. **Manual test on dev.** Run the `manual-test` protocol
-   (`../../coding/references/manual-test.md`) against dev, scoped to the behavior this change
+3. **Manual test on dev.** Run the `manual-test` mode of the `testing` skill
+   ([manual-test protocol](../../testing/references/manual-test.md)) against dev, scoped to the behavior this change
    touches: the API call, the CLI command, the UI flow, or the job it changes. Collect only,
    then the verdict-first report. Only `SHIP` continues. For a change with no live behavior
    on dev (a lock file, a doc), say so in one line and skip it; never skip it for code.

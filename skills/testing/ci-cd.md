@@ -1,8 +1,3 @@
----
-name: improve-cicd
-description: Speed up, audit, or cut the cost of a GitHub Actions repo's CI and CD without letting it lie - job timing (waiting, setup, running), merge queue, test sharding, hooks, DORA metrics, deploys, rollouts, rollbacks, and releases. JS/TS, Python, and Go; OpenTofu on AWS, Kubernetes with Helm or Argo CD, Lambda and ECS, and package or image releases. Not for writing app code or tests, that is coding, and not for non-GitHub CI.
----
-
 # Improve CI and CD
 
 Make CI and CD fast without letting them lie. GitHub Actions only.
@@ -35,7 +30,7 @@ If a speed-up breaks one of these, drop the speed-up.
 
 ### A2. Audit first
 
-Run `python3 -I scripts/ci_audit.py OWNER/REPO --runs 150` (paths are relative to this skill). It splits every job into waiting, setup, and running, at p50 and p95, and names the biggest bucket. Fix that bucket first. How the buckets are measured, and their limits, are in [audit](references/audit.md).
+Run `python3 -I scripts/ci_audit.py OWNER/REPO --runs 150` (paths are relative to the `testing` skill). It splits every job into waiting, setup, and running, at p50 and p95, and names the biggest bucket. Fix that bucket first. How the buckets are measured, and their limits, are in [audit](references/audit.md).
 
 ### A3. Hit these budgets
 
@@ -62,11 +57,11 @@ The runner, cache, merge queue, and hook details are in [GitHub Actions](referen
 
 ### A5. Fewer tests, on evidence only
 
-- **For two weeks, log every test failure you fix as a caught regression or a change detector**, in the [real-work tracking](../coding/references/real-work-tracking.md) table. A change detector is a test that failed because the code changed, not because behaviour broke.
+- **For two weeks, log every test failure you fix as a caught regression or a change detector**, in the [real-work tracking](references/real-work-tracking.md) table. A change detector is a test that failed because the code changed, not because behaviour broke.
 - **Then delete the files that only detect change, and ban their patterns in `AGENTS.md`.**
 - **Never delete tests for authorization, privacy, migrations, or concurrency.**
 
-This matches `coding` part 3.
+This matches [the coding skill](../coding/SKILL.md#3-prove-it-by-hand) part 3.
 
 ## Part B: CD, everything after merge
 

@@ -1,6 +1,6 @@
 # Go
 
-Default tools for the budgets in `improve-cicd`. Checked 2026-11-24 (Go 1.27.4, golangci-lint v2.15.0, gotestsum v1.13.0). Check each command against the installed version before you use it.
+Default tools for the budgets in [the CI/CD guide](../ci-cd.md). Checked 2026-11-24 (Go 1.27.4, golangci-lint v2.15.0, gotestsum v1.13.0). Check each command against the installed version before you use it.
 
 | Job | Command | Notes |
 | --- | --- | --- |

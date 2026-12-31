@@ -1,6 +1,6 @@
 # JavaScript and TypeScript
 
-Default tools for the budgets in `improve-cicd`. Checked 2026-11-24 against Bun 1.4.5 (released 2026-11-19). Check each command against the installed version before you use it.
+Default tools for the budgets in [the CI/CD guide](../ci-cd.md). Checked 2026-11-24 against Bun 1.4.5 (released 2026-11-19). Check each command against the installed version before you use it.
 
 | Job | Command | Notes |
 | --- | --- | --- |
