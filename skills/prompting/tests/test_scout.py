@@ -111,20 +111,25 @@ class ScoutTest(unittest.TestCase):
                         self.assert_hidden(run, "PRIVATE-", CHECK, RECORD)
 
     def test_given_unusable_child_reply_when_claude_scouts_then_fails_silently(self):
+        success = {"type": "result", "subtype": "success", "is_error": False, "result": ANSWER_JSON}
+        searched = {"server_tool_use": {"web_search_requests": 1}}
         replies = {
-            "two objects": (f"{ANSWER_JSON}\n{ANSWER_JSON}", 0),
-            "prose before object": (f"Here it is:\n{ANSWER_JSON}", 0),
-            "child failed": (ANSWER_JSON, 1),
+            "two objects": {"result": f"{ANSWER_JSON}\n{ANSWER_JSON}"},
+            "prose before object": {"result": f"Here it is:\n{ANSWER_JSON}"},
+            "child failed": {"code": 1},
+            "stopped for a tool": {"events": [{**success, "stop_reason": "tool_use"}]},
+            "server searched the web": {"events": [{**success, "usage": searched}]},
         }
-        for name, (result, code) in replies.items():
+        for name, reply in replies.items():
             with self.subTest(name):
-                self.fake("claude", result, code)
+                self.fake("claude", **reply)
                 self.log.unlink(missing_ok=True)
 
                 run = self.scout("claude", VALID)
 
                 self.assertEqual(len(self.calls()), 1, "child was not called exactly once")
                 self.assertNotEqual(run.returncode, 0)
+                self.assertEqual(run.stdout, "")
                 self.assert_hidden(run, "CHILD-TEXT", "CHILD-STDERR", "Here it is", CHECK, RECORD)
 
     def test_given_opencode_events_when_scouting_then_only_one_tool_free_answer_passes(self):
@@ -145,9 +150,15 @@ class ScoutTest(unittest.TestCase):
 
         tool = event("tool_use", "msg_a", type="tool", tool="shell",
                      state={"status": "error", "error": "CHILD-TOOL-4b8e"})
+        def stopped(**part):
+            return [*reply("msg_a")[:-1], event("step_finish", "msg_a", reason="stop", **part)]
+
         bad = {"answered twice": reply("msg_a") + reply("msg_b"),
                "tool before answer": [tool, *reply("msg_a")],
-               "stop from another message": reply("msg_a")[:-1] + reply("msg_b")[-1:]}
+               "stop from another message": reply("msg_a")[:-1] + reply("msg_b")[-1:],
+               "stop with an error": stopped(error={}),
+               "stop with an error state": stopped(state={"status": "error",
+                                                          "error": "CHILD-TOOL-4b8e"})}
         for name, events in bad.items():
             with self.subTest(name):
                 self.fake("opencode", events=events)
@@ -157,6 +168,7 @@ class ScoutTest(unittest.TestCase):
 
                 self.assertEqual(len(self.calls()), 1, "child was not called exactly once")
                 self.assertNotEqual(run.returncode, 0)
+                self.assertEqual(run.stdout, "")
                 self.assert_hidden(run, "CHILD-TEXT", "CHILD-TOOL", "CHILD-STDERR", CHECK, RECORD)
 
 

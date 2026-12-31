@@ -69,9 +69,9 @@ def parse_answer(text):
 
 
 def has_error(obj):
-    return isinstance(obj, dict) and (
-        obj.get("is_error") not in (None, False) or bool(obj.get("error"))
-    )
+    # Tool state and error objects contradict a completed, text-only response.
+    return (obj.get("is_error", False) is not False
+            or obj.get("error") is not None or "state" in obj or "tool" in obj)
 
 
 def parse_claude(stdout):
@@ -81,7 +81,14 @@ def parse_claude(stdout):
         and env.get("type") == "result"
         and env.get("subtype") == "success"
         and env.get("is_error") is False
+        and env.get("stop_reason", "end_turn") == "end_turn"
+        and env.get("terminal_reason", "completed") == "completed"
+        and env.get("api_error_status") is None
         and not env.get("permission_denials")
+        and not env.get("safety_stops")
+        and not env.get("subagent_stats", {}).get("spawned")
+        and not any(env.get("usage", {}).get("server_tool_use", {}).values())
+        and not any(m.get("webSearchRequests") for m in env.get("modelUsage", {}).values())
         and not has_error(env)
         and type(env.get("num_turns", 1)) is int
         and env.get("num_turns", 1) == 1
