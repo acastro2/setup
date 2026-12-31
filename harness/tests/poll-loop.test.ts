@@ -231,14 +231,25 @@ test("given three checkouts picked by cd, when each fetches the same remote and 
   expect(await outcomesOf("s-cd-checkouts", commands)).toEqual(["allow", "allow", "allow"])
 })
 
-test("given one checkout, when it is picked by relative cd, absolute cd and git -C, then the 3rd fetch denies", async () => {
-  expect(
-    await outcomesOf("s-cd-forms", [
+test.each([
+  [
+    "relative cd, absolute cd and git -C",
+    [
       "cd repo-a && git fetch origin main",
       "cd /tmp/opencode/repo-a && git fetch origin main",
       "git -C repo-a fetch origin main",
-    ]),
-  ).toEqual(["allow", "allow", "deny"])
+    ],
+  ],
+  [
+    "cd and git -C under the home folder",
+    [
+      "cd ~/fixture && git fetch origin main",
+      "git -C ~/fixture fetch origin main",
+      "cd ~/fixture && git fetch origin main",
+    ],
+  ],
+])("given one checkout, when it is picked by %s, then the 3rd fetch denies", async (_forms, commands) => {
+  expect(await outcomesOf("s-cd-forms", commands)).toEqual(["allow", "allow", "deny"])
 })
 
 test("given one workflow, when gh run list changes branch it passes, and the 3rd check of one branch denies", async () => {

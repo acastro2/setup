@@ -492,6 +492,50 @@ test("Given rows dated after until, When the report runs, Then they neither prov
   expect(r.goals).toEqual(goals(5, 2, 3, 0, 2 * MIN + 2000))
 })
 
+test("Given a verifier answer still being written at until, Then it proves nothing, and once complete only an unquoted verdict counts, timed from its text", () => {
+  // Part times in minutes; the last number is when the message completed. until is minute 5.
+  const answers: Record<string, { parts: [number, string][]; completed: number }> = {}
+  for (const verdict of ["PASS", "FAIL"]) {
+    answers[`s_quoted_${verdict}`] = {
+      parts: [
+        [4, "The previous answer was `\n"],
+        [4, `VERDICT: ${verdict}\n`],
+        [6, "` but I did not check it."],
+      ],
+      completed: 7,
+    }
+  }
+  answers.s_real = {
+    parts: [
+      [4, "VERDICT: "],
+      [4, "PASS\n"],
+    ],
+    completed: 6,
+  }
+  for (const [session, { parts, completed }] of Object.entries(answers)) {
+    const child = `${session}_child`
+    const created = T0 + 4 * MIN
+    root(session)
+    bundle(session, "green", T0 + MIN)
+    ocSession(child, session, "verifier", created)
+    const time = { created, completed: T0 + completed * MIN }
+    const id = message(child, "assistant", created, { time, finish: "stop" })
+    for (const [i, [minute, text]] of parts.entries()) {
+      const at = T0 + minute * MIN
+      const data = JSON.stringify({ type: "text", text })
+      oc.query("insert into session_part values(?,?,?,?,?,?,?,?)").run(id, child, i, "text", "", at, at, data)
+    }
+  }
+
+  const early = report(T0 + 5 * MIN)
+  expect(evidence(early)).toEqual({ s_quoted_PASS: "unknown", s_quoted_FAIL: "unknown", s_real: "unknown" })
+  expect(early.goals).toEqual(goals(3, 0, 3, 0, null))
+
+  const late = report()
+  expect(evidence(late)).toEqual({ s_quoted_PASS: "unknown", s_quoted_FAIL: "unknown", s_real: "verified" })
+  expect(late.goals).toEqual(goals(3, 1, 2, 0, 4 * MIN))
+})
+
 test("Given internal notices, a subagent brief and a skill-workspace run, When the report runs, Then only the user's prompt is a goal, timed from that prompt", () => {
   root("s_user")
   prompt("s_user", T0 + 2 * MIN, "<background-result id=\"job_1\">done</background-result>")
