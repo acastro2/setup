@@ -1,10 +1,10 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [7a90084](https://github.com/acastro2/setup/commit/7a900842f5b4a701a82facaf2dcd8c6cc0b88bad)
+Updated: 2026-12-31, HEAD [208d9b3](https://github.com/acastro2/setup/commit/208d9b378f9c7c3ef6e52d1000c34ff90ac7429f)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: 125 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). Neither client credited a truncated read, an absent session or a replay after a failed read. Another client cannot complete or clear a pending read. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client and made zero changes on the second run. The private trace maps 112 original guide bullets to 103 current bullets, 34 skills and 44 registered rules.
+State: 125 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). Neither client credited a truncated read, an absent session or a replay after a failed read. Replaying a used call ID after compaction gave no credit. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client and made zero changes on the second run. The private trace maps 112 original guide bullets to 103 current bullets, 34 skills and 44 registered rules.
 
 Next:
 

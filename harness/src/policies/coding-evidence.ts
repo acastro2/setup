@@ -72,9 +72,11 @@ export const lastCompaction = (db: Database, session: string, host: string): num
 // Every completion consumes its start, even on failure. Without host ids, two adjacent starts are ambiguous.
 function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_read", callHash?: string): boolean {
   if (!ev.session.trim()) return false
+  // Compaction resets credit, not the identity of a call already seen in this session.
+  const boundary = lastCompaction(db, ev.session, ev.tool)
   const rows = db
     .query(
-      `select coalesce(json_extract(data_json, '$.${field}.kind'), 'spent') as kind from journal
+      `select seq, coalesce(json_extract(data_json, '$.${field}.kind'), 'spent') as kind from journal
        where session_id = ? and seq > ? and json_extract(data_json, '$.agent_id') is ?
          and (
            (json_extract(data_json, '$.${field}.tool') = ? and json_extract(data_json, '$.${field}.host') is ?
@@ -86,7 +88,7 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
     )
     .all(
       ev.session,
-      lastCompaction(db, ev.session, ev.tool),
+      callHash ? 0 : boundary,
       ev.agentId ?? null,
       ev.toolName!,
       ev.tool,
@@ -95,9 +97,11 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
       ev.tool,
       callHash ?? null,
     ) as {
+    seq: number
     kind: string
   }[]
-  return rows[0]?.kind === "start" && (callHash ? rows.length === 1 : rows[1]?.kind !== "start")
+  if (rows[0]?.kind !== "start" || rows[0].seq <= boundary) return false
+  return callHash ? rows.length === 1 : rows[1]?.kind !== "start"
 }
 
 // A completion with a changed or missing target still consumes the pending read. Never log the target here.
