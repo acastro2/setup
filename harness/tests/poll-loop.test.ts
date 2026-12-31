@@ -226,6 +226,21 @@ test("given one checkout, when git fetch changes remote or ref it passes, and th
   ).toEqual(["allow", "allow", "deny"])
 })
 
+test("given three checkouts picked by cd, when each fetches the same remote and ref, then all are allowed", async () => {
+  const commands = ["repo-a", "repo-b", "repo-c"].map((repo) => `cd /tmp/opencode/${repo} && git fetch origin main`)
+  expect(await outcomesOf("s-cd-checkouts", commands)).toEqual(["allow", "allow", "allow"])
+})
+
+test("given one checkout, when it is picked by relative cd, absolute cd and git -C, then the 3rd fetch denies", async () => {
+  expect(
+    await outcomesOf("s-cd-forms", [
+      "cd repo-a && git fetch origin main",
+      "cd /tmp/opencode/repo-a && git fetch origin main",
+      "git -C repo-a fetch origin main",
+    ]),
+  ).toEqual(["allow", "allow", "deny"])
+})
+
 test("given one workflow, when gh run list changes branch it passes, and the 3rd check of one branch denies", async () => {
   for (const [session, flag] of [["s-b", "-b "], ["s-branch", "--branch "], ["s-branch-eq", "--branch="], ["s-b-joined", "-b"]] as const) {
     const commands = ["main", "dev", "release"].map((branch) => `gh run list -w ci.yml ${flag}${branch}`)
