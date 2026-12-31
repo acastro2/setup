@@ -68,10 +68,23 @@ def parse_answer(text):
     return answer
 
 
-def has_error(obj):
-    # Tool state and error objects contradict a completed, text-only response.
-    return (obj.get("is_error", False) is not False
-            or obj.get("error") is not None or "state" in obj or "tool" in obj)
+def unsafe_metadata(obj):
+    # Usage can be per iteration, not just a total. Do not inspect the answer:
+    # both transports carry it as a string until the envelope passes.
+    if isinstance(obj, list):
+        return any(map(unsafe_metadata, obj))
+    if not isinstance(obj, dict):
+        return False
+    return (
+        obj.get("is_error", False) is not False or obj.get("error") is not None
+        or obj.get("errors") or obj.get("api_error_status") is not None
+        or "state" in obj or "tool" in obj or obj.get("tool_use")
+        or obj.get("type") in ("error", "tool", "tool_use", "server_tool_use")
+        or obj.get("stop_reason", "end_turn") != "end_turn"
+        or any(obj.get("server_tool_use", {}).values())
+        or obj.get("webSearchRequests") or obj.get("webFetchRequests")
+        or any(map(unsafe_metadata, obj.values()))
+    )
 
 
 def parse_claude(stdout):
@@ -81,15 +94,11 @@ def parse_claude(stdout):
         and env.get("type") == "result"
         and env.get("subtype") == "success"
         and env.get("is_error") is False
-        and env.get("stop_reason", "end_turn") == "end_turn"
         and env.get("terminal_reason", "completed") == "completed"
-        and env.get("api_error_status") is None
         and not env.get("permission_denials")
         and not env.get("safety_stops")
         and not env.get("subagent_stats", {}).get("spawned")
-        and not any(env.get("usage", {}).get("server_tool_use", {}).values())
-        and not any(m.get("webSearchRequests") for m in env.get("modelUsage", {}).values())
-        and not has_error(env)
+        and not unsafe_metadata(env)
         and type(env.get("num_turns", 1)) is int
         and env.get("num_turns", 1) == 1
     ):
@@ -105,10 +114,10 @@ def parse_opencode(stdout):
 
     message_id, session_id = None, None
     for event, (kind, part_type) in zip(events, OPENCODE_EVENTS):
-        if event.get("type") != kind or has_error(event):
+        if event.get("type") != kind or unsafe_metadata(event):
             raise Invalid()
         part = event.get("part")
-        if not isinstance(part, dict) or part.get("type") != part_type or has_error(part):
+        if not isinstance(part, dict) or part.get("type") != part_type:
             raise Invalid()
         for sid in (event.get("sessionID"), part.get("sessionID")):
             if sid is None:
