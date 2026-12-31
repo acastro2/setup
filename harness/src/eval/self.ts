@@ -160,47 +160,138 @@ const VERDICT_RE =
   /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
 function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number; end: number } | null {
-  let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
-  let fence = ""
-  let quoteDepth = 0
+  const lines: { text: string; start: number }[] = []
   let offset = 0
   for (const chunk of text.split(/(\r?\n)/)) {
     if (/^\r?\n$/.test(chunk)) {
       offset += chunk.length
       continue
     }
-    const line = chunk
-    if (!fence) {
-      const quoted = quoteDepth > 0
-      for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
-        quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
-      }
-      if (quoted || quoteDepth) {
-        offset += line.length
-        continue
-      }
-    }
+    lines.push({ text: chunk, start: offset })
+    offset += chunk.length
+  }
+  const ignored = new Uint8Array(lines.length)
+  const masked = new Uint8Array(text.length)
+  const maskRange = (from: number, to: number) => {
+    for (let i = from; i < to; i++) if (text[i] !== "\r" && text[i] !== "\n") masked[i] = 1
+  }
+  const ignoreLine = (i: number) => {
+    ignored[i] = 1
+    const line = lines[i]!
+    maskRange(line.start, line.start + line.text.length)
+  }
+
+  // Fences, HTML blockquotes and Markdown blockquotes (including lazy continuation).
+  let fence = ""
+  let quoteDepth = 0
+  let mdQuote = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.text
     if (fence) {
       // Inside a fence only a bare closing fence line closes it, never list text.
       const closer = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
       if (closer && closer[1]!.startsWith(fence) && !closer[2]!.trim()) fence = ""
-      offset += line.length
+      ignoreLine(i)
+      continue
+    }
+    const htmlWasQuoted = quoteDepth > 0
+    for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
+      quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
+    }
+    const htmlQuoted = htmlWasQuoted || quoteDepth > 0
+    let mdQuoted = false
+    if (!htmlQuoted) {
+      const bq = /^\s{0,3}>\s?(.*)$/.exec(line)
+      if (bq) {
+        mdQuoted = true
+        mdQuote = bq[1]!.trim() !== ""
+      } else if (!line.trim()) {
+        mdQuote = false
+      } else if (mdQuote) {
+        mdQuoted = true
+      }
+    } else {
+      mdQuote = false
+    }
+    if (htmlQuoted || mdQuoted) {
+      ignoreLine(i)
       continue
     }
     const marker = /^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(line)
     if (marker) {
       fence = marker[1]!
-      offset += line.length
+      ignoreLine(i)
       continue
     }
-    if (!/^(?: {4}|\t)/.test(line)) {
-      const m = VERDICT_RE.exec(line)
-      if (m) {
-        const start = offset + (m.index ?? 0)
-        found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", start, end: start + m[0].length }
+    if (/^(?: {4}|\t)/.test(line)) ignoreLine(i)
+  }
+
+  // Matched multiline code spans inside each unquoted paragraph mask their content.
+  for (let i = 0; i < lines.length;) {
+    if (ignored[i] || !lines[i]!.text.trim()) {
+      i++
+      continue
+    }
+    let j = i
+    while (j < lines.length && !ignored[j] && lines[j]!.text.trim()) j++
+    const start = lines[i]!.start
+    const last = lines[j - 1]!
+    const end = last.start + last.text.length
+    const seg = text.slice(start, end)
+    let k = 0
+    while (k < seg.length) {
+      if (seg[k] === "\\") {
+        k += 2
+        continue
+      }
+      if (seg[k] !== "`") {
+        k++
+        continue
+      }
+      let runEnd = k
+      while (runEnd < seg.length && seg[runEnd] === "`") runEnd++
+      const ticks = runEnd - k
+      let scan = runEnd
+      let closeEnd = -1
+      while (scan < seg.length) {
+        if (seg[scan] === "\\") {
+          scan += 2
+          continue
+        }
+        if (seg[scan] === "`") {
+          let matchEnd = scan
+          while (matchEnd < seg.length && seg[matchEnd] === "`") matchEnd++
+          if (matchEnd - scan === ticks) {
+            closeEnd = matchEnd
+            break
+          }
+          scan = matchEnd
+          continue
+        }
+        scan++
+      }
+      if (closeEnd >= 0) {
+        maskRange(start + k, start + closeEnd)
+        k = closeEnd
+      } else {
+        k = runEnd
       }
     }
-    offset += line.length
+    i = j
+  }
+
+  let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
+  for (let i = 0; i < lines.length; i++) {
+    if (ignored[i]) continue
+    const line = lines[i]!
+    const m = VERDICT_RE.exec(line.text)
+    if (!m) continue
+    const start = line.start + (m.index ?? 0)
+    const end = start + m[0].length
+    let maskedHit = false
+    for (let p = start; p < end; p++) if (masked[p]) maskedHit = true
+    if (maskedHit) continue
+    found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", start, end }
   }
   return found
 }
