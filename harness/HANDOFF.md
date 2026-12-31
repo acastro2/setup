@@ -15,6 +15,10 @@ Expect zero failures. Use synthetic records only. A finish choice at 0.79 cannot
 Try an ordinary repository scout and a supplied-record check with an explicit exclusion. Only the second must use the isolated helper.
 Never send a second answer to repair text that already reached the user.
 
+Check worker alerts and scout privacy together. [The first redaction change](https://github.com/acastro2/setup/commit/8b19360587862d962b27a354f3cb8ee71be15e13) hid the objective from Claude alerts.
+Run `cd harness && bun test tests/nowrite-nudge.test.ts tests/task-contracts.test.ts`.
+Expect the parent to see the ordinary worker's objective after 60 calls without a file change. Keep scout records out of tool metadata.
+
 Run `bun src/eval/stress.ts` from `harness/` to check notice delivery and retries. A clean branch at the base needs no peer alert.
 Keep dirty and untracked work in the comparison. Do not suppress conflicts with the base.
 

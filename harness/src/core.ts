@@ -24,7 +24,8 @@ import { killedLine } from "./policies/janitor.ts"
 import { handlePrompt } from "./policies/prompt.ts"
 import { agentOf, hasPendingQuestion, nonRoot } from "./policies/root.ts"
 import { agentData, lastProcId, runtimeInjections, staleInjections, workerStartData } from "./policies/staleworker.ts"
-import { focusInjections } from "./policies/focus.ts"
+import { extractObjective, focusInjections } from "./policies/focus.ts"
+import { currentTurnPrompt } from "./policies/contracts.ts"
 import { agentMessageInjections, drainQueuedAgentMessages } from "./policies/agentmsg.ts"
 import { stopChecks } from "./policies/stop.ts"
 import { guardsFor } from "./policies/table.ts"
@@ -360,6 +361,20 @@ function chain(...policies: (() => Out | null)[]): Out | null {
   return { ...lead, data: Object.keys(data).length ? data : undefined }
 }
 
+// Objective-only spawn metadata for an ordinary untyped Claude worker. Its prompt arg stays redacted,
+// and untyped scouts (inferred from the parent turn), subtasks and Jev calls never get this metadata.
+function spawnGoal(env: Env): string | null {
+  const ev = env.ev
+  if (ev.tool !== "claude" || ev.event !== "tool.before" || ev.toolName !== "subagent" || ev.agentId) return null
+  const i = (ev.input ?? {}) as Record<string, unknown>
+  if (typeof i.agent === "string" && i.agent.trim()) return null
+  const prompt = typeof i.prompt === "string" ? i.prompt : ""
+  if (!prompt) return null
+  if (/\bscout\b/i.test(currentTurnPrompt(env)) || /\bscout\b/i.test(prompt)) return null
+  const objective = extractObjective(prompt)
+  return objective ? `OBJECTIVE: ${objective}` : null
+}
+
 async function route(env: Env, off: boolean): Promise<Out> {
   const { db, ev } = env
   switch (ev.event) {
@@ -436,6 +451,8 @@ async function route(env: Env, off: boolean): Promise<Out> {
     case "tool.before": {
       const kind = toolKind(ev.toolName)
       const base = toolData(ev)
+      const goal = spawnGoal(env)
+      if (goal) base.goal = goal
       const frozen = transferFreeze(db, ev.session)
       if (frozen) return { ...frozen, data: { ...base, ...(frozen.data ?? {}) } }
       if (kind === "question") {

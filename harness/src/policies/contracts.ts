@@ -131,7 +131,7 @@ function promptContractExempt(prompt: string, turn: number): boolean {
   return false
 }
 
-const currentTurnPrompt = (env: Env): string =>
+export const currentTurnPrompt = (env: Env): string =>
   (
     q1<{ prompt_text: string | null }>(
       env.db,
