@@ -87,7 +87,7 @@ Verify the script and prose before publishing:
 
 1. Run unit tests (`tests/curator/test_render_spend.py`):
    ```bash
-   python3 -m unittest discover -s tests/curator -p 'test_render_spend.py'
+   python3 -m unittest discover -s ~/.agents/skills/project-management/tests/curator -p 'test_render_spend.py'
    ```
    Expected result: exit `0`, all tests pass.
 2. Check executive voice on the generated `brief.txt`:
