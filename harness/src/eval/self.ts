@@ -380,7 +380,11 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
     try {
       const rows = oc
         .query(
-          `select sp.session_id, sp.message_id, sp.ordinal, sp.data, sp.time_created
+          `select sp.session_id, sp.message_id, sp.ordinal, sp.data, sp.time_created,
+                  sm.data as message_data,
+                  (select count(*) from session_part late
+                   where late.message_id = sp.message_id and late.session_id = sp.session_id
+                     and late.time_created >= ?) as late_parts
            from session_part sp
            join session_message sm on sm.id = sp.message_id and sm.session_id = sp.session_id
            where sp.type = 'text'
@@ -390,13 +394,28 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
              and sp.time_created >= ? and sp.time_created < ? and sm.time_created < ?
            order by sm.time_created asc, sm.id asc, sp.ordinal asc`,
         )
-        .all(...chunk, since, until, until) as {
+        .all(until, ...chunk, since, until, until) as {
         session_id: string
         message_id: string
         ordinal: number
         data: string | null
         time_created: number
+        message_data: string | null
+        late_parts: number
       }[]
+      const incomplete = new Set<string>()
+      for (const r of rows) {
+        const key = `${r.session_id}\u0000${r.message_id}`
+        if (r.late_parts > 0) incomplete.add(key)
+        let parsed: { time?: { completed?: unknown } } | null = null
+        try {
+          parsed = JSON.parse(r.message_data ?? "") as { time?: { completed?: unknown } }
+        } catch {
+          parsed = null
+        }
+        const completed = parsed?.time?.completed
+        if (typeof completed === "number" && completed >= until) incomplete.add(key)
+      }
       const byMessage = new Map<string, { session: string; parts: { ordinal: number; time: number; text: string }[] }>()
       for (const r of rows) {
         if (!r.data) continue
@@ -415,7 +434,8 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
         }
         group.parts.push({ ordinal: r.ordinal, time: r.time_created, text })
       }
-      for (const { session, parts } of byMessage.values()) {
+      for (const [key, { session, parts }] of byMessage.entries()) {
+        if (incomplete.has(key)) continue
         parts.sort((a, b) => a.ordinal - b.ordinal)
         let full = ""
         const ends: number[] = []

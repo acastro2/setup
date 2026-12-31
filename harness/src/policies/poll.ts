@@ -267,6 +267,11 @@ function gitSubcommand(c: string[]): string | null {
   return null
 }
 
+function gitCheckout(cwd: string, arg: string): string {
+  // Unresolved variable paths stay distinct keys; resolved paths match cd using the same rules.
+  return /[$`]/.test(arg) ? resolve(cwd, arg) : cdDir([arg], cwd)
+}
+
 function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
   if (c[0] !== "git") return null
   let checkout = cwd || "_"
@@ -275,11 +280,11 @@ function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
     const a = c[i]!
     if (a === "--") return null
     if (a === "-C") {
-      if (i + 1 < c.length) checkout = resolve(checkout, c[++i]!)
+      if (i + 1 < c.length) checkout = gitCheckout(checkout, c[++i]!)
       continue
     }
     if (a.startsWith("-C") && a.length > 2) {
-      checkout = resolve(checkout, a.slice(2))
+      checkout = gitCheckout(checkout, a.slice(2))
       continue
     }
     if (GIT_GLOBAL_VAL.has(a)) {

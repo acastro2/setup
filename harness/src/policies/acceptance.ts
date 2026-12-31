@@ -81,10 +81,16 @@ function isGroupedCommand(text: string): boolean {
   return hasCommand
 }
 
+function isStatusOnly(cmd: string): boolean {
+  const commands = parse(cmd).commands
+  return commands.length > 0 && commands.every((argv) => argv[0] === "exit")
+}
+
 function looksLikeCommand(c: string): boolean {
   const cmd = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").trim()
   if (EXIT_STATUS_ONLY.test(cmd)) return false
   if (/(?:&&|\|\||\|)\s*;?\s*$/.test(cmd)) return false
+  if (isStatusOnly(cmd)) return false
   if (isGroupedCommand(cmd)) return true
   return looksLikeProgram(cmd.split(/\s+/)[0] ?? "")
 }
