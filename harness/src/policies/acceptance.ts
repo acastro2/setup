@@ -26,33 +26,29 @@ function looksLikeCommand(c: string): boolean {
   return (
     /^(?:\.{0,2}\/|~\/)/.test(prog) ||
     (/^[a-z][\w.+-]*$/.test(prog) && Bun.which(prog) !== null) ||
-    ["cd", "test", "["].includes(prog)
+    ["cd", "test", "[", "[[", "exit"].includes(prog)
   )
 }
 
-function stripTrailingNotes(c: string): string {
-  let out = c.trim()
-  for (;;) {
-    const next = out.replace(/\s+\([^()]*\)\s*$/, "").trim()
-    if (next === out) break
-    out = next
-  }
-  return out
-}
-
-const oddBackticks = (s: string) => (s.match(/`/g) ?? []).length % 2 === 1
-
-function splitOutsideTicks(s: string, sep: (i: number) => number): string[] {
+// A quoted or escaped separator belongs to the command, not the contract.
+function splitOutsideQuotes(s: string, sep: (i: number) => number): string[] | null {
   const parts: string[] = []
   let start = 0
-  let inTick = false
+  let quote = ""
   for (let i = 0; i < s.length; i++) {
     const ch = s[i]!
-    if (ch === "`") {
-      inTick = !inTick
+    if (ch === "\\" && quote !== "'" && quote !== "`") {
+      i++
       continue
     }
-    if (inTick) continue
+    if (quote) {
+      if (ch === quote) quote = ""
+      continue
+    }
+    if (ch === "`" || ch === "'" || ch === '"') {
+      quote = ch
+      continue
+    }
     const n = sep(i)
     if (n > 0) {
       parts.push(s.slice(start, i))
@@ -60,16 +56,17 @@ function splitOutsideTicks(s: string, sep: (i: number) => number): string[] {
       start = i + 1
     }
   }
+  if (quote) return null
   parts.push(s.slice(start))
   return parts
 }
 
-function splitArrows(s: string): string[] {
-  return splitOutsideTicks(s, (i) => (s.startsWith("->", i) ? 2 : s[i] === "→" ? 1 : 0))
+function splitArrows(s: string): string[] | null {
+  return splitOutsideQuotes(s, (i) => (s.startsWith("->", i) ? 2 : s[i] === "→" ? 1 : 0))
 }
 
-function splitEntries(line: string): string[] {
-  return splitOutsideTicks(line, (i) => {
+function splitEntries(line: string): string[] | null {
+  return splitOutsideQuotes(line, (i) => {
     if (line[i] !== ";") return 0
     const rest = line.slice(i + 1).trimStart()
     if (/^(?:[-*]|\d+[.)])\s+/.test(rest) || /^AC-\d+\b/i.test(rest) || rest.startsWith("`")) return 1
@@ -86,43 +83,53 @@ function isMetaLine(line: string): boolean {
 }
 
 function parseCommandGroup(text: string): { commands?: string[]; error?: string } {
-  if (oddBackticks(text)) return { error: `unbalanced backticks in "${text.trim()}"` }
   let p = text.trim()
-  // A trailing "prints `ok`" names expected output, not another command.
-  p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
-  p = stripTrailingNotes(p)
   if (!p) return { error: `empty check in "${text.trim()}"` }
-  if (p.includes("`")) {
-    const commands = [...p.matchAll(/`([^`]+)`/g)].map((m) => m[1]!.trim()).filter(Boolean)
-    if (!commands.length) return { error: `empty command in "${text.trim()}"` }
-    const leftover = p
-      .replace(/`[^`]+`/g, " ")
-      .replace(/\b(?:and|or|then|also)\b/gi, " ")
-      .replace(/(?:&&|[,\s;:()[\]{}])+/g, " ")
-      .trim()
-    if (leftover) return { error: `unexpected text in "${text.trim()}"` }
+  if (p.startsWith("`")) {
+    // Notes follow a closed command. Never strip a parenthesized shell expression.
+    p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
+    p = p.replace(/\s+\((?:expected|must|prints?|outputs?|returns?|shows?|exit)\b[^()]*\)\s*$/i, "").trim()
+    const parts = p.split("`")
+    const commands: string[] = []
+    for (let i = 1; i < parts.length; i += 2) {
+      const sep = parts[i - 1]!.trim()
+      const cmd = parts[i]!.trim()
+      if (
+        (i === 1 ? sep !== "" : !/^(?:&&|,|;|and|then|also)$/i.test(sep)) ||
+        !cmd ||
+        (!/\s/.test(cmd) && !looksLikeCommand(cmd))
+      )
+        return { error: `unclear command in "${text.trim()}"` }
+      commands.push(cmd)
+    }
+    if (parts.at(-1)) return { error: `unexpected text in "${text.trim()}"` }
     return { commands }
   }
+  if (p.includes("`")) return { error: "put the full command between backticks" }
+  p = p.replace(/^\$\s+/, "")
   if (!looksLikeCommand(p)) return { error: `not a command: "${text.trim()}"` }
   return { commands: [p] }
 }
 
-// Arrows separate a criterion from its command or a command from its expected output.
-function chooseCommandSegment(text: string): { commands?: string[]; error?: string } {
-  if (oddBackticks(text)) return { error: `unbalanced backticks in "${text.trim()}"` }
-  const segments = splitArrows(text)
-    .map((s) => s.trim())
-    .filter(Boolean)
-  if (!segments.length) return { error: `missing command in "${text.trim()}"` }
-  for (const segment of segments) {
-    const r = parseCommandGroup(segment)
-    if (r.commands) return r
+// Never search the expected output for a runnable command. A description may precede
+// the command in legacy "criterion → `cmd`" lines, but not after an explicit AC-n arrow.
+function chooseCommandSegment(text: string, explicit = false): { commands?: string[]; error?: string } {
+  const segments = splitArrows(text)?.map((s) => s.trim())
+  if (!segments) return { error: "unbalanced command quotes" }
+  if (segments.some((s) => !s)) return { error: `missing command or result in "${text.trim()}"` }
+  let checks = parseCommandGroup(segments.shift()!)
+  if (!explicit && !checks.commands && segments[0]?.startsWith("`")) {
+    if (text.startsWith("`") && segments.length < 2) return { error: `ambiguous mapping in "${text.trim()}"` }
+    checks = parseCommandGroup(segments.shift()!)
   }
-  return { error: `not a command: "${text.trim()}"` }
+  const result = segments[0]
+  if (segments.length > 1 || (result && !/^exit\s+\d+$/i.test(result) && parseCommandGroup(result).commands))
+    return { error: "ambiguous result: use one check per line and prefix expected output with 'expected'" }
+  return checks
 }
 
 function parseEntry(raw: string): { commands?: string[]; label?: string; error?: string } {
-  let c = raw
+  const c = raw
     .trim()
     .replace(/^(?:[-*]|\d+[.)])\s+/, "")
     .trim()
@@ -132,7 +139,7 @@ function parseEntry(raw: string): { commands?: string[]; label?: string; error?:
     const id = `AC-${label[1]}`
     const mapping = /^(?::|->|→)\s*(.*)$/.exec(label[2]!)
     if (!mapping) return { error: `${id} has no command mapping` }
-    const r = chooseCommandSegment(mapping[1]!)
+    const r = chooseCommandSegment(mapping[1]!, !label[2]!.startsWith(":"))
     if (!r.commands) return { error: r.error ?? `${id} has no command` }
     return { label: id, commands: r.commands }
   }
@@ -155,11 +162,18 @@ export function parseAcceptanceDetailed(prompt: string): ParsedAcceptance {
   const lines = prompt.split(/\r?\n/)
   const at = lines.findIndex((l) => /^\s*ACCEPTANCE:/.test(l))
   if (at < 0) return { commands: [], ambiguous: null }
+  if (lines.slice(at + 1).some((l) => /^\s*ACCEPTANCE:/.test(l)))
+    return { commands: [], ambiguous: "use a single ACCEPTANCE: block" }
   const out: string[] = []
   const mapped = new Set<string>()
   let error: string | null = null
   const processLine = (line: string) => {
-    for (const part of splitEntries(line)) {
+    const parts = splitEntries(line)
+    if (!parts) {
+      error = "unbalanced quotes in acceptance line"
+      return
+    }
+    for (const part of parts) {
       if (!part.trim()) continue
       const r = parseEntry(part)
       if (!r.commands?.length) {

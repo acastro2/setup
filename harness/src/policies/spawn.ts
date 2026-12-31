@@ -107,7 +107,7 @@ export function guardSpawn(env: Env): Out | null {
   if (!isGeneral(i.agent)) return null
 
   if (isReadOnly(prompt)) return null
-  if (!/^ACCEPTANCE:/m.test(prompt)) {
+  if (!/^\s*ACCEPTANCE:/m.test(prompt)) {
     const o = hit(env, "spawn-acceptance", "Add an ACCEPTANCE: block with the exact commands that prove the work.")
     if (o) return o
   }
@@ -128,7 +128,7 @@ export function guardSpawn(env: Env): Out | null {
     )
     if (o) return o
   }
-  if (!/^\s*-?\s*AC-\d+:\s*\S/m.test(prompt)) {
+  if (!/^[ \t]*(?:[-*]|\d+[.)])?[ \t]*AC-\d+:[ \t]*\S/m.test(prompt)) {
     const o = hit(
       env,
       "spawn-acceptance",

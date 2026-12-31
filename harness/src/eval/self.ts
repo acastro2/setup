@@ -162,7 +162,15 @@ const VERDICT_RE =
 function verdictOfText(text: string): "PASS" | "FAIL" | null {
   let found: "PASS" | "FAIL" | null = null
   let fence = ""
+  let quoteDepth = 0
   for (const line of text.split(/\r?\n/)) {
+    if (!fence) {
+      const quoted = quoteDepth > 0
+      for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
+        quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
+      }
+      if (quoted || quoteDepth) continue
+    }
     const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
     if (fence) {
       if (marker && marker[1]!.startsWith(fence) && !marker[2]!.trim()) fence = ""
