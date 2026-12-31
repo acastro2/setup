@@ -16,6 +16,7 @@ export interface CodingEvidence {
   kind: EvidenceKind
   credit: boolean
   tool: "skill" | "read"
+  host: "claude" | "opencode"
   call_hash?: string
 }
 
@@ -23,6 +24,7 @@ export interface PrReadEvidence {
   kind: EvidenceKind
   credit: boolean
   tool: "read"
+  host: "claude" | "opencode"
   call_hash?: string
 }
 
@@ -70,10 +72,11 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
     .query(
       `select json_extract(data_json, '$.${field}.kind') as kind from journal
        where session_id = ? and seq > ? and json_extract(data_json, '$.agent_id') is ?
-         and json_extract(data_json, '$.${field}.tool') = ? and json_extract(data_json, '$.${field}.call_hash') is ?
+         and json_extract(data_json, '$.${field}.tool') = ? and json_extract(data_json, '$.${field}.host') is ?
+         and json_extract(data_json, '$.${field}.call_hash') is ?
        order by seq desc limit 2`,
     )
-    .all(ev.session, lastCompaction(db, ev.session), ev.agentId ?? null, ev.toolName!, callHash ?? null) as {
+    .all(ev.session, lastCompaction(db, ev.session), ev.agentId ?? null, ev.toolName!, ev.tool, callHash ?? null) as {
     kind: string
   }[]
   return rows[0]?.kind === "start" && (callHash ? rows.length === 1 : rows[1]?.kind !== "start")
@@ -136,9 +139,15 @@ export function classifyCoding(db: Database, ev: HarnessEvent): CodingEvidence |
   const callHash = ev.callId ? createHash("sha256").update(ev.callId).digest("hex") : undefined
   if (tool === "read") {
     const evidence = nativeRead(db, ev, "coding", targets!, callHash)
-    return evidence ? { ...evidence, tool, call_hash: callHash } : null
+    return evidence ? { ...evidence, tool, host: ev.tool, call_hash: callHash } : null
   }
-  const base = (kind: EvidenceKind, credit = false): CodingEvidence => ({ kind, credit, tool, call_hash: callHash })
+  const base = (kind: EvidenceKind, credit = false): CodingEvidence => ({
+    kind,
+    credit,
+    tool,
+    host: ev.tool,
+    call_hash: callHash,
+  })
   if (ev.event === "tool.before") return base("start")
   if (ev.event !== "tool.after") return null
   if (ev.failed || info?.status === "error" || info?.success === false) return base("failed")
@@ -163,5 +172,7 @@ export function classifyPrRead(db: Database, ev: HarnessEvent): PrReadEvidence |
   if (!pathMatches(input.path, ev.cwd, targets)) return null
   const callHash = ev.callId ? createHash("sha256").update(ev.callId).digest("hex") : undefined
   const evidence = nativeRead(db, ev, "pr_read", targets, callHash)
-  return evidence ? { kind: evidence.kind, credit: evidence.credit, tool: "read", call_hash: callHash } : null
+  return evidence
+    ? { kind: evidence.kind, credit: evidence.credit, tool: "read", host: ev.tool, call_hash: callHash }
+    : null
 }

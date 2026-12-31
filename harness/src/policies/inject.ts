@@ -59,9 +59,10 @@ function codingLoaded(env: Env, afterSeq: number): boolean {
   return !!q1(
     env.db,
     `select 1 as x from journal where session_id = ? and seq > ? and json_extract(data_json, '$.coding.credit') = 1
-       and ${actorClause(env)} limit 1`,
+       and json_extract(data_json, '$.coding.host') = ? and ${actorClause(env)} limit 1`,
     env.ev.session,
     afterSeq,
+    env.ev.tool,
     ...actorParams(env),
   )
 }

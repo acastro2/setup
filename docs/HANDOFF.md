@@ -1,14 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [860c018](https://github.com/acastro2/setup/commit/860c018b47f2e3619bc14f0a1912e1f044ebbba2)
+Updated: 2026-12-31, HEAD [88d8634](https://github.com/acastro2/setup/commit/88d8634998a3e6adaa276a0c0dd36cddc91ef6db)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: the combined change passed 77 harness tests. Replay against `0b41ee8` matched all 167 decisions (124 denials). A real read through a symlink followed by `..` no longer credits an unrelated file. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills on each client. A second apply made zero changes. The private trace covers 57 OpenCode and 55 Claude guide bullets, 34 skills and 44 registered rules.
+State: 77 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). A Claude completion no longer credits an OpenCode start with the same session ID. The path checks rejected unrelated files reached through a symlink and `..` in the path or working directory. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client and made zero changes on the second run. The private trace covers 57 OpenCode and 55 Claude guide bullets, 34 skills and 44 registered rules.
 
 Next:
 
-1. Apply the reviewed harness through the approval tool. Keep the installed alert fix `0b41ee8` in the release.
+1. Apply the reviewed harness through the approval tool. Keep the installed alert fix `0b41ee8`.
 2. Sync the verified revision. Check both installed clients, including failures, workers and compaction. Compare the same short review, shared and private writing, contract, UI, PR and consent prompts.
 3. Remove only this block after live verification.
 
