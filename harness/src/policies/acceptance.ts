@@ -22,11 +22,11 @@ export interface ParsedAcceptance {
 }
 
 function looksLikeCommand(c: string): boolean {
-  const prog = c.split(/\s+/)[0] ?? ""
+  const prog = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").split(/\s+/)[0] ?? ""
   return (
     /^(?:\.{0,2}\/|~\/)/.test(prog) ||
-    (/^[a-z][\w.+-]*$/.test(prog) && Bun.which(prog) !== null) ||
-    ["cd", "test", "[", "[[", "exit"].includes(prog)
+    (/^[a-z][\w.+-]*$/i.test(prog) && Bun.which(prog) !== null) ||
+    ["cd", "test", "[", "[[", "exit", "set", "command", "source", "export"].includes(prog)
   )
 }
 
@@ -95,11 +95,7 @@ function parseCommandGroup(text: string): { commands?: string[]; error?: string 
     for (let i = 1; i < parts.length; i += 2) {
       const sep = parts[i - 1]!.trim()
       const cmd = parts[i]!.trim()
-      if (
-        (i === 1 ? sep !== "" : !/^(?:&&|,|;|and|then|also)$/i.test(sep)) ||
-        !cmd ||
-        (!/\s/.test(cmd) && !looksLikeCommand(cmd))
-      )
+      if ((i === 1 ? sep !== "" : !/^(?:&&|,|;|and|then|also)$/i.test(sep)) || !looksLikeCommand(cmd))
         return { error: `unclear command in "${text.trim()}"` }
       commands.push(cmd)
     }
