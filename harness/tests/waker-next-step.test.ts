@@ -140,3 +140,71 @@ test("waker pr.merged picks next step from newest open workstream only, omits Ne
     },
   ])
 })
+
+const HOUR = 3600_000
+
+const failedLintGh = (headRefOid: string): Runner => async () => ({
+  code: 0,
+  stdout: JSON.stringify({
+    state: "OPEN",
+    reviewDecision: "",
+    mergeable: "MERGEABLE",
+    headRefOid,
+    headRefName: "feat/red",
+    statusCheckRollup: [{ name: "lint", conclusion: "FAILURE" }],
+  }),
+  stderr: "",
+})
+
+test("given a merge notice whose delivery fails, when the transport recovers, then it is delivered once and not repeated", async () => {
+  const now = Date.now()
+  upsertSession(db, { id: "s_retry", tool: "opencode", parent_session_id: null })
+  addWatch(db, { session: "s_retry", kind: "pr", target: "org/repo#79", now })
+
+  let up = false
+  const attempted: string[] = []
+  const acked: string[] = []
+  const transport: Deliver = async (m) => {
+    attempted.push(m.text)
+    if (up) acked.push(m.text)
+    return { ok: up, via: "fake" }
+  }
+  const tickAt = (hour: number) =>
+    wakerTick(db, { gh: mergedPrGh("sha1"), deliver: transport, now: () => now + hour * HOUR })
+
+  await tickAt(0)
+  expect(attempted).toEqual([expect.stringContaining("PR #79 merged.")])
+  await tickAt(1)
+  up = true
+  await tickAt(2)
+  expect(acked).toEqual([expect.stringContaining("PR #79 merged.")])
+
+  await tickAt(3)
+  await tickAt(4)
+  expect(acked).toHaveLength(1)
+})
+
+test("given a notified failed check, when a new head fails the same check with no pending poll between, then one more notice is sent", async () => {
+  const now = Date.now()
+  upsertSession(db, { id: "s_head", tool: "opencode", parent_session_id: null })
+  addWatch(db, { session: "s_head", kind: "pr", target: "org/repo#80", now })
+
+  const sent: string[] = []
+  const transport: Deliver = async (m) => {
+    sent.push(m.text)
+    return { ok: true, via: "fake" }
+  }
+  const tickAt = (hour: number, head: string) =>
+    wakerTick(db, { gh: failedLintGh(head), deliver: transport, now: () => now + hour * HOUR })
+  const notice = expect.stringMatching(/PR #80: check failed\.[\s\S]*lint/)
+
+  await tickAt(0, "head_a")
+  await tickAt(1, "head_a")
+  expect(sent).toEqual([notice])
+
+  await tickAt(2, "head_b")
+  expect(sent).toEqual([notice, notice])
+
+  await tickAt(3, "head_b")
+  expect(sent).toHaveLength(2)
+})

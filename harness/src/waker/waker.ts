@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite"
 import { getMeta, setMeta } from "../ledger/db.ts"
-import { append } from "../ledger/journal.ts"
+import { append, scrub } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 import { ulid } from "../ledger/ulid.ts"
 import { capSessions } from "../policies/cgroup.ts"
@@ -32,6 +32,11 @@ export function addWatch(
   return id
 }
 
+interface PendingNotice {
+  kind: string
+  text: string
+}
+
 interface PrState {
   state: string
   review: string
@@ -39,6 +44,8 @@ interface PrState {
   failed: string[] // failing check names
   head: string
   done?: boolean
+  pending?: PendingNotice[] // notices whose delivery failed, retried until acknowledged or expiry
+  retryAt?: number
 }
 
 interface Check {
@@ -93,7 +100,7 @@ async function prMessages(
   if (cur.review === "APPROVED" && prev.review !== "APPROVED") {
     out.push({ kind: "pr.approved", text: `PR #${n} approved. Merge needs Alex's token.` })
   }
-  if (cur.failed.length && cur.failed.join() !== prev.failed.join()) {
+  if (cur.failed.length && (cur.failed.join() !== prev.failed.join() || (cur.head !== "" && cur.head !== prev.head))) {
     const bad = failedChecks(checks)[0]!
     const runId = /\/runs\/(\d+)/.exec(bad.detailsUrl ?? bad.targetUrl ?? "")?.[1]
     let log = ""
@@ -154,12 +161,59 @@ function landMerged(db: Database, repo: string, branch: string, sha: string): vo
   } catch {}
 }
 
+// Retry a failed notice at most once per minute so a broken transport is not hammered.
+const RETRY_MS = 60_000
+// Pending state lives in last_state. Scrub the notice and keep the CI frame intact when clipping.
+const PENDING_TEXT_MAX = 4000
+
+// Older rows hold a bare word like "open"; any non-object state falls back to the baseline.
+function parseState(raw: string | null): PrState {
+  if (!raw) return BASELINE
+  try {
+    const v = JSON.parse(raw)
+    if (v && typeof v === "object" && !Array.isArray(v)) return { ...BASELINE, ...v }
+  } catch {}
+  return BASELINE
+}
+
+function pendingNotice(msg: PendingNotice): PendingNotice {
+  const text = scrub(msg.text)
+  if (text.length <= PENDING_TEXT_MAX) return { kind: msg.kind, text }
+  const suffix = msg.kind === "pr.check_failed" ? "\n[truncated]\n```" : "\n[truncated]"
+  return { kind: msg.kind, text: text.slice(0, PENDING_TEXT_MAX - suffix.length) + suffix }
+}
+
+async function sendNotices(
+  send: Deliver,
+  session: string,
+  tool: "claude" | "opencode",
+  notices: PendingNotice[],
+): Promise<PendingNotice[]> {
+  const failed: PendingNotice[] = []
+  for (const msg of notices) {
+    const r = await send({ session, tool, ...msg })
+    if (!r.ok) failed.push(pendingNotice(msg))
+  }
+  return failed
+}
+
 async function pollPrs(db: Database, gh: Runner, send: Deliver, now: number): Promise<void> {
   const rows = db
     .query("select id, session_id, target, last_state from watches where kind = 'pr' and expires_at > ?")
     .all(now) as { id: string; session_id: string | null; target: string; last_state: string | null }[]
   for (const w of rows) {
-    const prev: PrState = w.last_state ? JSON.parse(w.last_state) : BASELINE
+    let prev: PrState = parseState(w.last_state)
+    // Retry persisted notices before any GitHub read so an unreachable gh never blocks them, and
+    // persist the acknowledgement before moving on.
+    if (prev.pending?.length && w.session_id && now >= (prev.retryAt ?? 0)) {
+      const failed = await sendNotices(send, w.session_id, sessionTool(db, w.session_id), prev.pending)
+      prev = {
+        ...prev,
+        pending: failed.length ? failed : undefined,
+        retryAt: failed.length ? now + RETRY_MS : undefined,
+      }
+      db.query("update watches set last_state = ?, polled_at = ? where id = ?").run(JSON.stringify(prev), now, w.id)
+    }
     if (prev.done) continue
     const m = /^(.+)#(\d+)$/.exec(w.target)
     if (!m) continue
@@ -206,12 +260,18 @@ async function pollPrs(db: Database, gh: Runner, send: Deliver, now: number): Pr
         .get(w.session_id) as { text: string } | null
       next = step?.text ?? null
     }
-    if (w.session_id) {
-      for (const msg of await prMessages(gh, repo, n, prev, cur, j.statusCheckRollup ?? [], next)) {
-        await send({ session: w.session_id, tool: sessionTool(db, w.session_id), ...msg })
-      }
+    const notices: PendingNotice[] = w.session_id
+      ? await prMessages(gh, repo, n, prev, cur, j.statusCheckRollup ?? [], next)
+      : []
+    const failed = w.session_id ? await sendNotices(send, w.session_id, sessionTool(db, w.session_id), notices) : []
+    const allPending = [...(prev.pending ?? []), ...failed]
+    const stored: PrState = {
+      ...cur,
+      pending: allPending.length ? allPending : undefined,
+      // Keep an earlier retry time for notices already waiting so new failures do not starve them.
+      retryAt: allPending.length ? Math.min(prev.retryAt ?? now + RETRY_MS, now + RETRY_MS) : undefined,
     }
-    db.query("update watches set last_state = ?, polled_at = ? where id = ?").run(JSON.stringify(cur), now, w.id)
+    db.query("update watches set last_state = ?, polled_at = ? where id = ?").run(JSON.stringify(stored), now, w.id)
   }
 }
 
