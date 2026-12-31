@@ -113,6 +113,7 @@ export function runApply(args: string[]): number {
     repoDir = realpathSync(repoDir);
   }
 
+  const rawHomeDir = homeDir;
   homeDir = resolveDir(homeDir);
 
   if (profile === "auto") {
@@ -183,6 +184,22 @@ export function runApply(args: string[]): number {
       symlinkSync(src, dst);
     }
     logChange(`LINK: ${dst} -> ${src}`);
+  };
+
+  const migrateM365Link = (): void => {
+    const link = path.join(homeDir, ".local/bin/m365");
+    if (!isSymlink(link)) return;
+    const rawCurrent = readlinkSync(link);
+    const current = path.resolve(path.dirname(link), rawCurrent);
+    const oldTargets = new Set<string>([path.join(repoDir, "skills/m365/scripts/m365.py")]);
+    for (const home of new Set([homeDir, rawHomeDir])) {
+      oldTargets.add(path.join(home, ".agents/skills/m365/scripts/m365.py"));
+      oldTargets.add(path.join(home, ".claude/skills/m365/scripts/m365.py"));
+    }
+    if (!oldTargets.has(rawCurrent) && !oldTargets.has(current)) return;
+    const target = path.join(repoDir, "skills/project-management/m365/scripts/m365.py");
+    if (!isRegularFile(target)) return;
+    ensureLink(target, link);
   };
 
   const copyIfMissing = (src: string, dst: string): void => {
@@ -404,6 +421,7 @@ export function runApply(args: string[]): number {
 
     applyOpencodeClient();
     applySkills();
+    migrateM365Link();
     applyClaudeClient();
 
     if (profile === "work") {

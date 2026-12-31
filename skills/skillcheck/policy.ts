@@ -41,7 +41,7 @@ const EMPTY_POLICY = new Policy();
 
 export const POLICY: Record<string, Policy> = {
   // upstream copy (caldoai/skills prune-tests), byte-identical, never restyled here.
-  coding: new Policy({ upstream: ["references/prune-tests.md"] }),
+  testing: new Policy({ upstream: ["references/prune-tests.md"] }),
   // each register is loaded alone, so shared "never invent a fact" rules repeat.
   writing: new Policy({
     standalone: [
@@ -68,7 +68,7 @@ export const POLICY: Record<string, Policy> = {
   }),
   impeccable: new Policy({ upstream: ["SKILL.md"] }),
   archeologist: new Policy({
-    pathBases: ["../m365"],
+    pathBases: ["../project-management/m365"],
     standalone: ["references/jev-gates.md"],
   }),
   research: new Policy({
@@ -78,11 +78,11 @@ export const POLICY: Record<string, Policy> = {
       "references/exa-search.md",
     ],
   }),
-  scribe: new Policy({
+  "project-management": new Policy({
     standalone: [
-      "references/teams.md",
-      "references/hidock.md",
-      "references/voicememos.md",
+      "scribe/references/teams.md",
+      "scribe/references/hidock.md",
+      "scribe/references/voicememos.md",
     ],
   }),
   "opencode-charts": new Policy({

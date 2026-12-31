@@ -8,17 +8,17 @@ canon-*/
 cohort-out/
 snapshots/
 projects-curator/curated.json
-desk/curated.json
+project-management/curated.json
 
 # Skill evals (fixtures, eval sets, run output) — local only, any skill
 evals/
-# Allow synthetic acme.test curator test fixtures (desk/tests/curator/test_render_view.py)
-!desk/evals/
-desk/evals/*
-!desk/evals/curator/
-desk/evals/curator/*
-!desk/evals/curator/files/
-!desk/evals/curator/files/**
+# Allow synthetic acme.test curator test fixtures (project-management/tests/curator/test_render_view.py)
+!project-management/evals/
+project-management/evals/*
+!project-management/evals/curator/
+project-management/evals/curator/*
+!project-management/evals/curator/files/
+!project-management/evals/curator/files/**
 
 # Python
 __pycache__/

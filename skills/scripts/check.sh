@@ -4,7 +4,7 @@
 #   scripts/check.sh            # the rules, then every offline test suite
 #
 # Each suite keeps its own interpreter and dependencies: three run under pytest, two under
-# unittest, and scribe needs pyusb. That is why
+# unittest, and project-management/scribe needs pyusb. That is why
 # this is a script and not one pytest invocation: the interpreter is the thing that varies,
 # so the script owns it in one place.
 #
@@ -37,12 +37,12 @@ run "$UV" run --with pyyaml==6.0.4 python -m skillcheck
 # --- tests ---------------------------------------------------------------------
 run "$UV" run --with pytest==9.2.0 --with pyyaml==6.0.4 --with requests==2.34.2 python -m pytest scripts/tests -q
 run "$UV" run --with pytest==9.2.0 --with requests==2.34.2 python -m pytest browser-cookie-auth/tests -q
-run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/lessons -q
-run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/weekly -q
-run "$UV" run --with pytest==9.2.0 python -m pytest desk/tests/test_desk.py -q
-run "$UV" run --with pytest==9.2.0 --with pyusb==1.3.1 python -m pytest scribe/tests -q
+run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/lessons -q
+run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/weekly -q
+run "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/test_desk.py -q
+run "$UV" run --with pytest==9.2.0 --with pyusb==1.3.1 python -m pytest project-management/scribe/tests -q
 run python3 -m unittest discover -s coding/tests -p 'test_*.py'
-run python3 -m unittest discover -s desk/tests/curator -p 'test_*.py'
+run python3 -m unittest discover -s project-management/tests/curator -p 'test_*.py'
 # Apple Events exist only on macOS and the suite raises by design elsewhere, so skip it
 # rather than fail the gate on a Linux runner.
 if [ "$(uname -s)" = "Darwin" ]; then
@@ -51,7 +51,7 @@ else
   echo "== browser-apple-events: skipping (Apple Events need macOS)"
 fi
 run python3 -m unittest discover -s writing/tests -p 'test_*.py'
-run_in m365/scripts python3 -m unittest tests
+run_in project-management/m365/scripts python3 -m unittest tests
 run bash research/tests/test_screen_cmd.sh
 
 # --- verdict -------------------------------------------------------------------

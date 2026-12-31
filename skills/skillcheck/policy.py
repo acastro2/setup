@@ -50,7 +50,7 @@ class Policy:
 
 POLICY: dict[str, Policy] = {
     # an upstream copy (caldoai/skills prune-tests), byte-identical, never restyled here.
-    "coding": Policy(upstream=frozenset({"references/prune-tests.md"})),
+    "testing": Policy(upstream=frozenset({"references/prune-tests.md"})),
     # each register is loaded alone, so the shared "never invent a fact" rules must appear in
     # more than one of them.
     "writing": Policy(
@@ -96,10 +96,10 @@ POLICY: dict[str, Policy] = {
     # impeccable is copied from pbakaus/impeccable with local security patches to
     # scripts/live-browser.js. Its SKILL.md is upstream prose, so style rules skip it.
     "impeccable": Policy(upstream=frozenset({"SKILL.md"})),
-    # archeologist points at the m365 CLI reference, which lives in the m365 skill, and
-    # ships its Jev gates as a reference loaded alone.
+    # archeologist points at the m365 CLI reference, which lives in the project-management
+    # skill, and ships its Jev gates as a reference loaded alone.
     "archeologist": Policy(
-        path_bases=("../m365",),
+        path_bases=("../project-management/m365",),
         standalone=frozenset({"references/jev-gates.md"}),
     ),
     # the exa references are three separate API calls and each stands alone, so all three
@@ -113,10 +113,16 @@ POLICY: dict[str, Policy] = {
             }
         ),
     ),
-    # the two source references are read alone, so each repeats the hand-off to the shared
+    # the scribe source references are read alone, so each repeats the hand-off to the shared
     # Summary and write step.
-    "scribe": Policy(
-        standalone=frozenset({"references/teams.md", "references/hidock.md", "references/voicememos.md"}),
+    "project-management": Policy(
+        standalone=frozenset(
+            {
+                "scribe/references/teams.md",
+                "scribe/references/hidock.md",
+                "scribe/references/voicememos.md",
+            }
+        ),
     ),
     # the skill is a symlink into the opencode-chart-tui repo, and the schema sits at that
     # repo's root, outside the linked folder.

@@ -24,11 +24,11 @@ The exceptions are the ones that carry facts, not only method:
   added at Alex's ask on 2026-12-01). It is generic method, but it is manual-only
   (`disable-model-invocation: true`): it never shows in the skill list, so it does not
   compete for attention. Keep that flag on every refresh; if upstream drops it, drop the skill.
-- `prune-tests` and `manual-test`, manual-only wrappers added at Alex's ask (`prune-tests` on 2026-12-02, `manual-test` on 2026-12-08).
-  They hold no content: each points at its file in `coding/references/`, so there is one copy.
-  Keep `disable-model-invocation: true` on both. On 2026-12-30 `pr-description`, `slides`,
-  `ticket-writer`, `alex-voice`, and `forge` were folded into `writing`: one command for all
-  shared text, with no legacy `SKILL.md` files.
+- On 2026-12-30 `pr-description`, `slides`, `ticket-writer`, `alex-voice`, and `forge` were
+  folded into `writing`; `improve-cicd`, `manual-test`, and `prune-tests` into `testing`
+  (their shared references now live in `testing/references/`); and `desk`, `scribe`, and
+  `m365` into `project-management`. There are no legacy `SKILL.md` files, and the `/desk`
+  and `/bard` aliases are gone.
 
 Do not widen this list without the same argument: name the fact the skill carries, or show
 that the skill is manual-only.
@@ -105,6 +105,8 @@ Repo-wide tooling lives in `skillcheck/`, `scripts/`, `_upstream/` and `steering
 ## Key patterns
 
 - **writing/** owns text Alex shares with other people. `SKILL.md` selects the workflow. Keep voice, blog, Teams, docs, PR, slide, ticket, Jira and Forge rules in `writing/references/`, helpers in `writing/scripts/`, slide templates in `writing/assets/` and tests in `writing/tests/`. Read `writing/references/pr-description.md` itself for the PR gate. The old `coding/references/` links do not count. Real excerpts stay in Alex's private vault.
+- **project-management/** owns Alex's work runs: promises, prep, project management, lessons, transcripts, Jira/Confluence and read-only M365. The former `desk` work is at the root, with `scribe/` and `m365/` nested under it.
+- **testing/** owns CI/CD and testing method: `improve-cicd` is folded in, and the shared manual-test, prune-tests, test-shapes, verify-and-test-evidence and real-work-tracking references live in `testing/references/`. It auto-loads.
 - **skill-creator/** routes to the pinned OpenAI and Anthropic creators built from submodules into `skill-creator/vendor/`. The vendored files are read-only, and their entry file is `CREATOR.md` so OpenCode does not register them as skills.
 - **reviewer/**, **research/**, and **jev/** serve other skills too: `coding` reviews its own diff with `reviewer`, any skill that looks something up uses `research`, and eval grading uses `jev/references/eval-grading.md`.
 
