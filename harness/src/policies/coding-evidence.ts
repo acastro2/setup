@@ -71,6 +71,7 @@ export const lastCompaction = (db: Database, session: string, host: string): num
 
 // Every completion consumes its start, even on failure. Without host ids, two adjacent starts are ambiguous.
 function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_read", callHash?: string): boolean {
+  if (!ev.session.trim()) return false
   const rows = db
     .query(
       `select coalesce(json_extract(data_json, '$.${field}.kind'), 'spent') as kind from journal
@@ -148,7 +149,7 @@ function nativeRead(
   if (!Number.isInteger(startLine) || !Number.isInteger(numLines) || !Number.isInteger(totalLines))
     return base("unknown", false)
   if (startLine < 1 || numLines < 1 || totalLines < 1) return base("unknown", false)
-  if (startLine > 1 || numLines < totalLines) return base("partial", false)
+  if (info.truncated || startLine > 1 || numLines < totalLines) return base("partial", false)
   if (numLines !== totalLines) return base("unknown", false)
   return base("whole", true)
 }

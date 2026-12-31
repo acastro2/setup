@@ -120,7 +120,7 @@ function opencodeResultInfo(result: any, status: unknown): ToolResultInfo | unde
     else if (typeof output.filePath === "string") info.path = output.filePath
     const offset = output.type === "text" ? num(output.offset) : undefined
     if (offset !== undefined) info.offset = offset
-    if (output.next !== undefined || output.truncated === true) info.truncated = true
+    if (output.next !== undefined || output.truncated === true || res.truncated === true) info.truncated = true
   }
   return Object.keys(info).length ? info : undefined
 }
@@ -133,6 +133,7 @@ function claudeResultInfo(response: any): ToolResultInfo | undefined {
   if (typeof response.commandName === "string") info.name = response.commandName
   const file = response.file && typeof response.file === "object" ? response.file : null
   if (response.type === "text" && file) {
+    if (response.truncated === true || file.truncated === true) info.truncated = true
     if (typeof file.filePath === "string") info.path = file.filePath
     const startLine = num(file.startLine)
     const totalLines = num(file.totalLines)
