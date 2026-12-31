@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 12:20 CST, HEAD [6640491](https://github.com/acastro2/setup/commit/664049185416d082b6b8cf61f6b7333d0c5635be) (verdict after inline code)
+Updated: 2026-12-31 12:24 CST, HEAD [26374f9](https://github.com/acastro2/setup/commit/26374f94fcaeaf57faa6ba54d3eef56ca132f988) (workflow and verdict checks)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -17,9 +17,10 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 Expected: 0 fail. Neither `exit 0;` nor `command exit 0` can serve as a check or a label.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
 Check that a quoted `PASS` cannot override a real `FAIL`. A quote can span lines, nested lists or message parts.
-An inline code example must not hide a real verdict in the next paragraph.
+An inline example such as `<code>` must not hide a real verdict in the next paragraph.
 If a new prompt comes between `VERDICT:` and `PASS`, neither goal gets credit.
 The third fetch in one checkout must hit the limit even if the command switches from `cd ~/fixture` to `git -C ~/fixture`.
+For `gh run list`, check three directories. Without `-R`, each gets its own count. With the same `-R owner/repo`, they share one count.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.
 None of 25 reversed launch pairs switched checkouts. All 25 switched on `154865f`.
