@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 11:37 CST, HEAD [09d5211](https://github.com/acastro2/setup/commit/09d5211eb27a79ebfe466d11e981329f25d0ad39) (worker command and result fields)
+Updated: 2026-12-31 11:41 CST, HEAD [58563a7](https://github.com/acastro2/setup/commit/58563a767b474679b52dadb44daa4f2ba1c76679) (goal evidence checks)
 
 ## Harness completion checks (2026-12-31)
 

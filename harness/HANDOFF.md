@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:37 CST, HEAD [09d5211](https://github.com/acastro2/setup/commit/09d5211eb27a79ebfe466d11e981329f25d0ad39) (worker command and result fields)
+Updated: 2026-12-31 11:41 CST, HEAD [58563a7](https://github.com/acastro2/setup/commit/58563a767b474679b52dadb44daa4f2ba1c76679) (goal evidence checks)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -16,7 +16,7 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 
 Expected: 0 fail. Neither `exit 0;` nor an expected result can replace a check.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
-Quoted verdicts must not count, even when one message stores the quote in several parts.
+Ignore quoted verdicts, including code blocks in lists and quotes split across message parts.
 The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.
@@ -24,6 +24,7 @@ None of 25 reversed launch pairs switched checkouts. All 25 switched on `154865f
 These are fixture results, not a measured change in user task completion.
 
 After an approved apply, compare `readlink ~/.local/state/harness/current` with the approved SHA.
+Run the same four tests from `~/.local/state/harness/current/harness/` to check the installed copy.
 Check that `goals.started` equals `successes + failed + unknown`. See [the report rules](README.md#self-evaluation-report).
 
 ## 2026-12-30: pr-body gate requires `writing/references/pr-description.md` (`writing-skill`)
