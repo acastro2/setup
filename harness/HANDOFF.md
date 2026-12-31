@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:58 CST, HEAD [7ac5062](https://github.com/acastro2/setup/commit/7ac5062aa05f79bec7a8f1e16ac42c644bc36b60) (Markdown evidence checks)
+Updated: 2026-12-31 12:05 CST, HEAD [1c0448d](https://github.com/acastro2/setup/commit/1c0448d344ab6bcc7ad2d331304610d52a699a23) (release checks)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -14,11 +14,11 @@ Run from `harness/` after `bun install --frozen-lockfile`:
 bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-loop.test.ts tests/self-eval-evidence.test.ts
 ```
 
-Expected: 0 fail. Neither `exit 0;` nor an expected result can replace a check.
+Expected: 0 fail. `exit 0;`, `command exit 0` and expected results cannot replace a check.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
 Check that a quoted `PASS` cannot override a real `FAIL`. A quote can span lines, nested lists or message parts.
 If a new prompt comes between `VERDICT:` and `PASS`, neither goal gets credit.
-The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.
+The third fetch in one checkout must hit the limit even if the command switches from `cd ~/fixture` to `git -C ~/fixture`.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.
 None of 25 reversed launch pairs switched checkouts. All 25 switched on `154865f`.
