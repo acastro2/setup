@@ -104,6 +104,23 @@ test("given one criterion arrowed to two runnable checks, when the worker is spa
   expect(recorded).toEqual([])
 })
 
+test.each(["exit code 0", "exit status 0"])(
+  "given only `%s` as the check, when the worker is spawned, then it is refused and no command is recorded",
+  async (status) => {
+    const { decision, recorded } = await spawnChecks(checksPrompt(`AC-1 -> \`${status}\``))
+
+    expect(decision.outcome).toBe("deny")
+    expect(recorded).toEqual([])
+  },
+)
+
+test("given a check that expects an exit status, when the worker is spawned, then only the check is recorded", async () => {
+  const { decision, recorded } = await spawnChecks(checksPrompt("AC-1 -> `bun check` -> exit status 0"))
+
+  expect(decision.outcome).not.toBe("deny")
+  expect(recorded).toEqual([["bun check"]])
+})
+
 test("given a plain check with a quoted arrow, when the worker is spawned, then the whole command is recorded", async () => {
   const check = 'bun test a.test.ts -t "input -> output" && test -f result'
   const { decision, recorded } = await spawnChecks(checksPrompt(`- ${check}`))
