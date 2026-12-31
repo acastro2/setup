@@ -380,6 +380,24 @@ test("Given a final verifier answer in three text parts, When the report runs, T
   expect(evidence(report())).toEqual({ s_split_quote: "unknown", s_list_quote: "unknown", s_split_real: "verified" })
 })
 
+test("Given a verdict split over two text parts, When the report runs, Then it proves only a goal that holds both, timed from the second", () => {
+  for (const session of ["s_across_prompt", "s_one_goal"]) {
+    const child = `${session}_child`
+    root(session)
+    bundle(session, "green", T0 + MIN)
+    ocSession(child, session, "verifier", T0 + 2 * MIN)
+    const id = message(child, "assistant", T0 + 2 * MIN, { finish: "stop" })
+    for (const [i, text] of ["VERDICT: ", "PASS\n"].entries()) {
+      const at = T0 + (i ? 4 : 2) * MIN
+      const data = JSON.stringify({ type: "text", text })
+      oc.query("insert into session_part values(?,?,?,?,?,?,?,?)").run(id, child, i, "text", "", at, at, data)
+    }
+  }
+  prompt("s_across_prompt", T0 + 3 * MIN, "now fix the logout bug")
+
+  expect(report().goals).toEqual(goals(3, 1, 2, 0, 4 * MIN))
+})
+
 test("Given a plain verifier PASS and a plain FAIL, When the report runs, Then one goal succeeds and one fails", () => {
   root("s_pass")
   bundle("s_pass", "green", T0 + MIN)
