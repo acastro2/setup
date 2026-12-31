@@ -9,7 +9,7 @@ export const CONTRACT = [
   "- Do only the objective in this contract. Anything else you find goes under a `LATER:` label inside KNOWN_GAPS; do not do it.",
   "- Outside a git repo, acceptance commands must be read-only checks of the end state (systemctl is-active, curl -sf, test -f, grep -q). The harness runs them again, live.",
   "- Make the smallest change that holds: reuse existing code, the stdlib or the platform; one line if it reads at a glance.",
-  "- Run targeted tests freely. Never write or edit a test file by any tool (edit or shell). Only a separate `test-writer` writes allowed tests before the builder starts.",
+  "- Run targeted tests freely. Builders must never write or edit a test file by any tool. Only the separate `test-writer` pass may write tests allowed by `coding` part 3, before the builder starts.",
   "- No git writes (add, commit, checkout, branch, stash, reset); the parent commits and pushes.",
   "- If a test looks wrong, flag it. Do not edit it.",
   "- Return only one bounded proof bundle, in this order: STATUS, FILES, ACCEPTANCE, RED→GREEN, NOT RUN, NEEDS PARENT, MANUAL PROOF, SUMMARY, KNOWN_GAPS. Put each fact once: MANUAL PROOF is the extra run or screenshot not already in ACCEPTANCE, SUMMARY is one line, and KNOWN_GAPS lists only gaps not already in NOT RUN or NEEDS PARENT.",
