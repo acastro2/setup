@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 import { resolve } from "node:path"
 import { scrub } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
-import { parse } from "../shell/parse.ts"
+import { cdDir, parse } from "../shell/parse.ts"
 import { isWorker } from "./root.ts"
 import { allow, hit, q1, type Env, type Out } from "./util.ts"
 
@@ -769,6 +769,7 @@ export function guardPoll(env: Env): Out | null {
   if (mode(env.db, RULE) === "off") return null
 
   const P = parse(command)
+  const baseCwd = typeof i.cwd === "string" && i.cwd ? i.cwd : env.ev.cwd
   const targets: string[] = []
   const addTarget = (t: string) => {
     if (!targets.includes(t)) targets.push(t)
@@ -777,7 +778,7 @@ export function guardPoll(env: Env): Out | null {
   const gitFetchTargets: string[] = []
   let gitWork = false
   const curlUrls: string[] = []
-  for (const c of P.commands) {
+  for (const [n, c] of P.commands.entries()) {
     if (!c.length) continue
     if (c[0] === "sleep") {
       addTarget("sleep")
@@ -788,7 +789,7 @@ export function guardPoll(env: Env): Out | null {
       addTarget(ghT)
       continue
     }
-    const fetchT = gitFetchTarget(c, env.ev.cwd)
+    const fetchT = gitFetchTarget(c, cdDir(P.dirs[n], baseCwd))
     if (fetchT) {
       if (!gitFetchTargets.includes(fetchT)) gitFetchTargets.push(fetchT)
       continue
