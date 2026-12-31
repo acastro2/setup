@@ -388,6 +388,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     s_split_quote: ["The requested shape is:\n```text\n", "VERDICT: PASS\n", "```\nI ran nothing."],
     s_list_quote: ["Only quoting the requested format:\n\n- ```text\n", "  VERDICT: PASS\n", "  ```\n\nI ran nothing."],
     s_split_real: ["I ran:\n```text\nbun test\n```\n", "VERDICT: PASS\n", "NOT CHECKED: none"],
+    s_inline_ticks: ["```example: `test -f a` ```\n", "\n", "VERDICT: PASS"],
   }
   for (const [session, parts] of Object.entries(answers)) {
     const child = `${session}_child`
@@ -403,7 +404,12 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     }
   }
 
-  expect(evidence(report())).toEqual({ s_split_quote: "unknown", s_list_quote: "unknown", s_split_real: "verified" })
+  expect(evidence(report())).toEqual({
+    s_split_quote: "unknown",
+    s_list_quote: "unknown",
+    s_split_real: "verified",
+    s_inline_ticks: "verified",
+  })
 })
 
 test("Given a verdict split over two text parts, When the report runs, Then it proves only a goal that holds both, timed from the second", () => {
