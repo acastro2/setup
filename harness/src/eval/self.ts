@@ -181,27 +181,10 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
     offset += chunk.length
   }
 
-  // Fenced code (including nested list opener fences) and indented code are quoted text,
-  // not a verifier verdict. Blockquotes, code spans and HTML quotes are handled after Markdown.
+  // Indented code is quoted text; Bun's Markdown handles fences, blockquotes, code spans and HTML quotes.
   const ignored = new Uint8Array(lines.length)
-  let fence = ""
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!.text
-    if (fence) {
-      // Inside a fence only a bare closing fence line closes it, never list text.
-      const closer = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
-      if (closer && closer[1]!.startsWith(fence) && !closer[2]!.trim()) fence = ""
-      ignored[i] = 1
-      continue
-    }
-    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(stripListPrefix(line))
-    // A backtick fence opener cannot have backticks in its info string; that line is inline code.
-    if (marker && !(marker[1]!.startsWith("`") && marker[2]!.includes("`"))) {
-      fence = marker[1]!
-      ignored[i] = 1
-      continue
-    }
-    if (/^(?: {4}|\t)/.test(line)) ignored[i] = 1
+    if (/^(?: {4}|\t)/.test(lines[i]!.text)) ignored[i] = 1
   }
 
   // Mark strict-match VERDICT words with unique tokens so one Markdown render drops the quoted
@@ -228,7 +211,19 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
     })
   }
   marked += text.slice(cursor)
-  const rendered = Bun.markdown.render(marked, { blockquote: () => "", code: () => "", codespan: () => "" })
+  // Bun misparses a fence after nested list markers ("1. - ~~~text"); collapse its list prefix to one level.
+  const forRender = marked
+    .split("\n")
+    .map((line) => {
+      const body = stripListPrefix(line)
+      if (body === line) return line
+      const marker = /^(`{3,}|~{3,})(.*)$/.exec(body)
+      // A backtick fence opener cannot have backticks in its info string; that line is inline code.
+      if (!marker || (marker[1]!.startsWith("`") && marker[2]!.includes("`"))) return line
+      return `${/^\s*/.exec(line)![0]}- ${body}`
+    })
+    .join("\n")
+  const rendered = Bun.markdown.render(forRender, { blockquote: () => "", code: () => "", codespan: () => "" })
   // HTML pre/code/blockquote/q on the rendered text quote their contents; an inline-code tag is gone already.
   const visible = new HTMLRewriter()
     .on("blockquote, q, pre, code", {
