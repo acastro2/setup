@@ -356,6 +356,7 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
     const quotes = {
       lazy: `> The worker wrote:\nVERDICT: ${verdict}\n\nI have not verified this.`,
       span: `The worker wrote \`\nVERDICT: ${verdict}\n\` and I cannot confirm it.`,
+      html: `The worker wrote <code>\nVERDICT: ${verdict}\n</code> and I cannot confirm it.`,
       list: `- > Earlier answer:\n  VERDICT: ${verdict}\n\nI did not verify it.`,
       nested: `- Outer list item\n  - Inner list item\n    > Earlier answer:\n  VERDICT: ${verdict}\n\nI did not verify it.`,
     }
@@ -373,14 +374,16 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
     s_user_only: "unknown",
     s_lazy_PASS: "unknown",
     s_span_PASS: "unknown",
+    s_html_PASS: "unknown",
     s_list_PASS: "unknown",
     s_nested_PASS: "unknown",
     s_lazy_FAIL: "unknown",
     s_span_FAIL: "unknown",
+    s_html_FAIL: "unknown",
     s_list_FAIL: "unknown",
     s_nested_FAIL: "unknown",
   })
-  expect(r.goals).toEqual(goals(11, 0, 11, 0, null))
+  expect(r.goals).toEqual(goals(13, 0, 13, 0, null))
 })
 
 test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
@@ -389,6 +392,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     s_list_quote: ["Only quoting the requested format:\n\n- ```text\n", "  VERDICT: PASS\n", "  ```\n\nI ran nothing."],
     s_split_real: ["I ran:\n```text\nbun test\n```\n", "VERDICT: PASS\n", "NOT CHECKED: none"],
     s_inline_ticks: ["```example: `test -f a` ```\n", "\n", "VERDICT: PASS"],
+    s_inline_tag: ["Use the `<code>` tag.\n", "\n", "VERDICT: PASS"],
   }
   for (const [session, parts] of Object.entries(answers)) {
     const child = `${session}_child`
@@ -409,6 +413,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     s_list_quote: "unknown",
     s_split_real: "verified",
     s_inline_ticks: "verified",
+    s_inline_tag: "verified",
   })
 })
 

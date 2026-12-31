@@ -252,7 +252,7 @@ test.each([
   expect(await outcomesOf("s-cd-forms", commands)).toEqual(["allow", "allow", "deny"])
 })
 
-test("given one workflow, when gh run list changes branch it passes, and the 3rd check of one branch denies", async () => {
+test("given one workflow, when gh run list changes branch or checkout it passes, and the 3rd check of one branch denies", async () => {
   for (const [session, flag] of [["s-b", "-b "], ["s-branch", "--branch "], ["s-branch-eq", "--branch="], ["s-b-joined", "-b"]] as const) {
     const commands = ["main", "dev", "release"].map((branch) => `gh run list -w ci.yml ${flag}${branch}`)
     expect(await outcomesOf(session, commands)).toEqual(["allow", "allow", "allow"])
@@ -264,6 +264,10 @@ test("given one workflow, when gh run list changes branch it passes, and the 3rd
       "gh run list -L 1 -q '.[0]' --json status --branch main -w ci.yml",
     ]),
   ).toEqual(["allow", "allow", "deny"])
+  // Without -R the checkout picks the repo; with -R every directory asks about the same one.
+  const inDirs = (repo: string, dirs: string[]) => dirs.map((dir) => `cd ${dir} && gh run list ${repo}-w ci.yml -b main`)
+  expect(await outcomesOf("s-implicit-repo", inDirs("", ["A", "B", "C", "A", "A"]))).toEqual(["allow", "allow", "allow", "allow", "deny"])
+  expect(await outcomesOf("s-explicit-repo", inDirs("-R o/r ", ["A", "B", "C"]))).toEqual(["allow", "allow", "deny"])
 })
 
 test("given a denied 3rd check, when 10 min have passed since the 1st, the denial does not count and the check is allowed", async () => {
