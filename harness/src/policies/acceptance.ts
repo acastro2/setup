@@ -35,13 +35,14 @@ function looksLikeProgram(prog: string): boolean {
   )
 }
 
-// A complete subshell or brace group is one command when its inner commands are real checks.
-function isShellGroup(text: string): boolean {
+// A balanced initial subshell or brace group, with any shell continuations, is one command
+// when every parsed command is a real check (an exit fallback is allowed after a real check).
+function isGroupedCommand(text: string): boolean {
   const s = text.trim()
-  const close = s.startsWith("(") ? ")" : s.startsWith("{") ? "}" : ""
-  if (!close || !s.endsWith(close)) return false
-  if (s[0] === "{" && !/[;\n&]\s*$/.test(s.slice(1, -1))) return false
-  let depth = 0
+  if (!s.startsWith("(") && !s.startsWith("{")) return false
+  if (/(?:&&|\|\||\|)\s*;?\s*$/.test(s)) return false
+  const stack: string[] = []
+  let groupEnd = -1
   for (let i = 0; i < s.length; i++) {
     const ch = s[i]!
     if (ch === "\\") {
@@ -54,18 +55,26 @@ function isShellGroup(text: string): boolean {
       if (i >= s.length) return false
       continue
     }
-    if (ch === s[0]) depth++
-    else if (ch === close) {
-      depth--
-      if (depth < 0 || (depth === 0 && i < s.length - 1)) return false
+    if (ch === "(") stack.push(")")
+    else if (ch === "{") stack.push("}")
+    else if (ch === ")" || ch === "}") {
+      if (stack.pop() !== ch) return false
+      if (!stack.length && groupEnd < 0) groupEnd = i + 1
     }
   }
-  const inner = s.slice(1, -1).trim()
-  if (depth !== 0 || !inner) return false
-  const commands = parse(inner).commands
+  if (stack.length || groupEnd < 0) return false
+  const inner = s.slice(1, groupEnd - 1).trim()
+  if (!inner || /(?:&&|\|\||\|)\s*[;\n]?\s*$/.test(inner)) return false
+  if (s[0] === "{" && !/[;\n&]\s*$/.test(inner)) return false
+  const rest = s.slice(groupEnd).trim()
+  if (rest && !/^(?:&&|\|\||\||;)\s*\S/.test(rest)) return false
+  const commands = parse(s).commands
   let hasCommand = false
   for (const argv of commands) {
-    if (argv[0] === "exit") continue
+    if (argv[0] === "exit") {
+      if (argv.length > 1 && !/^\d+$/.test(argv[1]!)) return false
+      continue
+    }
     if (!looksLikeProgram(argv[0] ?? "")) return false
     hasCommand = true
   }
@@ -75,7 +84,8 @@ function isShellGroup(text: string): boolean {
 function looksLikeCommand(c: string): boolean {
   const cmd = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").trim()
   if (EXIT_STATUS_ONLY.test(cmd)) return false
-  if (isShellGroup(cmd)) return true
+  if (/(?:&&|\|\||\|)\s*;?\s*$/.test(cmd)) return false
+  if (isGroupedCommand(cmd)) return true
   return looksLikeProgram(cmd.split(/\s+/)[0] ?? "")
 }
 
