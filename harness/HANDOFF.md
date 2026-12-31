@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:41 CST, HEAD [58563a7](https://github.com/acastro2/setup/commit/58563a767b474679b52dadb44daa4f2ba1c76679) (goal evidence checks)
+Updated: 2026-12-31 11:44 CST, HEAD [d85cadd](https://github.com/acastro2/setup/commit/d85cadddbe41fe1e423935831d721990a356a3a8) (goal proof timing)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -17,6 +17,7 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 Expected: 0 fail. Neither `exit 0;` nor an expected result can replace a check.
 The harness must keep a shell group and its `|| exit 1` fallback together. It must reject the same group in a result.
 Ignore quoted verdicts, including code blocks in lists and quotes split across message parts.
+If a new prompt comes between `VERDICT:` and `PASS`, neither goal gets credit.
 The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.

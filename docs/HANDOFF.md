@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 11:41 CST, HEAD [58563a7](https://github.com/acastro2/setup/commit/58563a767b474679b52dadb44daa4f2ba1c76679) (goal evidence checks)
+Updated: 2026-12-31 11:44 CST, HEAD [d85cadd](https://github.com/acastro2/setup/commit/d85cadddbe41fe1e423935831d721990a356a3a8) (goal proof timing)
 
 ## Harness completion checks (2026-12-31)
 
