@@ -204,7 +204,8 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
       continue
     }
     const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(stripListPrefix(line))
-    if (marker) {
+    // A backtick fence opener cannot have backticks in its info string; that line is inline code.
+    if (marker && !(marker[1]!.startsWith("`") && marker[2]!.includes("`"))) {
       fence = marker[1]!
       ignored[i] = 1
       continue
