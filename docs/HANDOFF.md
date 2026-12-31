@@ -1,14 +1,22 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 04:55 CST, HEAD [32faa63](https://github.com/acastro2/setup/commit/32faa638dac567abe6d32c42f470e0f70b8e6b8a) (check the scout without a shell)
+Updated: 2026-12-31 04:57 CST, HEAD [0f18a61](https://github.com/acastro2/setup/commit/0f18a618e349088538d8beb4dea0f99a09bac689) (video checks, phone captions and shot reuse)
 
 ## Skill tooling at repo root (2026-12-31)
 
 Run skill tools from the repo root. Build first because the checker follows links into `skills/.build/`.
 `bun scripts/skills_build.ts` built 17 skills. `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 --with pytest==9.2.0 python -m pytest -q scripts/tests` passed all 34 tests.
 
-The demo skill is now `skills/video-generation/`. Its `demo.json` format and renderer did not change.
+The demo skill is now `skills/video-generation/`. Existing `demo.json` files still work.
 An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36 skills per client. A second run made no changes.
+
+## Video generation (2026-12-31)
+
+Record real actions for demos. For creative shots, match the action across cuts. Both use [one shot list](../skills/video-generation/SKILL.md).
+
+Run `node skills/video-generation/bin/render.mjs /path/to/demo.json` twice. The second run prints `reuse:` for each unchanged shot. The renderer checks inputs before encoding and warns about black frames and muted audio. Move `out/scenes/` aside for a clean rebuild.
+
+Offline checks on 2026-12-31 caught three planted gaps and none in the clean clip. Changing one source reused three shots and matched a clean render. With `rsvg-convert` 2.60.0 and DejaVu Sans, captions fit portrait, square and both landscape sizes. Cards and captions need `rsvg-convert` on `PATH`. Plain clips do not.
 
 ## Prompting
 

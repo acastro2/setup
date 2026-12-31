@@ -30,7 +30,7 @@ Grouped by what you use them for. The groups are only for people: the model alwa
 | Agent tooling | [`prompting`](../skills/prompting/SKILL.md) (one reusable empty-chat task prompt, a brief for each worker, and the synchronous scout helper for data-only records), `jev` (typed decisions), `handoff`, `skill-creator`, `mcp-builder` (build MCP servers in Python or TypeScript), `find-skills` (installs skills from the open ecosystem), `procedures` (AWS SSO login from Linux, Git as acastro2, and repeatable how-tos) |
 | Writing | `writing` (shared text, editable documents, repo docs, blog, Forge, PR descriptions, slide decks and tickets), `terminal-report` |
 | Browser and desktop | `browser-control` (browse MCP and CLI router, with specialist guides for Apple Events and cookie auth), `peekaboo`, `rex` |
-| Diagrams and media | `diagrams` (structure, evidence and render checks), `archify` (interactive diagrams), `video-generation` (a Builder Hub demo video from one `demo.json` shot list) |
+| Diagrams and media | `diagrams` (structure, evidence and render checks), `archify` (interactive diagrams), `video-generation` (a demo or creative video from one `demo.json` shot list, with preflight, safe captions and shot reuse) |
 | Work and personal | `project-management` (one daily run for promises, project upkeep and lessons, plus transcripts, Jira/Confluence and read-only M365), `grilling` |
 | Visual design | `visual-design` (UI, slides, docs, charts, CLI output and isometric scenes), `impeccable` (interface design), `unslop` (UI cleanup), `anatomy` (one detailed isometric figure) |
 | Research | `research` (Context7, Exa, cited findings, `grilling` for open decisions, 50 scouts for broad searches, measured loops and tested proposals), `archeologist` |
