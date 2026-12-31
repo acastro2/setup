@@ -1,12 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 00:48 CST, HEAD [055aa35](https://github.com/acastro2/setup/commit/055aa358c596b7fa5f3e8cda2f4b5bb13532e6de) (one visible prompt for substantial tasks)
+Updated: 2026-12-31 00:54 CST, HEAD [6078e9c](https://github.com/acastro2/setup/commit/6078e9c276d23ca59e5118a9da10d3776b99b735) (check the prompt before delegation)
 
 ## Prompting
 
-`clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` show one reusable prompt before work starts. This lets Alex see how the agent understood the task. Both load [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
+`clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` tell the main thread to show one reusable prompt before work starts. This lets Alex see how the agent understood the task. Both use [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
 
-Checked on 2026-12-31 with both clients in isolated folders. To repeat, give a case ID and a read-only limit, then correct the version and ask for a decision table. Expect one `Prompt:` with the current version, the ID and the limit, followed by the table. A prompt-only request must stop without running the task. Keep strict JSON free of previews.
+Both installed clients passed a two-turn correction on 2026-12-31. Give a case ID and a read-only limit, then correct the version and ask for a decision table. Expect one `Prompt:` with the current version, the ID and the limit, followed by the table. A prompt-only request must stop without running the task. Keep strict JSON free of previews.
+
+Check delegation separately. Ask for one read-only scout to compare two supplied records. Expect one visible `Prompt:` with both records before the first worker call. The worker must not repeat it. Check the order, because a correct final answer can hide a missing prompt.
 
 ## Skills docs at the setup root (2026-12-31)
 
