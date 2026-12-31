@@ -1,4 +1,5 @@
 // ACCEPTANCE: block parsing shared by the spawn guard and worker recording.
+import { parse } from "../shell/parse.ts"
 
 export const CONTRACT_MARKER = "HARNESS-CONTRACT v1"
 
@@ -27,15 +28,56 @@ const EXIT_STATUS_ONLY = new RegExp(`^${EXIT_STATUS}$`, "i")
 const EXPECTED_STATUS = new RegExp(`^(?:${EXIT_STATUS}|\\d+)$`, "i")
 const TRAILING_STATUS = new RegExp(`\\s+\\(${EXIT_STATUS}\\)\\s*$`, "i")
 
-function looksLikeCommand(c: string): boolean {
-  const cmd = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").trim()
-  if (EXIT_STATUS_ONLY.test(cmd)) return false
-  const prog = cmd.split(/\s+/)[0] ?? ""
+function looksLikeProgram(prog: string): boolean {
   return (
     /^(?:\.{0,2}\/|~\/)/.test(prog) ||
     (/^[a-z][\w.+-]*$/i.test(prog) && Bun.which(prog) !== null) ||
     ["cd", "test", "[", "[[", "exit", "set", "command", "source", "export"].includes(prog)
   )
+}
+
+// A complete subshell or brace group is one command when its inner commands are real checks.
+function isShellGroup(text: string): boolean {
+  const s = text.trim()
+  const close = s.startsWith("(") ? ")" : s.startsWith("{") ? "}" : ""
+  if (!close || !s.endsWith(close)) return false
+  if (s[0] === "{" && !/[;\n&]\s*$/.test(s.slice(1, -1))) return false
+  let depth = 0
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!
+    if (ch === "\\") {
+      i++
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      const q = ch
+      for (i++; i < s.length && s[i] !== q; i++) if (s[i] === "\\" && q !== "'") i++
+      if (i >= s.length) return false
+      continue
+    }
+    if (ch === s[0]) depth++
+    else if (ch === close) {
+      depth--
+      if (depth < 0 || (depth === 0 && i < s.length - 1)) return false
+    }
+  }
+  const inner = s.slice(1, -1).trim()
+  if (depth !== 0 || !inner) return false
+  const commands = parse(inner).commands
+  let hasCommand = false
+  for (const argv of commands) {
+    if (argv[0] === "exit") continue
+    if (!looksLikeProgram(argv[0] ?? "")) return false
+    hasCommand = true
+  }
+  return hasCommand
+}
+
+function looksLikeCommand(c: string): boolean {
+  const cmd = c.replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "").trim()
+  if (EXIT_STATUS_ONLY.test(cmd)) return false
+  if (isShellGroup(cmd)) return true
+  return looksLikeProgram(cmd.split(/\s+/)[0] ?? "")
 }
 
 // A quoted or escaped separator belongs to the command, not the contract.
