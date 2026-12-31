@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:09 CST, HEAD [b4d8b81](https://github.com/acastro2/setup/commit/b4d8b8107a125d32a26276ead2d35ccda4ed5ef4) (checkout polling checks)
+Updated: 2026-12-31 11:12 CST, HEAD [7a03dac](https://github.com/acastro2/setup/commit/7a03dac96c3a12a57befde7a8d52ea05667a56fc) (poll limits and worker checks)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -15,6 +15,7 @@ bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-l
 ```
 
 Expected: 0 fail. An exit status alone must never count as a check.
+The harness must reject two competing checks, even if one is a shell group.
 The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.
 Use synthetic inputs. Never replay recorded user commands against a real checkout.
 In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.

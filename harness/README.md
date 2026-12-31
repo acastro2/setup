@@ -302,7 +302,8 @@ ACCEPTANCE:
 
 `harness/src/policies/acceptance.ts` reads the checks for both `spawn.ts` and `worker.ts`.
 Blank lines do not end the list. `HARNESS-CONTRACT` ends it. Plain command lists still work.
-If you map checks by number, map every declared criterion. Do not put a second command in the result field.
+If you map checks by number, map every declared criterion. Put each check on its own line.
+The harness rejects a competing command or shell group in the label or result field.
 An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in a `general` task.
 
 - **All subagents tracked (`workers`, `harness/src/policies/worker.ts`, `harness/src/policies/staleworker.ts`):** Every new subagent spawn (`general`, `verifier`, `scout`, `explore`, `babysitter`, `test-writer`, read-only prompts) records a `workers` row with `workers.agent` (migration `019_worker_agent.sql`) and binds its background `worker_session_id`. That gives every subagent the shared worker lifecycle guards: `stale-worker` idle nudges and abort, focus/no-write nudges, `poll-loop` worker exemption, parent `session.end` process cleanup, `wrap_up` live-worker checks, and `worker-runtime` wall-clock nudges (once at 15 min to the worker: `"You have run 15 min. Finish: report what you have, say what is left."`; once at 30 min to the parent with worker ID, agent, model, and elapsed minutes). Code-change contract rules stay `general`-only (and non-read-only): `spawn-acceptance` deny and `HARNESS-CONTRACT` append (`spawn.ts`), worker `inject-coding` (`inject.ts`), git/test-hash baseline capture, and detached `verify` (`startVerify` / `verifyFinishedWorker` in `worker.ts`).

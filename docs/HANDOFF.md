@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 11:09 CST, HEAD [b4d8b81](https://github.com/acastro2/setup/commit/b4d8b8107a125d32a26276ead2d35ccda4ed5ef4) (checkout polling checks)
+Updated: 2026-12-31 11:12 CST, HEAD [7a03dac](https://github.com/acastro2/setup/commit/7a03dac96c3a12a57befde7a8d52ea05667a56fc) (poll limits and worker checks)
 
 ## Harness completion checks (2026-12-31)
 
