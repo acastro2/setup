@@ -79,6 +79,8 @@
     // Claude syncs these from claude.ai. They need Claude-only tools or duplicate local skills.
     // writing owns voice and shared documents. Do not resurface the synced copies.
     { "action": "skill", "resource": "alex-voice", "effect": "deny" },
+    { "action": "skill", "resource": "ops-console-design", "effect": "deny" },
+    { "action": "skill", "resource": "ops-console-scenes", "effect": "deny" },
     { "action": "skill", "resource": "built-in-browser", "effect": "deny" },
     { "action": "skill", "resource": "chrome-browser", "effect": "deny" },
     { "action": "skill", "resource": "computer-use", "effect": "deny" },

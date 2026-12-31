@@ -44,6 +44,7 @@ A submodule carries the whole upstream repo on disk, but only the skills named i
 
 `writing` owns the words. Use the requested file or document tool for delivery.
 OpenCode hides Claude's synced `alex-voice` and `docs` shortcuts, not the Word, PDF or Google tools.
+It also hides the synced `ops-console-design` and `ops-console-scenes` shortcuts so `visual-design` handles both jobs.
 `skills/docs/` holds repo notes and specs. It is not a skill.
 
 ### Which skill starts the work?

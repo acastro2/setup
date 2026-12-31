@@ -1,6 +1,6 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30, HEAD cdad660 (visual design and diagrams)
+Updated: 2026-12-30, HEAD 79b5cfa (installed visual design and diagrams)
 
 ## Visual design and diagrams
 
@@ -11,6 +11,11 @@ Keep plain chat diagrams in the host. The PR body check still requires
 
 The [combined routes](https://github.com/acastro2/setup/commit/cdad6602fa22132ef2630c4e3227ddf8b213f877)
 passed `skillcheck` for 25 local skills. All eight scenes passed at three widths.
+Both clients loaded the new skills. All 13 Claude prompts passed after the
+[chat fix](https://github.com/acastro2/setup/commit/79b5cfa40978aa59c0d8198f1ddf049201fa4b13).
+Claude also syncs the retired names. Check OpenCode's skill permissions in
+`clients/opencode/opencode.jsonc`, not just the list of registered skills.
+Do not delete Claude's synced files.
 From the repo root, run `bun skills/scripts/skills_build.ts` and then
 `bun skills/visual-design/scenes/scripts/build.mjs skills/visual-design/scenes/references/examples.js --audit`.
 Both must exit 0. After sync, check `~/.agents/skills/` and `~/.claude/skills/`
