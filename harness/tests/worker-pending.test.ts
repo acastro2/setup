@@ -102,6 +102,7 @@ test.each([
   ["a shell group as the result", "AC-1 -> `bun check` -> (bun test a && bun test b)"],
   ["a shell group after 'expected'", "AC-1 -> `bun check` -> expected (test -f package.json && test -d src)"],
   ["a shell group with a fallback after 'expected'", "AC-1 -> `test -d .` -> expected (test -f required && test -d src) || exit 1"],
+  ["a wrapped exit status as the label before the check", "AC-1: command exit 0 -> `test -d .`"],
 ])("given %s, when the worker is spawned, then it is refused as ambiguous", async (_shape, acceptance) => {
   const { decision, recorded } = await spawnChecks(checksPrompt(acceptance))
 
