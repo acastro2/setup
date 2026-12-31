@@ -8,6 +8,7 @@ canon-*/
 cohort-out/
 snapshots/
 projects-curator/curated.json
+desk/curated.json
 project-management/curated.json
 
 # Skill evals (fixtures, eval sets, run output) — local only, any skill

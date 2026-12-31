@@ -1,6 +1,6 @@
 ---
 name: coding
-description: "Alex's coding standards: read the code first, make the smallest change that holds, prove it by running it, avoid tests and prove the change by validation, add a test only when strictly necessary, review your own diff, run full live manual test passes, and write every PR description. References for Terraform and OpenTofu, web UI, and manual testing. Use before you write, change, or review code, including UI and accessibility reviews, when asked to manually test a live UI, API, CLI, or deploy end to end, and before you open a PR or change its body, or when asked to write or rewrite a PR description. Not for critiquing a PR: that is reviewer."
+description: "Alex's coding standards. Load before writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and before opening a PR or changing its body. Read first, make the smallest change, run it, and check the diff. Part 3 decides when to add a test. Use testing for test design, manual passes, pruning and CI/CD; writing for PR text; reviewer for a PR critique."
 license: MIT
 ---
 
