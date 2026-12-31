@@ -335,12 +335,13 @@ function renderOverview(a: {
   open: OpenItem[]
   later: string[]
 }): string {
-  const proofLine = a.proof
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .join(" ")
-  const lines: string[] = [`${WRAPUP_MARKER} ${a.summary}`, `Proof: ${proofLine}`]
+  const oneLine = (s: string): string =>
+    s
+      .split(/\r\n|[\n\r\u2028\u2029]/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join(" ")
+  const lines: string[] = [`${WRAPUP_MARKER} ${oneLine(a.summary)}`, `Proof: ${oneLine(a.proof)}`]
   for (const s of a.shipped) {
     if (s.link) {
       lines.push(/^https?:\/\//.test(s.link) ? `- [${s.what}](${s.link})` : `- ${s.what} (${s.link})`)
