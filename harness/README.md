@@ -303,6 +303,7 @@ ACCEPTANCE:
 `harness/src/policies/acceptance.ts` reads the checks for both `spawn.ts` and `worker.ts`.
 Blank lines do not end the list. `HARNESS-CONTRACT` ends it. Plain command lists still work.
 If you map checks by number, map every declared criterion. Put each check on its own line.
+Put a shell group such as `(test -f package.json && test -d src)` inside one pair of backticks.
 The harness rejects a competing command or shell group in the label or result field.
 An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in a `general` task.
 
