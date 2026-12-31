@@ -1,6 +1,7 @@
 // tool.before for shell: deny root polling loops (3rd POLL in 10 min) and loop sleeps >= 30 s.
 // Evidence (2026-12-05): an Opus driver ran 14,030 calls, mostly poll loops (`sleep 58` x64, `gh run view`,
 // `gh pr checks`, `git fetch`), re-reading ~505k tokens per call while staying under the 60 s long-wait cap.
+import { createHash } from "node:crypto"
 import { scrub } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 import { parse } from "../shell/parse.ts"
@@ -96,6 +97,21 @@ const GIT_GLOBAL_VAL = new Set([
   "--super-prefix",
   "--config-env",
   "--exec-path",
+])
+
+const GIT_FETCH_VAL_FLAGS = new Set([
+  "-j",
+  "--jobs",
+  "--depth",
+  "--deepen",
+  "--shallow-since",
+  "--shallow-exclude",
+  "--filter",
+  "--refmap",
+  "--upload-pack",
+  "-o",
+  "--server-option",
+  "--negotiation-tip",
 ])
 
 const CURL_VAL_SHORT = new Set([
@@ -253,7 +269,8 @@ function gitSubcommand(c: string[]): string | null {
 function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
   if (c[0] !== "git") return null
   let dir: string | null = null
-  for (let i = 1; i < c.length; i++) {
+  let i = 1
+  for (; i < c.length; i++) {
     const a = c[i]!
     if (a === "--") return null
     if (a === "-C") {
@@ -269,9 +286,34 @@ function gitFetchTarget(c: string[], cwd: string | undefined): string | null {
       continue
     }
     if (a.startsWith("-")) continue
-    return a === "fetch" ? `git:fetch:${dir || cwd || "_"}` : null
+    break
   }
-  return null
+  if (c[i] !== "fetch") return null
+  let remote: string | null = null
+  const refspecs: string[] = []
+  let afterDD = false
+  for (let k = i + 1; k < c.length; k++) {
+    const a = c[k]!
+    if (!afterDD && a === "--") {
+      afterDD = true
+      continue
+    }
+    if (!afterDD && a.startsWith("-")) {
+      if (GIT_FETCH_VAL_FLAGS.has(a)) k++
+      continue
+    }
+    if (remote === null) remote = a
+    else refspecs.push(a)
+  }
+  refspecs.sort()
+  const checkout = dir || cwd || "_"
+  // Keep URL credentials out of the poll key. Hash the tuple so refspecs can contain commas.
+  const remoteNorm = (remote ?? "_").replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/?#@]*@/, "$1")
+  const digest = createHash("sha256")
+    .update(JSON.stringify([checkout, remoteNorm, refspecs]))
+    .digest("hex")
+    .slice(0, 16)
+  return `git:fetch:${digest}`
 }
 
 function jsonFields(args: string[]): string[] {
@@ -347,6 +389,7 @@ function ghPollTarget(c: string[]): string | null {
   const pos: string[] = []
   let repo = "_"
   let workflow = "_"
+  let branch = ""
   let hasLogFlag = false
   let apiIdx = -1
   for (let i = 0; i < args.length; i++) {
@@ -361,7 +404,7 @@ function ghPollTarget(c: string[]): string | null {
       continue
     }
     if (a.startsWith("-R") && a.length > 2) {
-      repo = a.slice(2)
+      repo = a.slice(2).replace(/^=/, "")
       continue
     }
     if (a === "-w" || a === "--workflow") {
@@ -373,7 +416,19 @@ function ghPollTarget(c: string[]): string | null {
       continue
     }
     if (a.startsWith("-w") && a.length > 2) {
-      workflow = a.slice(2)
+      workflow = a.slice(2).replace(/^=/, "")
+      continue
+    }
+    if (a === "-b" || a === "--branch") {
+      if (i + 1 < args.length) branch = args[++i]!
+      continue
+    }
+    if (a.startsWith("--branch=")) {
+      branch = a.slice("--branch=".length)
+      continue
+    }
+    if (a.startsWith("-b") && a.length > 2) {
+      branch = a.slice(2).replace(/^=/, "")
       continue
     }
     if (a === "--log" || a === "--log-failed" || a === "--log=true" || a === "--log-failed=true") {
@@ -396,7 +451,7 @@ function ghPollTarget(c: string[]): string | null {
       return `gh:run:${repo}:${pos[2] ?? "_"}`
     }
     if (pos[1] === "watch") return `gh:run:${repo}:${pos[2] ?? "_"}`
-    if (pos[1] === "list") return `gh:run-list:${repo}:${workflow}`
+    if (pos[1] === "list") return `gh:run-list:${repo}:${workflow}:${branch}`
     return null
   }
   if (pos[0] === "pr") {
@@ -788,6 +843,7 @@ export function guardPoll(env: Env): Out | null {
       `select data_json from journal
        where session_id = ? and event = 'tool.before' and time > ?
          and (data_json like '%"poll_targets"%' or data_json like '%"poll_urls"%')
+         and outcome != 'deny'
          and data_json not like '%"agent_id"%'`,
     )
     .all(env.ev.session, cutoff) as { data_json: string }[]

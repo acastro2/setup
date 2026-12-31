@@ -208,3 +208,43 @@ test("git fetch with work or inspection (show/diff/ls-tree) is not a poll; bare 
   expect((await decide(shellEv("git fetch origin", { time: t0 + 70_000 }))).outcome).toBe("allow")
   expect((await decide(shellEv("git fetch origin && git log -1", { time: t0 + 80_000 }))).outcome).toBe("deny")
 })
+
+// One root session per command list, one call every 5 s; returns the outcome of each call.
+const outcomesOf = async (session: string, commands: string[]) => {
+  const outcomes: string[] = []
+  for (const [i, command] of commands.entries()) {
+    outcomes.push((await decide(shellEv(command, { session, time: 1_700_000_000_000 + i * 5_000 }))).outcome)
+  }
+  return outcomes
+}
+
+test("given one checkout, when git fetch changes remote or ref it passes, and the 3rd check of one remote and ref denies", async () => {
+  expect(await outcomesOf("s-refs", ["git fetch origin main", "git fetch origin dev", "git fetch origin release"])).toEqual(["allow", "allow", "allow"])
+  expect(await outcomesOf("s-remotes", ["git fetch origin main", "git fetch upstream main", "git fetch fork main"])).toEqual(["allow", "allow", "allow"])
+  expect(
+    await outcomesOf("s-same-ref", ["git fetch origin main", "git fetch -q --prune origin main", "git fetch --jobs 4 --no-tags origin main"]),
+  ).toEqual(["allow", "allow", "deny"])
+})
+
+test("given one workflow, when gh run list changes branch it passes, and the 3rd check of one branch denies", async () => {
+  for (const [session, flag] of [["s-b", "-b "], ["s-branch", "--branch "], ["s-branch-eq", "--branch="], ["s-b-joined", "-b"]] as const) {
+    const commands = ["main", "dev", "release"].map((branch) => `gh run list -w ci.yml ${flag}${branch}`)
+    expect(await outcomesOf(session, commands)).toEqual(["allow", "allow", "allow"])
+  }
+  expect(
+    await outcomesOf("s-same-branch", [
+      "gh run list -w ci.yml -b main",
+      "gh run list --branch=main --workflow=ci.yml --json status,conclusion",
+      "gh run list -L 1 -q '.[0]' --json status --branch main -w ci.yml",
+    ]),
+  ).toEqual(["allow", "allow", "deny"])
+})
+
+test("given a denied 3rd check, when 10 min have passed since the 1st, the denial does not count and the check is allowed", async () => {
+  const outcomes: string[] = []
+  for (const sec of [0, 60, 120, 600, 601]) {
+    outcomes.push((await decide(shellEv("gh run view 12345", { session: "s-rejected", time: 1_700_000_000_000 + sec * 1000 }))).outcome)
+  }
+  // 600 s: only the 60 s check is still inside the window. 601 s: 60 s and 600 s are, so this is the 3rd again.
+  expect(outcomes).toEqual(["allow", "allow", "deny", "allow", "deny"])
+})
