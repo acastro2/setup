@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 01:09 CST, HEAD [d23a7ae](https://github.com/acastro2/setup/commit/d23a7aee9783d3638becfca4719213f4c148b9ce) (move skill tools and rename the video skill)
+Updated: 2026-12-31 04:26 CST, HEAD [c89cac6](https://github.com/acastro2/setup/commit/c89cac6dd9db286120410f2d12902bd1a1f0da6f) (isolate data-only scouts and keep short inputs)
 
 ## Skill tooling at repo root (2026-12-31)
 
@@ -12,11 +12,11 @@ An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36
 
 ## Prompting
 
-The first rule in `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` shows Alex how the agent understood the task. Both use [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
+State: OpenCode used to omit small inputs and answer twice during background checks. A Claude scout also returned a synthetic label missing from its brief. The [prompting skill](../skills/prompting/SKILL.md) now uses a separate, tool-free process for supplied records when a scout must not see other data or the parent must answer in a strict format. The parent still has to choose safe fields. The helper does not detect secrets inside free text.
 
-Both installed clients passed a two-turn correction on 2026-12-31. Give a case ID and a read-only limit, then correct the version and ask for a decision table. Expect one `Prompt:` with the current version, the ID and the limit, followed by the table. A prompt-only request must stop without running the task. Keep strict JSON free of previews.
+Checked 2026-12-31: `python3 -B -m unittest discover -s skills/prompting/tests` passed. In a local trial, all nine previously incomplete prompts included the checked values. Both clients returned one correct object in all four strict cases each. No private test label appeared in the four scout packets or replies.
 
-Compare two supplied records in chat, then try the same task in a fresh session with one read-only scout. Expect one visible `Prompt:` with both records before the answer or worker call. A skill announcement does not count. The worker must not repeat the prompt. Check the order, because a correct answer can hide a missing prompt.
+Next: after `bin/setup-sync`, use fresh sessions. Replay only the first `Prompt:` line. Check the scout input and result, then parse **all** visible parent text, not just the last message. For private work that needs files or tools, stop rather than fall back to a shared conversation. Never use real secrets in a probe.
 
 ## Skills docs at the setup root (2026-12-31)
 

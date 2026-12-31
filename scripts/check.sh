@@ -42,6 +42,7 @@ run_in skills "$UV" run --with pytest==9.2.0 python -m pytest project-management
 run_in skills "$UV" run --with pytest==9.2.0 python -m pytest project-management/tests/test_desk.py -q
 run_in skills "$UV" run --with pytest==9.2.0 --with pyusb==1.3.1 python -m pytest project-management/scribe/tests -q
 run_in skills python3 -m unittest discover -s coding/tests -p 'test_*.py'
+run_in skills python3 -m unittest discover -s prompting/tests -p 'test_*.py'
 run_in skills python3 -m unittest discover -s project-management/tests/curator -p 'test_*.py'
 # Apple Events exist only on macOS and the suite raises by design elsewhere, so skip it
 # rather than fail the gate on a Linux runner.
