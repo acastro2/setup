@@ -122,10 +122,19 @@ function chooseCommandSegment(text: string, explicit = false): { commands?: stri
     if (text.startsWith("`") && segments.length < 2) return { error: `ambiguous mapping in "${text.trim()}"` }
     checks = parseCommandGroup(segments.shift()!)
   }
+  // Only an explicit expectation may contain arbitrary text. Otherwise accept
+  // simple statuses, not shell groups, pipelines or a second command.
   const result = segments[0]
-  if (segments.length > 1 || (result && !/^exit\s+\d+$/i.test(result) && parseCommandGroup(result).commands))
+  if (segments.length > 1 || (result && !isExpectedResult(result)))
     return { error: "ambiguous result: use one check per line and prefix expected output with 'expected'" }
   return checks
+}
+
+function isExpectedResult(text: string): boolean {
+  if (/^(?:expected|expect|prints?|returns?|outputs?|shows?)\b\s*:?\s+.+/i.test(text)) return true
+  const status = /^`([^`]+)`$/.exec(text)?.[1] ?? text
+  if (/^(?:exit(?: code)?\s+)?\d+$/i.test(status)) return true
+  return /^[\w .,%+-]+$/.test(status) && !looksLikeCommand(status)
 }
 
 function parseEntry(raw: string): { commands?: string[]; label?: string; error?: string } {
