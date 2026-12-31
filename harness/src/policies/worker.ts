@@ -10,51 +10,27 @@ import { pushGate } from "../proof/gate.ts"
 import { TEST_GLOBS } from "../proof/verify.ts"
 import { git, hit, q1, type Env, type Out } from "./util.ts"
 import { isGeneral, isReadOnly } from "./spawn.ts"
+import { parseAcceptance } from "./acceptance.ts"
 import { agentOf } from "./staleworker.ts"
 
-export { TEST_GLOBS }
+export { TEST_GLOBS, parseAcceptance }
 
 interface WorkerRow {
   id: string
   acceptance: string | null
   agent: string | null
+  worktree_id: string | null
 }
 
-// The lines under ACCEPTANCE: up to the first blank line or the next "SOME LABEL:" line.
-// "- criterion → `cmd`" gives cmd; "- `cmd`" and a bare "cmd" also work.
-export function parseAcceptance(prompt: string): string[] {
-  const lines = prompt.split(/\r?\n/)
-  const at = lines.findIndex((l) => /^ACCEPTANCE:/.test(l))
-  if (at < 0) return []
-  const out: string[] = []
-  const first = lines[at].replace(/^ACCEPTANCE:/, "").trim()
-  // A line is a command only when it says so: in backticks, after "→", or starting with a real program
-  // or a path. Prose criteria ("all pass.", "Unified diffs of every edited file.") are not commands.
-  const take = (raw: string) => {
-    let c = raw.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").trim()
-    if (c.includes("→")) c = c.slice(c.lastIndexOf("→") + 1).trim()
-    c = c.replace(/^\$\s+/, "")
-    const tick = /`([^`]+)`/.exec(c)
-    if (tick) {
-      out.push(tick[1].trim())
-      return
-    }
-    // "cmd -> expected result": the part after " -> " is the expected outcome, not shell (it parsed as a redirect).
-    c = c.split(/\s+->\s+/)[0].trim()
-    c = c.replace(/\s+\([^()]*\)\s*$/, "").trim() // a trailing "(must print [])" note
-    const prog = c.split(/\s+/)[0] ?? ""
-    const looksLikeCommand =
-      /^(?:\.{0,2}\/|~\/)/.test(prog) ||
-      (/^[a-z][\w.+-]*$/.test(prog) && Bun.which(prog) !== null) ||
-      ["cd", "test", "["].includes(prog)
-    if (c && looksLikeCommand) out.push(c)
-  }
-  if (first) take(first)
-  for (const l of lines.slice(at + 1)) {
-    if (!l.trim() || /^[A-Z][A-Z0-9 _-]{2,}:/.test(l)) break
-    take(l)
-  }
-  return out
+function worktreeIdFor(db: Database, targetCwd: string): string | null {
+  return (
+    q1<{ id: string }>(
+      db,
+      "select id from worktrees where removed_at is null and (? = path or substr(?, 1, length(path) + 1) = path || '/') order by length(path) desc limit 1",
+      targetCwd,
+      targetCwd,
+    )?.id ?? null
+  )
 }
 
 // Paths under TESTS-CHANGED: (comma-separated on the header line and/or following lines up to a blank line
@@ -170,12 +146,7 @@ export function recordWorker(env: Env): void {
     const coding = isGeneral(agent) && !isReadOnly(prompt)
     const targetCwd = parseWorktree(prompt) ?? String(i.cwd ?? ev.cwd)
     const head = coding ? git(["rev-parse", "HEAD"], targetCwd) : { ok: false, out: "" }
-    const wt = q1<{ id: string }>(
-      db,
-      "select id from worktrees where removed_at is null and (? = path or ? like path || '/%') order by length(path) desc limit 1",
-      targetCwd,
-      targetCwd,
-    )
+    const wtId = worktreeIdFor(db, targetCwd)
     const acceptance = coding ? encodeAcceptance(prompt) : null
     const route = parseRoute(prompt)
     const explicitRetry = coding ? parseRetryOf(prompt) : null
@@ -192,8 +163,8 @@ export function recordWorker(env: Env): void {
              and (select b.verdict from bundles b where b.worker_id = w.id order by b.id desc limit 1) in ('red', 'partial')
            order by w.id desc limit 1`,
           ev.session,
-          wt?.id ?? null,
-          wt?.id ?? null,
+          wtId,
+          wtId,
           acceptance,
         )?.id ?? null
     }
@@ -203,7 +174,7 @@ export function recordWorker(env: Env): void {
     ).run(
       ulid(ev.time),
       ev.session,
-      wt?.id ?? null,
+      wtId,
       typeof i.model === "string" ? i.model : null,
       head.ok ? head.out : null,
       JSON.stringify(head.ok ? testHashes(targetCwd) : {}),
@@ -234,17 +205,14 @@ export function startVerify(env: Env): { context: string; workerId: string } | n
     const agent = typeof i.agent === "string" && i.agent.trim() ? i.agent.trim() : null
     const coding = isGeneral(agent) && !isReadOnly(prompt)
     const targetCwd = parseWorktree(prompt) ?? String(i.cwd ?? ev.cwd)
+    const wtId = worktreeIdFor(db, targetCwd)
     const pending = db
       .query(
-        "select id, acceptance, agent from workers where parent_session_id = ? and worker_session_id is null and last_activity is null order by id",
+        "select id, acceptance, agent, worktree_id from workers where parent_session_id = ? and worker_session_id is null and last_activity is null order by id",
       )
       .all(ev.session) as WorkerRow[]
     const mine = coding ? encodeAcceptance(prompt) : null
-    const row =
-      pending.find((w) => w.agent === agent && w.acceptance === mine) ??
-      pending.find((w) => w.acceptance === mine) ??
-      pending.find((w) => w.agent === agent) ??
-      pending[0]
+    const row = pending.find((w) => w.agent === agent && w.acceptance === mine && w.worktree_id === wtId) ?? null
     if (!row) return null
     const verify = coding && row.acceptance != null
     // A background subagent (OpenCode always, Claude Code with run_in_background or an async launch) returns
