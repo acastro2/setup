@@ -1,6 +1,6 @@
 ---
 name: testing
-description: "Choose how to test a change, design or fix tests, run targeted checks, review or prune tests, or manually test a live UI, API, CLI or deployment. Covers regression, contract, integration, end-to-end and failure cases, performance and accessibility, and GitHub Actions CI/CD audits, cost, speed, rollouts and rollbacks. Use for test strategy and evidence, manual-test, prune-tests and CI/CD improvement. For app code use coding; for PR critique use reviewer."
+description: "Test a change, design or fix tests, run targeted checks, review or prune tests, or manually test a live UI, API, CLI or deployment. Covers regression, contract, integration, end-to-end and failure cases, performance and accessibility, and GitHub Actions CI/CD audits, cost, speed, rollouts and rollbacks. Use for test strategy and evidence, manual-test, prune-tests and CI/CD improvement. Works with coding: coding owns app changes and policy, and this skill owns test design, evidence, pruning and CI/CD. For PR critique use reviewer."
 ---
 
 # Testing
@@ -10,7 +10,7 @@ One skill for every testing ask. Route each request to the one mode it needs and
 ## Route
 
 1. Read the request and pick the matching row in [Modes](#modes). A clear task or a named mode goes straight to its guide; do not ask.
-2. When the ask is bare or ambiguous (for example `/testing`, "help with tests", or two modes fit equally), ask one `question` call. Offer only the plausible modes, recommended option first with a one-line reason, then load only the chosen guide. Do not run a mode Alex did not request.
+2. When the ask is bare or ambiguous (for example `/testing`, "help with tests", or two modes fit equally), ask one call through the host decision tool bound in the global asking rule. Offer only the plausible modes, recommended option first with a one-line reason, then load only the chosen guide. Do not run a mode Alex did not request. A worker with no decision tool or UI returns the choice to its parent. A cancelled question is not consent.
 3. Read the guide in full before acting, and follow its own report or return format.
 
 ## Modes

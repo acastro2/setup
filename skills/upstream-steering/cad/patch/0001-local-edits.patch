@@ -1,0 +1,17 @@
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: cad
+-description: Designs and edits 3D CAD - parametric parts, assemblies, mechanisms and 2D cut profiles, written as build123d Python and shown live in the text-to-cad viewer. Use for any request to model, change, measure, inspect, animate, export or convert a part or a CAD file (STEP, STL, 3MF, GLB, DXF, xbf), for references and Quick Edit prompts copied from the viewer, and to check whether a part can be machined, cut and bent, molded or printed. Not for robot descriptions, which the robot-simulation skill writes.
++description: Model, change, measure, inspect, animate, export or convert a 3D CAD part, assembly, mechanism or 2D cut profile (STEP, STL, 3MF, GLB, DXF, xbf) as build123d Python, shown live in the text-to-cad viewer. Use for references and Quick Edit prompts copied from the viewer, and to check whether a part can be machined, cut and bent, molded or printed. For load, stress or whether a part holds, use fea. Not for robot descriptions; use robot-simulation only when that skill is available, otherwise say it is missing. Never install it.
+ license: MIT
+ metadata:
+   repository: earthtojake/text-to-cad
+@@ -33,4 +33,4 @@
+
+-Whether a part holds under load is the fea skill's; a robot description, the robot-simulation skill's.
++Whether a part holds under load is the `fea` skill's. A robot description belongs to `robot-simulation` only when that skill is available; otherwise say it is missing and do not install it.
+
+ ## Setup

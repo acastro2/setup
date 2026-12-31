@@ -49,11 +49,11 @@ Skills are instruction packs for Claude Code and OpenCode. They teach an agent f
 
 Install and discovery: from the installed setup checkout, run `./bin/setup-apply`.
 
-`setup-apply` updates submodules when `.gitmodules` exists, runs `bun scripts/skills_build.ts`, then links each local skill from `skills/<name>/` and each upstream-built skill from `skills/.build/<name>/` into `~/.agents/skills` and `~/.claude/skills`, one symlink per skill. It skips `skills/_upstream/`. OpenCode reads `~/.agents/skills`; Claude Code reads `~/.claude/skills`. Run it again after you add or remove a skill.
+`setup-apply` updates submodules when `.gitmodules` exists, runs `bun scripts/skills_build.ts`, then links each local skill from `skills/<name>/` and each upstream-built skill from `skills/.build/<name>/` into `~/.agents/skills` and `~/.claude/skills`, one symlink per skill. It skips `skills/_upstream/`. OpenCode reads `~/.agents/skills`; Claude Code reads `~/.claude/skills`. Run it again after you add or remove a skill. The SessionStart hook runs `bin/setup-sync`, then `bin/setup-apply`, in the background. Check installed skills in a fresh session: a new skill appears only next session, and a real folder with the same name in `~/.claude/skills` blocks that skill's link.
 
 Do not point `~/.claude/skills` at this repo with one symlink. Claude Code syncs personal claude.ai skills into `~/.claude/skills/synced/`. With a whole-folder link those copies land inside the repo, where OpenCode loads them as skills.
 
-There are 19 local skills and 17 built skills. Root `upstreams.json` maps each built skill to its submodule and path. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Never edit files inside `skills/_upstream/` or `skills/.build/`.
+Each folder under `skills/` with a `SKILL.md` is one skill; `skills/.build/` holds the upstream-backed builds. Root `upstreams.json` maps each built skill to its submodule and path. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Never edit files inside `skills/_upstream/` or `skills/.build/`.
 
 Detailed inventory and provenance: [docs/skills.md](docs/skills.md). Detailed maintenance rules: [docs/skills-maintenance.md](docs/skills-maintenance.md). Review rules for skills changes: [REVIEW.md](REVIEW.md).
 

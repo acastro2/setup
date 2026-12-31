@@ -51,11 +51,11 @@ holds its specialist guides and scripts.
 model from the host config, and let the host route it; if the spawn tool exposes no override, omit
 it. Why: the model changes per host and over time, and a pinned model goes stale.
 
-Skills share one global asking rule in `clients/opencode/AGENTS.md` and
-`clients/claude/CLAUDE.md`, under the "When you need a decision" bullet: decisions go through
-the `question` tool, one call per round, recommended option first with its reason, and a
-skill's own review or answer format wins. Do not add a per-skill asking section; `reviewer`
-folds the same rule into its step 5 (grill rounds).
+Use the host's "When you need a decision" rule: `question` in `clients/opencode/AGENTS.md`
+or `AskUserQuestion` in `clients/claude/CLAUDE.md`. Ask once per round. Put the recommended
+option first and say why. A worker without a decision tool returns the choice to its parent.
+Cancellation is not consent. Keep the skill's review or answer format, not a second asking
+section. See step 5 in `skills/reviewer/SKILL.md`.
 
 ## Upstreams
 

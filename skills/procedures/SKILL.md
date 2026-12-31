@@ -1,6 +1,6 @@
 ---
 name: procedures
-description: "Find or save Alex's procedures that no other skill owns. Use for Git pull, gpr or push as acastro2 (git-pull-acastro2, git-push-acastro2, 403 or repository not found on that account), AWS SSO login or renewal from Linux via Mac Edge (myqops, Token has expired and refresh failed, Error loading SSO Token, expired SSO session), and tracking verified how-tos across chats. After the first lookup that fills a gap, check for repeats. Suggest updating the owning skill before adding a procedure here. Not general Git, browser automation or skill creation."
+description: "Git pull, gpr or push as acastro2 (git-pull-acastro2, git-push-acastro2, 403 or repository not found on that account), AWS SSO login or renewal from Linux via Mac Edge (myqops, Token has expired and refresh failed, Error loading SSO Token, expired SSO session), and tracking verified how-tos across chats. Use to find or save Alex's procedures that no other skill owns. After the first lookup that fills a gap, check for repeats. Suggest updating the owning skill before adding a procedure here. Not general Git, browser automation or skill creation."
 ---
 
 # Procedures
@@ -34,6 +34,6 @@ Only the root session counts a task. Start with the first time you had to look u
 1. Pick a stable generic verb-object slug of two to four short lowercase words joined by hyphens.
 2. Reuse an existing slug with `bun ~/.agents/skills/procedures/scripts/repeat.ts list`.
 3. Record the verified lookup with `bun ~/.agents/skills/procedures/scripts/repeat.ts record <slug>`. It prints `first`, `seen`, or `suggest`.
-4. Only `suggest` means the same steps came up in another chat. Ask once via `question` in OpenCode or `AskUserQuestion` in Claude. Name the steps and their destination: update the owning skill if one fits, otherwise add them here. Offer to skip. Never ask on `first` or `seen`.
+4. Only `suggest` means the same steps came up in another chat. Ask once through the host decision tool bound in the global asking rule. Name the steps and their destination: update the owning skill if one fits, otherwise add them here. Offer to skip. Never ask on `first` or `seen`. A cancelled or failed question is not consent; add nothing.
 
 Never create, save, or modify a skill or procedure without Alex's approval. Do not mine chats, install watchers, publish, or store secrets, credentials, private data, URLs, or commands in the repeat state. When Alex approves an addition, write it where the owner lives: add a short section with the trigger, the steps, one check, and the safety limits. Do not create a new skill for one procedure. For a structural skill change, load `skill-creator` at `~/.agents/skills/skill-creator/SKILL.md`. Read the [repeat guide](references/repeat.md) for state, CLI rules, and verification.

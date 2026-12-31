@@ -1,6 +1,6 @@
 ---
 name: coding
-description: "Alex's coding standards. Load before writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and before opening a PR or changing its body. Read first, make the smallest change, run it, and check the diff. Part 3 decides when to add a test. Use testing for test design, manual passes, pruning and CI/CD; writing for PR text; reviewer for a PR critique."
+description: "Alex's coding standards for writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and for opening a PR or changing its body. Load before the first edit. Read first, make the smallest change, run it, and check the diff. Part 3 decides when to add a test. Use testing alongside for test design, manual passes, pruning and CI/CD; writing for PR text; reviewer for a PR critique."
 license: MIT
 ---
 
@@ -77,7 +77,7 @@ Tests:
 - **For a big or risky change, have a fresh context review the diff.** Big or risky: more than one file, more than about 20 changed lines, or auth, money, data, infrastructure or security. Give a subagent the spec and the diff, not this conversation, and have it load `reviewer`. Without subagents, load `reviewer` yourself.
 - **For a smaller change, write one line each for spec, standards and production risk.** Skip the review for a throwaway script, a config value or a rename.
 - **Check the diff for test cheating:** an edited or deleted existing test, a new skip, or code that special-cases a test's input.
-- **Fix every Blocker and Should-fix you can.** Bring the rest to me through the `question` tool.
+- **Fix every Blocker and Should-fix you can.** Bring the rest to me through the host decision tool bound in the global asking rule; a cancelled or failed question is not consent to a choice.
 - **Before you write any PR body, read [the PR description standards](../writing/references/pr-description.md) in full, in this session.** This applies to `gh pr create` and to `gh pr edit --body*`, for root sessions and workers alike. A summary of it, your memory of it, or this line is not a read. Then follow it end to end: gather the facts, use [the template](../writing/references/pr-description-template.md) and [the diagram patterns](../diagrams/references/pr-description-diagrams.md), write the body to a file, post it with `--body-file`, and run the render check it gives. The harness denies `gh pr create` and `gh pr edit --body*` until the file was read (rule `pr-body`).
 - **The testing references above live in the `testing` skill.** You can read them directly; `/testing` is the entry point for manual-test, prune-tests, test shapes, proof, and CI/CD. `coding` part 3 stays the rule for when tests are allowed.
 

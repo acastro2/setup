@@ -1,7 +1,14 @@
 diff --git a/SKILL.md b/SKILL.md
-index aa7d9af..7febbbc 100644
 --- a/SKILL.md
 +++ b/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: unslop
+-description: Turns vibecoded, AI-looking UI into a designed interface with its own character. Finds a direction from the product itself, then fixes spacing, color, icons, copy, type, layout, details, visuals and motion in that order, and can generate a real hero visual with an image tool when one is available. Use when the user asks to unslop, polish, clean up or redesign a screen so it stops looking AI-generated, or when a UI shows the usual tells like purple gradients, glows, gradient text, emoji labels, "New ✨" badges, glossy blobs, uppercase tracked labels, pulsing elements or uneven spacing. Works on React, Tailwind, HTML and CSS, for dashboards, apps and landing pages.
++description: Clean up AI-looking or vibecoded UI (unslop) and turn a screen with the usual tells into a designed interface with its own character. Finds a direction from the product itself, then fixes spacing, color, icons, copy, type, layout, details, visuals and motion in that order, and can generate a real hero visual with an image tool when one is available. Use when the user asks to unslop, clean up or redesign a screen so it stops looking AI-generated, or when a UI shows the usual tells like purple gradients, glows, gradient text, emoji labels, "New ✨" badges, glossy blobs, uppercase tracked labels, pulsing elements or uneven spacing. Works on React, Tailwind, HTML and CSS, for dashboards, apps and landing pages. Not for normal UI polish, design or general interface work; that is impeccable.
+ license: CC-BY-4.0
+ metadata:
+   author: Damir Sokolovsky
 @@ -33,1 +33,10 @@ Which visual styles tend to work, and which fail, is in [references/visuals.md](
 +## Local steering
 +
@@ -10,6 +17,6 @@ index aa7d9af..7febbbc 100644
 +- Styling follows `/visual-design`: load it directly for visuals before design work. Respect explicit brand choices, then the existing brand, components and design tokens before inventing a new look or using the Ops Console fallback. Keep the existing product identity when redesigning unless asked to rebrand. The passes and their order stay unslop's.
 +- Shared copy in the interface or report follows `/writing`, never private prose; load `/writing` only for shared text. Load `/coding` before editing project code.
 +- Generate images, upload snapshots or publish story videos only when requested, with explicit consent each time. Keep the scripts, direct use and modes unchanged.
-+- Use only for slop-cleanup and redesign requests, not general product or diagram work. On direct use, load only the applicable missing skill once; never ask the user which skill to load and never call back the skill that routed here.
++- Use only for slop-cleanup and redesign requests, not normal UI polish, general product or diagram work. On direct use, load only the applicable missing skill once; never ask the user which skill to load and never call back the skill that routed here.
 +
  ## Run it

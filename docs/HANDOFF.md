@@ -1,6 +1,21 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 13:30 CST, HEAD [b9af063](https://github.com/acastro2/setup/commit/b9af06342055f9c3d147fa22a7222cb161b5c509) (checked private report rules in both clients)
+Updated: 2026-12-31, base [89d2ecc](https://github.com/acastro2/setup/commit/89d2eccaf6f7c21aead4234c898c89b3bef625d9) (short host guides, targeted skill triggers, shared decision wording)
+
+## Host guides and skill triggers (2026-12-31)
+
+State: both host guides are shorter and point to `prompting` for scout commands/input and `procedures` for repeat mechanics. Skill descriptions and handoffs route targeted tasks, shared decision wording uses the host decision tool, and `skills/upstream-steering/cad/patch/0001-local-edits.patch` adds the `fea` and `robot-simulation` routing. This is a local checkout change; run `./bin/setup-apply` after merge and check installed skills in a fresh session.
+
+Check from the repo root:
+
+- `bun test skills/prompting/tests/scout.test.ts`
+- `bun scripts/skills_build.ts`
+- `env PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`
+- `uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`
+- `./mise-tasks/check config-audit`
+- `git diff --check`
+
+Expect exit 0 for each. Do not run full `scripts/check.sh` locally; CI runs it.
 
 ## Private terminal reports
 
@@ -40,7 +55,7 @@ Run skill tools from the repo root. Build first because the checker follows link
 `bun scripts/skills_build.ts` built 17 skills. `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 --with pytest==9.2.0 python -m pytest -q scripts/tests` passed all 34 tests.
 
 The demo skill is now `skills/video-generation/`. Existing `demo.json` files still work.
-An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36 skills per client. A second run made no changes.
+An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked every managed skill per client. A second run made no changes.
 
 ## Video generation (2026-12-31)
 
@@ -68,7 +83,7 @@ After `bin/setup-sync`, replay the first line without `Prompt:` in a fresh sessi
 
 State: the old standalone skills docs now live at the setup root. Inventory and provenance: `docs/skills.md`. Detailed rules: `docs/skills-maintenance.md`. This handoff: `docs/HANDOFF.md`. Specs: `docs/specs/`. Postmortems: `docs/postmortems/`. Review rules: root `REVIEW.md`. License for `skills/` and the moved skill tools listed in `docs/skills.md#license` only: root `LICENSE.skills`.
 Layout: root `upstreams.json` is the built-skill manifest. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Root `scripts/` holds the skill tooling (`scripts/skillcheck/` included); `skills/_upstream/` and `skills/.build/` keep their roles.
-The isolated install removed the retired advisor from both clients. A second run made no changes. See the [Skills section](../README.md#skills) for the current counts.
+The isolated install removed the retired advisor from both clients. A second run made no changes. See the [Skills section](../README.md#skills) for the install and layout rules.
 Local check from the repo root: `bun scripts/skills_build.ts`, then `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck` or `uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`, and root `pre-commit run --all-files` before a commit. CI separately calls `./scripts/check.sh` from the repo root; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`.
 
 Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.

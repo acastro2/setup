@@ -1,6 +1,6 @@
 ---
 name: research
-description: "Look up public facts and docs, run broad research, grill a research question or plan, or improve a measured metric. Use Context7 for library, framework, SDK, CLI and cloud docs, and Exa for public search, pages, structured lists and typed decisions. Trigger on requests to search, research, look up, source or verify a public fact or version, gather cited findings, challenge research assumptions, run a swarm, iterate against a metric, or test improvements to this skill. Use when a public fact may have changed or a public source is needed."
+description: "Look up public facts and docs, run broad research, gather cited findings, or improve a measured metric. Use for requests to search, research, look up, source or verify a public fact or version, run a source-checked swarm, iterate against a metric, or test improvements to this skill. Use Context7 for library, framework, SDK, CLI and cloud docs, and Exa for public search, pages, structured lists and typed decisions. Use when a public fact may have changed or a public source is needed. Not for interviewing, grilling a plan, or reviewing an artifact; use grilling or reviewer."
 ---
 
 # Research

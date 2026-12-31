@@ -1,6 +1,6 @@
 ---
 name: prompting
-description: Alex's task prompt after dictation and follow-up answers. Use for tangled requests, writing a prompt or briefing workers. Main thread only.
+description: Write or repair Alex's task prompt after dictation and follow-up answers. Use for tangled requests, writing a prompt or briefing workers. Main thread only.
 ---
 
 # Prompting

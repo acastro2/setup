@@ -11,6 +11,7 @@ Three rules before you spawn a `general` coding worker:
 ```text
 OBJECTIVE: <one line>
 SKILL: read `<absolute path>/coding/SKILL.md` in full before your first edit.
+ROLE: <manual|workhorse|strong, new OpenCode `general` calls only; omit on Claude>
 WORKTREE: <abs path> (branch <name>)
 FILES ALLOWED: <exact paths, or "no test files">
 MUST NOT CHANGE: <fixed interfaces, schemas, flags>
@@ -22,6 +23,8 @@ ACCEPTANCE:
 - AC-1 -> `<exact command>` -> <expected result>
 - AC-2 -> `<exact command>` -> <expected result>
 ```
+
+New OpenCode `general` calls add one `ROLE` line and omit `model` by default. Claude Code calls omit `ROLE` and keep their explicit model and effort. A follow-up to a running worker keeps its model and needs no `ROLE` line.
 
 ## Example
 

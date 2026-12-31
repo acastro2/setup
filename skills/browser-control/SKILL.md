@@ -1,6 +1,6 @@
 ---
 name: browser-control
-description: Drive the user's existing Chromium-family browser (the real, logged-in Edge or Brave) through the browse MCP server, or the browse CLI when the MCP is missing. Use when asked to do something in the browser, in a web UI, or with browser control; to inspect, automate, test, or interact with a visible browser tab; continue an authenticated browser workflow; handle 2FA, passkeys, CAPTCHAs, or payment confirmation; record browser behavior; or capture an authenticated network flow. Specialist guides cover native macOS Apple Events and cached-session cookie auth for authorized internal service automation. Not for plain web research; that is search.
+description: Inspect, automate, or test the user's signed-in Chromium-family browser (the real, logged-in Edge or Brave) through the browse MCP server, or the browse CLI when the MCP is missing. Use when asked to do something in the browser, in a web UI, or with browser control; interact with a visible browser tab; continue an authenticated browser workflow; handle 2FA, passkeys, CAPTCHAs, or payment confirmation; record browser behavior; or capture an authenticated network flow. Specialist guides cover native macOS Apple Events and cached-session cookie auth for authorized internal service automation. Not for public web research or lookups; that is research.
 ---
 
 # Browser Control

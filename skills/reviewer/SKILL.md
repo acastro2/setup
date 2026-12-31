@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Review anything the way Alex would: PRs, diffs, and branches, docs, ADRs, RFCs, runbooks, blog posts, emails, chat messages, plans, ideas, and decisions. Blunt, why-first critique ranked as Blocker, Should-fix, and Nice-to-have, with a concrete fix for each finding, then grill rounds when a finding needs the author's decision. Use when the user asks to review, critique, roast, grill, poke holes in, tear apart, sanity-check, look over, or give feedback on something, asks 'is this ready?', 'what do you think of this?', 'check my reasoning', or 'what is wrong with this?', or wants a check before a draft, diff, or plan goes to other people. Also use when the user, an agent, or another skill asks you to self-review a draft. Not for interviewing you about your own reasoning; that is grilling."
+description: "Review PRs, diffs, branches, docs, ADRs, RFCs, runbooks, blog posts, emails, chat messages, plans, ideas and decisions, including a plan or artifact critique. Blunt, why-first critique ranked as Blocker, Should-fix, and Nice-to-have, with a concrete fix for each finding; follow-up decisions stay in the review as grill rounds. Use when the user asks to review, critique, roast, poke holes in, tear apart, sanity-check, look over, or give feedback on something, asks 'is this ready?', 'what do you think of this?', 'check my reasoning', or 'what is wrong with this?', or wants a check before a draft, diff, or plan goes to other people. Also use when the user, an agent, or another skill asks you to self-review a draft. Not for a standalone interview about your own reasoning; that is grilling."
 ---
 
 # Reviewer
@@ -63,14 +63,14 @@ Assume the author may know something you do not. When a finding could be a delib
 
 ## 5. Grill when the fix is a decision
 
-When a Blocker or Should-fix depends on a choice only the author can make, or the input is a plan or idea, switch to grill rounds.
+When a Blocker or Should-fix depends on a choice only the author can make, or the input is a plan or idea, switch to grill rounds. Follow-up decisions stay in this review; do not load the standalone `grilling` interview skill for them.
 
 - Map the open decisions as a tree: each decision unblocks the ones that hang off it.
 - Each round, ask every decision whose prerequisites are settled.
 - Facts are your job. Look them up (read the code, run a read-only command, search) before you ask. Only decisions go to the author.
 - After each round, recompute what is now unblocked and ask the next round. Stop when no open decision is left, then confirm you both see it the same way.
 
-**Ask through the `question` tool, always.** A question the author has to retype is a question that gets skimmed. One call carries the whole round, and the answer comes back typed. Rules for the call:
+**Ask through the host decision tool bound in the global asking rule, always.** A question the author has to retype is a question that gets skimmed. One call carries the whole round, and the answer comes back typed. Rules for the call:
 
 - One question per decision, and every question of the round in the same call.
 - Recommended answer first, and that label ends with `(Recommended)`.
@@ -81,7 +81,7 @@ When a Blocker or Should-fix depends on a choice only the author can make, or th
 - A decision with one plausible answer is not a question. Decide it, and say what you decided and why.
 - Keep the chat to the verdict, the findings, and at most one line of context per question. Never restate a question in prose and then ask it again.
 
-**If the host has no `question` tool, or the `question` tool fails, is cancelled, or cannot run in this session, use this text form instead**, in the same place the call would go:
+**If the host has no decision tool, a root session uses this text form instead**, in the same place the call would go; a worker with no UI returns the choice to its parent. If the call fails or is cancelled, stop that step: a cancelled or failed question is not an answer or consent.
 
 ```
 ❓ **Q1 - <title>**: <question, with the options>
@@ -91,7 +91,7 @@ When a Blocker or Should-fix depends on a choice only the author can make, or th
 
 ## 6. Output
 
-Start with one verdict line: **Ship**, **Fix first**, or **Rethink**, plus the single biggest reason. Never put prose or a `question` call before the verdict line. **Fix first** needs at least one Blocker; with only Should-fix and Nice-to-have findings, the verdict is **Ship**, and the Should-fixes say what to do. **Rethink** is for a wrong premise (check 1). A message review has no ranks: there, **Fix first** means "send the rewrite, not the draft".
+Start with one verdict line: **Ship**, **Fix first**, or **Rethink**, plus the single biggest reason. Never put prose or a decision-tool call before the verdict line. **Fix first** needs at least one Blocker; with only Should-fix and Nice-to-have findings, the verdict is **Ship**, and the Should-fixes say what to do. **Rethink** is for a wrong premise (check 1). A message review has no ranks: there, **Fix first** means "send the rewrite, not the draft".
 
 Then the findings, grouped under rank headers in this order, skipping empty ranks. Use this shape, word for word for the headers and labels:
 
@@ -114,7 +114,7 @@ Not verified: <what you could not check, or "nothing">
 
 Never put a rank only as a word inside a bullet. The rank is the header the finding sits under. Why: Alex scans for 🚨 first, and a Blocker hidden in a list of bullets is a Blocker he misses.
 
-Then, after `Not verified:`, run the first grill round if step 5 applies: call the `question` tool and do not duplicate it in chat. If there is no `question` tool, or the call fails, is cancelled, or is skipped, emit ONLY the Step 5 text fallback (`❓ **Q1 - <title>**: ...` / `➡️ ...`) instead of repeating the review or dropping the round.
+Then, after `Not verified:`, run the first grill round if step 5 applies: call the host decision tool and do not duplicate it in chat. If the host has no decision tool, a root session emits ONLY the Step 5 text fallback (`❓ **Q1 - <title>**: ...` / `➡️ ...`) instead of repeating the review or dropping the round; a worker with no UI returns the choice to its parent. If the call fails or is cancelled, stop that step: cancellation is not consent.
 
 **Word limits.** Hold these; they are where reviews go wrong:
 
@@ -135,11 +135,11 @@ Then, after `Not verified:`, run the first grill round if step 5 applies: call t
 Not verified: <what you could not check, or "nothing">
 ```
 
-If the rewrite needs a fact only the author has, finish the shape above (starting with the verdict line) first, then run step 5 after `Not verified:` (call `question`, or emit ONLY `❓ **Q1 - <title>**: ...` / `➡️ ...` if `question` is absent, cancelled, or skipped; never repeat the review above it), never before or inside the shape.
+If the rewrite needs a fact only the author has, finish the shape above (starting with the verdict line) first, then run step 5 after `Not verified:` (call the host decision tool; if the host has no decision tool, a root session emits ONLY `❓ **Q1 - <title>**: ...` / `➡️ ...`; a worker with no UI returns the choice to its parent; never repeat the review above it), never before or inside the shape. If the call fails or is cancelled, stop that step: cancellation is not consent.
 
 No sections, no confidence tags, no "What works". Why: a message review that runs longer than the message gets skimmed, and the rewrite is what the author uses.
 
-**Plan, idea, or "grill me".** Do not write a full review first. Put grill round 1 in the first `question` call, right after the verdict line. Fold each premise finding into the question it raises, as one sentence of context, instead of listing findings before the questions. Count it: the verdict and the call land within the first 150 words.
+**Plan, idea, or review with an open decision.** Do not write a full review first. Put grill round 1 in the first host decision-tool call, right after the verdict line. Fold each premise finding into the question it raises, as one sentence of context, instead of listing findings before the questions. Count it: the verdict and the call land within the first 150 words.
 
 **Not verified.** End every review with one line that lists what you could not check (a path, a host, a number, a claim) and how to check it. Write "Not verified: nothing" when you checked everything.
 
@@ -149,4 +149,4 @@ The code layer changes this shape: after the verdict, it reports Spec, Standards
 
 Write the review for Alex: why-first, short sentences, plain words. When the review comments will be posted as Alex (PR comments, doc comments, a reply to a colleague), draft them in the matching register of `../writing/SKILL.md`. The rank headers and labels are for the review Alex reads in the session; posted comments do not need them.
 
-Do not edit the reviewed thing unless asked. When you self-review your own draft, fix every Blocker and Should-fix you can fix yourself before you hand it over, and list what you fixed. When a fix needs a decision only the user can make, do not guess: raise it as the first grill round, through the `question` tool.
+Do not edit the reviewed thing unless asked. When you self-review your own draft, fix every Blocker and Should-fix you can fix yourself before you hand it over, and list what you fixed. When a fix needs a decision only the user can make, do not guess: raise it as the first grill round, through the host decision tool bound in the global asking rule.

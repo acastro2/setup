@@ -1,6 +1,6 @@
 ---
 name: project-management
-description: "Alex's project management, one job per run: promises (TODO canvas and daily DM), read-only 1:1 and meeting briefs, initiative board, Jira and Confluence wiki upkeep, weekly manager report, executive portfolio view, changelog, newsletter and AI spend; lessons in the knowledge vault (Bard/, Evidence/, ideas, specs); meeting transcripts from Teams, HiDock and Voice Memos; and read-only Microsoft 365 mail, calendar, Teams chats and SharePoint lookups through the m365 CLI. Use for /project-management, promises, what do I owe or who am I waiting on, meeting prep, board maintenance, daily truth-up, wiki pass, weekly report, portfolio view, changelog, newsletter, spend, lessons bootstrap or full sweep, save an idea, write a spec, fetch or transcribe meeting notes, diarize, sync the HiDock, or an m365 lookup. Not for shared text (writing), past sessions (archeologist), or code-repo docs."
+description: "Run one project-management job for Alex: promises (TODO canvas and daily DM), read-only 1:1 and meeting briefs, initiative board, Jira and Confluence wiki upkeep, weekly manager report, executive portfolio view, changelog, newsletter and AI spend; lessons in the knowledge vault (Bard/, Evidence/, ideas, specs); meeting transcripts from Teams, HiDock and Voice Memos; and read-only Microsoft 365 mail, calendar, Teams chats and SharePoint lookups through the m365 CLI. Use for /project-management, promises, what do I owe or who am I waiting on, meeting prep, board maintenance, daily truth-up, wiki pass, weekly report, portfolio view, changelog, newsletter, spend, lessons bootstrap or full sweep, save an idea, write a spec, fetch or transcribe meeting notes, diarize, sync the HiDock, or an m365 lookup. Not for shared text (writing), past sessions (archeologist), or code-repo docs."
 ---
 
 # Project management
@@ -26,11 +26,13 @@ flowchart LR
   reference or guide and run it. Examples: "what do I owe", "prep with Ana", "weekly", "board
   `--daily`", "save this idea", "spec this idea", "scribe status", "sync the HiDock", "search
   my mail for X".
-- **Bare or unclear request → one `question` call:** **"What do you want from
+- **Bare or unclear request → one call through the host decision tool bound in the global
+  asking rule:** **"What do you want from
   project-management?"** Offer every job in the table below as an option, recommended option
   first with its reason, then load only the reference for what he picks. Do not assume the daily
   pass, and do not run a second job because one was named. If he typed text with a bare
-  invocation, read it as his answer to the question.
+  invocation, read it as his answer to the question. A worker with no decision tool or UI
+  returns the choice to its parent. A cancelled question is not consent.
 - **Recommend by what is most overdue**, and say why:
   - a 1:1 or exec meeting is upcoming today → Prep;
   - the canvas or the promise DM is older than a working day → Promises;
@@ -76,7 +78,8 @@ rules live in [pm-board.md](references/pm-board.md), [pm-project-pass.md](refere
   status`, and any lookup by another skill (such as the archeologist). They change nothing, send
   nothing, write no vault file, and advance no cursor. Never turn a read-only job into a write.
 - **Writes happen only in their own job**, only on the documented instruction, and only after
-  the review gate and Alex's explicit yes on that line or action. Prep and lookup never write.
+  the review gate and Alex's explicit yes on that line or action. A cancelled or failed question
+  is not consent. Prep and lookup never write.
 - **Shared text belongs to the `writing` skill** ([the writing skill](../writing/SKILL.md)): its
   voice, register and delivery rules apply to anything other people will read. This skill never
   sends, posts, emails, publishes, uploads a shared artifact, or shares one without Alex's
@@ -95,7 +98,7 @@ rules live in [pm-board.md](references/pm-board.md), [pm-project-pass.md](refere
   `~/.m365-readonly/token.json` (mode 0600, override `M365_CACHE`).
 - Private: never copy `<vault>/Desk/` or any private vault data into a repo.
 - Vault sync: before any run that reads vault files, run `kb pull`; after it writes vault files,
-  run `kb push`. On exit 2 stop, list the conflict paths, and ask Alex through the `question`
+  run `kb push`. On exit 2 stop, list the conflict paths, and ask Alex through the host decision
   tool; never force or retry. On exit 1 stop and report the error. See
   [Vault sync](references/lessons.md#vault-sync) and [scribe Sync the vault](scribe/guide.md#sync-the-vault).
 - Scripts (installed paths; run guides from the skill directory):

@@ -1,6 +1,6 @@
 ---
 name: visual-design
-description: "Route visual work: UI, decks, styled docs, charts, illustrations and isometric scenes. Starts from the explicit request, then the product's own components, brand and typography, and uses the local Ops Console look only for work without a visual system. Points UI, cleanup, one-object and interactive work to the installed steered specialists, words to writing, code to coding, and relationships to diagrams. Not for backend work, code architecture, or private text."
+description: "Use for visual work: UI polish and design, decks, styled docs, charts, illustrations and isometric scenes. Starts from the explicit request, then the product's own components, brand and typography, and uses the local Ops Console look only for work without a visual system. Points normal UI polish and interface review to the installed steered impeccable, generic AI-looking UI cleanup to unslop, one-object work to anatomy, relationships to diagrams, words to writing, and code to coding. Not for backend work, code architecture, or private text."
 ---
 
 # Visual design
@@ -25,8 +25,8 @@ Load each missing skill once. Never call back the skill that sent the work here.
 | Shared words: UI labels, microcopy, docs, slide copy, PR descriptions | [writing](../writing/SKILL.md). Never load it for private replies to Alex |
 | Any code write or change | [coding](../coding/SKILL.md) before the first edit. In a review-only task, do not edit |
 | Relationships, flows, architecture, state, or sequence structure | [diagrams](../diagrams/SKILL.md) for structure and facts. Keep chart and scene styling here |
-| UI design, layout, and interface review | Installed steered `impeccable` |
-| AI-looking UI cleanup | Installed steered `unslop` |
+| Normal UI polish, design, layout, and interface review | Installed steered `impeccable` |
+| Generic AI-looking UI cleanup (`unslop`) | Installed steered `unslop` |
 | One crafted isometric object with a turnable camera | Installed steered `anatomy` |
 | Interactive or standalone diagram artifact | `archify` through `diagrams`, only when Alex asks or `diagrams` finds the work eligible |
 
