@@ -89,12 +89,27 @@ test.each([
   ["AC bullets separated by a blank line", `- AC-1: \`${CHECK_A}\`\n\n- AC-2: \`${CHECK_B}\``],
   ["unbulleted AC-n: lines", `AC-1: \`${CHECK_A}\`\nAC-2: \`${CHECK_B}\``],
   ["two backticked commands on one line", `- \`${CHECK_A}\` and \`${CHECK_B}\``],
-])("given %s, when the worker is spawned, then no check is silently dropped", async (_shape, acceptance) => {
+])("given %s, when the worker is spawned, then both are recorded for its verify", async (_shape, acceptance) => {
   const { decision, recorded } = await spawnChecks(checksPrompt(acceptance))
 
-  // Either both checks are recorded, or the spawn is refused with a message about the acceptance block.
-  if (decision.outcome === "deny") expect(decision.message).toMatch(/acceptance|ambig/i)
-  else expect(recorded).toEqual([[CHECK_A, CHECK_B]])
+  expect(decision.outcome).not.toBe("deny")
+  expect(recorded).toEqual([[CHECK_A, CHECK_B]])
+})
+
+test("given one criterion arrowed to two runnable checks, when the worker is spawned, then it is refused as ambiguous", async () => {
+  const { decision, recorded } = await spawnChecks(checksPrompt(`- AC-1 -> \`${CHECK_A}\` -> \`${CHECK_B}\``))
+
+  expect(decision.outcome).toBe("deny")
+  expect(decision.message).toMatch(/ambig/i)
+  expect(recorded).toEqual([])
+})
+
+test("given a plain check with a quoted arrow, when the worker is spawned, then the whole command is recorded", async () => {
+  const check = 'bun test a.test.ts -t "input -> output" && test -f result'
+  const { decision, recorded } = await spawnChecks(checksPrompt(`- ${check}`))
+
+  expect(decision.outcome).not.toBe("deny")
+  expect(recorded).toEqual([[check]])
 })
 
 test("given the worker contract right under ACCEPTANCE, when the worker is spawned, then its prose adds no check", async () => {
