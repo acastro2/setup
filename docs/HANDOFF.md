@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 04:26 CST, HEAD [c89cac6](https://github.com/acastro2/setup/commit/c89cac6dd9db286120410f2d12902bd1a1f0da6f) (isolate data-only scouts and keep short inputs)
+Updated: 2026-12-31 04:38 CST, HEAD [01c6817](https://github.com/acastro2/setup/commit/01c68172584a607d22b8720a7fb1b589122f6f12) (use Bun for the scout and its checks)
 
 ## Skill tooling at repo root (2026-12-31)
 
@@ -14,9 +14,9 @@ An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36
 
 State: OpenCode used to omit small inputs and answer twice during background checks. A Claude scout also returned a synthetic label missing from its brief. The [prompting skill](../skills/prompting/SKILL.md) now uses a separate, tool-free process for supplied records when a scout must not see other data or the parent must answer in a strict format. The parent still has to choose safe fields. The helper does not detect secrets inside free text.
 
-Checked 2026-12-31: `python3 -B -m unittest discover -s skills/prompting/tests` passed. In a local trial, all nine previously incomplete prompts included the checked values. Both clients returned one correct object in all four strict cases each. No private test label appeared in the four scout packets or replies.
+The [first release](https://github.com/acastro2/setup/actions/runs/52948602138) failed the script language check. Use `bun skills/prompting/scripts/scout.ts` with `claude` or `opencode`, not Python. Run `bun cli/setup.ts lang-check` and `bun test ./skills/prompting/tests/scout.test.ts`. Expect exit 0 and four passing tests.
 
-Next: after `bin/setup-sync`, use fresh sessions. Replay only the first `Prompt:` line. Check the scout input and result, then parse **all** visible parent text, not just the last message. For private work that needs files or tools, stop rather than fall back to a shared conversation. Never use real secrets in a probe.
+After `bin/setup-sync`, replay only the first `Prompt:` line in a fresh session. A prompt-only request needs no prefix. For strict replies, check the scout input and result, then parse **all** visible parent text, not just the last message. If private work needs tools, stop. Never use real secrets in a check.
 
 ## Skills docs at the setup root (2026-12-31)
 
