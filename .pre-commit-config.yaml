@@ -1,3 +1,9 @@
+files: |
+  (?x)^(
+    skills/|upstreams\.json$|\.pre-commit-config\.yaml$|
+    docs/(specs/|postmortems/|skills(-maintenance)?\.md$|HANDOFF\.md$)|
+    (AGENTS|README|REVIEW)\.md$|LICENSE\.skills$|\.gitignore$
+  )
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
@@ -9,23 +15,22 @@ repos:
       - id: check-yaml
       - id: detect-private-key
         # the screen-cmd tests feed fake key headers to prove the gate refuses them
-        exclude: ^research/tests/test_screen_cmd\.sh$
+        exclude: ^skills/research/tests/test_screen_cmd\.sh$
       - id: end-of-file-fixer
-        # upstream copies stay byte-identical; see README "Upstream provenance"
-        exclude: ^(skill-creator/vendor|archify|anatomy|mcp-builder|xlsx|impeccable)/
+        # steering patches stay byte-identical; a formatter would corrupt patch context lines
+        exclude: ^skills/upstream-steering/[^/]+/patch/[^/]+\.patch$
       - id: mixed-line-ending
         args: [--fix=lf]
-        exclude: ^impeccable/
+        exclude: ^skills/upstream-steering/[^/]+/patch/[^/]+\.patch$
       - id: trailing-whitespace
-        # upstream copies stay byte-identical; see README "Upstream provenance"
-        exclude: ^(skill-creator/vendor|archify|anatomy|mcp-builder|xlsx|impeccable)/
+        exclude: ^skills/upstream-steering/[^/]+/patch/[^/]+\.patch$
         args: [--markdown-linebreak-ext=md]
 
   - repo: local
     hooks:
       - id: skillcheck
         name: skill prose
-        entry: python -m skillcheck
+        entry: env PYTHONPATH=skills python -m skillcheck
         language: python
         additional_dependencies: [PyYAML==6.0.3]
         always_run: true

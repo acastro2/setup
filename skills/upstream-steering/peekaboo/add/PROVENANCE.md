@@ -20,7 +20,7 @@ Pinned snapshot from a git submodule, not live current-source guidance.
 
 Do not make other edits here; send other behaviour corrections upstream. To refresh, move
 the submodule pin to the new release commit, re-apply the three edits in
-`skills/steering/peekaboo/` (`add/` and `patch/`), and update this
+`skills/upstream-steering/peekaboo/` (`add/` and `patch/`), and update this
 table. Keep the pinned release equal to the installed CLI (`peekaboo --version`).
 
 Upstream considers `skills/peekaboo/SKILL.md` in the Peekaboo repository the

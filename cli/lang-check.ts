@@ -4,15 +4,13 @@ import { isRegularFile, isSymlink, resolveGitRepoRoot, runGit } from "./common";
 
 const FORBIDDEN_EXTENSIONS = new Set([".py", ".sh", ".bash", ".zsh"]);
 
-const VENDORED_SKILLS = new Set(["personal-finance-advisor"]);
-
 const ALLOWED_SHIMS = new Set([
   "bin/setup-sync",
   "bin/setup-apply",
   "bin/setup-doctor",
   "clients/claude/hooks/run",
   // peekaboo's local shell router, carried as a steering add override.
-  "skills/steering/peekaboo/add/scripts/pb-route",
+  "skills/upstream-steering/peekaboo/add/scripts/pb-route",
 ]);
 
 const ALLOWED_PREFIXES = [
@@ -28,13 +26,6 @@ function isAllowedPath(file: string, baselineSet: Set<string>): boolean {
   if (ALLOWED_SHIMS.has(file)) return true;
   for (const prefix of ALLOWED_PREFIXES) {
     if (file.startsWith(prefix)) return true;
-  }
-  if (file.startsWith("skills/")) {
-    const secondSlash = file.indexOf("/", "skills/".length);
-    if (secondSlash !== -1) {
-      const skillName = file.slice("skills/".length, secondSlash);
-      if (VENDORED_SKILLS.has(skillName)) return true;
-    }
   }
   return false;
 }

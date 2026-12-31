@@ -4,7 +4,7 @@
 # service (systemd on the VM, launchd on the Mac). It is also the recovery
 # path: a re-run restores every entry the harness owns and touches nothing
 # else. Runs after config-repos (the skills checkout) and mise (the pinned Bun).
-# Spec: ~/.agents/skills/docs/specs/harness-evolution.md (D59, D71).
+# Spec: docs/specs/harness-evolution.md in this repo (D59, D71).
 
 den_phase harness \
   --title "Agent harness" \

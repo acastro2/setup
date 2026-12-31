@@ -31,12 +31,33 @@ flowchart LR
 | `bootstrap/` | Host bootstrap scripts and package manifests; mise configs live in `bootstrap/home/` and `bootstrap/profiles/` (`vm.mise.toml` for the VM) |
 | `mise-tasks/` | File tasks behind `mise run check` and `mise run test`; CI calls the same scripts |
 | `harness/` | Agent harness source and apply tooling |
-| `skills/` | Shared agent skills: local skills plus pristine `_upstream/` submodules and `steering/` overlays built into ignored `skills/.build/` by `skills/scripts/skills_build.ts`, then linked one skill at a time into `~/.agents/skills` and `~/.claude/skills` |
-| `skills/upstreams.json` | Manifest mapping each upstream-backed skill to its submodule, path, and optional `exclude` globs and `into` subfolder; `.gitmodules` pins the submodule commits |
+| `skills/` | Shared agent skills: local skills plus pristine `skills/_upstream/` submodules and `skills/upstream-steering/` overlays built into ignored `skills/.build/` by `skills/scripts/skills_build.ts`, then linked one skill at a time into `~/.agents/skills` and `~/.claude/skills`; see the Skills section below |
+| `upstreams.json` | Manifest at the repo root mapping each upstream-backed skill to its submodule, path, and optional `exclude` globs and `into` subfolder; `.gitmodules` pins the submodule commits |
+| `docs/skills.md` | Detailed skills inventory and upstream provenance table |
+| `docs/skills-maintenance.md` | Detailed maintenance rules for `skills/` only |
+| `docs/HANDOFF.md` | Skills handoff moved from the old standalone skills repo |
+| `REVIEW.md` | Pull request review rules for skills changes |
+| `LICENSE.skills` | Apache License 2.0 for `skills/` only; it does not license the rest of this repo |
 | `clients/opencode/` | Named OpenCode config files, plugins, scripts, docs, evals, and tests linked into `~/.config/opencode` |
 | `clients/claude/` | Named Claude config files linked into `~/.claude` |
 | `profiles/work/` | Non-secret work config (applied on work hosts, skipped on home Mac) |
 | `kb/` | Public personal knowledge base templates and notes |
+
+## Skills
+
+Skills are instruction packs for Claude Code and OpenCode. They teach an agent facts it cannot know on its own. Each folder under `skills/` with a `SKILL.md` is one skill. Keep a skill only if it holds facts about a tool, Alex's systems, or Alex's taste. Generic method alone does not belong here.
+
+Install and discovery: from the installed setup checkout, run `./bin/setup-apply`.
+
+`setup-apply` updates submodules when `.gitmodules` exists, runs `bun skills/scripts/skills_build.ts`, then links each local skill from `skills/<name>/` and each upstream-built skill from `skills/.build/<name>/` into `~/.agents/skills` and `~/.claude/skills`, one symlink per skill. It skips `skills/_upstream/`. OpenCode reads `~/.agents/skills`; Claude Code reads `~/.claude/skills`. Run it again after you add or remove a skill.
+
+Do not point `~/.claude/skills` at this repo with one symlink. Claude Code syncs personal claude.ai skills into `~/.claude/skills/synced/`. With a whole-folder link those copies land inside the repo, where OpenCode loads them as skills.
+
+There are 18 local skills and 17 built skills. Root `upstreams.json` maps each built skill to its submodule and path. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Never edit files inside `skills/_upstream/` or `skills/.build/`.
+
+Detailed inventory and provenance: [docs/skills.md](docs/skills.md). Detailed maintenance rules: [docs/skills-maintenance.md](docs/skills-maintenance.md). Review rules for skills changes: [REVIEW.md](REVIEW.md).
+
+License: [LICENSE.skills](LICENSE.skills) is Apache License 2.0 for `skills/` only. It does not license the rest of this repo.
 
 ## Work profile, secrets, and leak gate
 
@@ -46,7 +67,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`skills/scripts/check.sh`, with submodules), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`./scripts/check.sh` in `skills/`, with submodules; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`), and `skill-scan` (`bun skills/scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Quick commands
@@ -66,7 +87,8 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Check macOS defaults drift | `mise bootstrap macos defaults status` |
 | Audit GitHub Actions workflows | `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` |
 | Build upstream-backed skills | `bun skills/scripts/skills_build.ts` |
-| Run skill checks | `cd skills && ./scripts/check.sh` |
+| Run all skill checks (the CI command) | `(cd skills && ./scripts/check.sh)` |
+| Run root pre-commit | `pre-commit run --all-files` |
 | Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
 
 When `<repo-dir>` is omitted, `setup-sync`, `setup-apply`, `setup-doctor`, and `leak-check` default to the repo containing the script (following symlinks), or the current git repo for `leak-check`.

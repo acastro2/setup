@@ -2,7 +2,7 @@
 
 The upstream creators are built from the `skills/_upstream/openai-skills` and `skills/_upstream/anthropics-skills` submodules; vendored upstream commits and licenses live in `vendor/PROVENANCE.md` (Codex from `openai/skills` at `49f948f`, Claude from `anthropics/skills` at `34040c9`).
 
-The vendored Claude copy (`vendor/claude/`) carries four minimal local security patches applied on 2026-12-10, carried in `skills/steering/skill-creator/patch/0002-claude-security.patch`. Re-apply these on every upstream refresh until upstream fixes them:
+The vendored Claude copy (`vendor/claude/`) carries four minimal local security patches applied on 2026-12-10, carried in `skills/upstream-steering/skill-creator/patch/0002-claude-security.patch`. Re-apply these on every upstream refresh until upstream fixes them:
 
 1. **`vendor/claude/eval-viewer/generate_review.py` (CSRF + script-tag XSS)**
    - `ReviewHandler.do_POST` on `/api/feedback`: require `Host` in `{127.0.0.1:<port>, localhost:<port>}`, validate `Origin` (or `Referer` when `Origin` is absent) against `http://127.0.0.1:<port>` and `http://localhost:<port>`, and require `Content-Type: application/json` (403 on bad host/origin/referer, 415 on non-JSON).

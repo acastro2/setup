@@ -82,7 +82,7 @@ Bun + TypeScript is the default language for all owned scripts in `acastro2/setu
 
 Exceptions:
 - **Bootstrap** (`bootstrap/`): stays in bash until ported; a thin bash shim stays forever because Bun is not installed yet on a fresh host.
-- **Vendored skills**: kept in their upstream language (`skills/{anatomy,archify,cad,fea,mcp-builder,peekaboo,personal-finance-advisor,security-audit,skill-creator,unslop,xlsx}/`). The vendored `prune-tests` reference lives at `skills/testing/references/prune-tests.md`.
+- **Vendored skills**: kept in their upstream language (`skills/{anatomy,archify,cad,fea,mcp-builder,peekaboo,security-audit,skill-creator,unslop,xlsx}/`). The vendored `prune-tests` reference lives at `skills/testing/references/prune-tests.md`.
 - **Claude hook runner** (`clients/claude/hooks/run`): a bash shim that finds Bun and runs `clients/claude/hooks/<name>.ts`. It never exits 2, because Claude Code reads 2 on a Stop hook as "block".
 - **Eval task data**: Python on purpose (`clients/opencode/evals/strong-lane/tasks/`, `clients/opencode/evals/promptfoo/fixtures/`).
 
@@ -155,9 +155,9 @@ bun cli/config-audit.ts
 bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
 shellcheck bin/* scripts/*.sh
 mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online
+(cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test)
+(cd skills && ./scripts/check.sh)
 bun cli/skill-scan.ts
-cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test
-cd skills && ./scripts/check.sh
 ```
 
 Expected results:

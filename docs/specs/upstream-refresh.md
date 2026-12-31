@@ -118,7 +118,6 @@ Done when the picked commits are applied by hand, `scripts/orchestrate.sh` passe
 - **Pin column (D4).** Add `Pin` to the README "Upstream provenance" table: commit or release plus copy date for every row. Fill it from P1 to P5. For untouched rows, use the upstream commit that matches our copy (`audit.py` finds it).
 - **`skill-creator/vendor/claude` (D3).** `a98faf2` changed whitespace in 3 vendored files, but `PROVENANCE.md` says the vendored files are never edited. Either restore the files to upstream `34040c9`, or record the whitespace fix in `PROVENANCE.md`. Upstream has 7 new commits, none of them on our path, so no refresh is needed.
 - **`browser-control`.** It is a short pointer to the browse MCP. Read the 16 new anomalyco/browse commits for any rule change: execute helpers exist only inside the code string; tabs stay visible between calls. Change the skill only if one of its rules is now wrong.
-- **`personal-finance-advisor`.** InvestSkill moved 30 commits, 41 of them in the `plugins/us-stock-analysis` path we cite. some_claude_skills moved 6, none on our path. Follow the refresh protocol in its `references/UPSTREAM.md`, or record that we hold the old pin on purpose.
 
 ## P7. Close
 

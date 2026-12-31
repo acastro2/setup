@@ -17,7 +17,7 @@ another's.
 ## Find the file
 
 1. `HANDOFF.md` at the repo root.
-2. If not there, `docs/HANDOFF.md`.
+2. If it is not there, look for `HANDOFF.md` in the repo's `docs` folder.
 
 Use the first one you find. Never create a second copy in the other place. If neither
 exists, do not create one unless Alex asks; then put it at the repo root.

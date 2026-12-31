@@ -1,6 +1,7 @@
 # Pull Request Review Rules
 
-This file defines how people and agents review pull requests in `alex-skills` (2026-12-18, Alex).
+Scope: these rules apply to pull requests that change `skills/`.
+This file defines how people and agents review such pull requests in this repo (moved from `alex-skills`, 2026-12-18, Alex).
 Clear review rules stop noisy comments and keep every finding backed by real code evidence.
 
 ```mermaid
@@ -35,7 +36,7 @@ Do not spend review comments on checks that CI or local tooling already enforces
 - Formatting, indentation, and trailing whitespace.
 - Lint or type errors caught by CI jobs.
 - Import sorting and unused-variable warnings.
-- Skill graph validation (`python3 scripts/validate_skill_graph.py`).
+- Skill graph validation (`(cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck)`).
 - Test execution results already reported by CI.
 
 ## 3-nit cap
@@ -55,7 +56,7 @@ Do not spend review comments on checks that CI or local tooling already enforces
 Check this file and `.github/CODEOWNERS` with:
 
 ```bash
-rg -n '@acastro2' .github/CODEOWNERS && rg -n 'file:line' REVIEW.md && python3 ~/.agents/skills/writing/scripts/voice_check.py REVIEW.md --register docs
+rg -n '@acastro2' .github/CODEOWNERS && rg -n 'file:line' REVIEW.md && python3 skills/writing/scripts/voice_check.py REVIEW.md --register docs
 ```
 
 Expected result: exit code `0` with no `BLOCKER` lines.

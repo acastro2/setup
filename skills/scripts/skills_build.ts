@@ -37,7 +37,7 @@ interface UpstreamEntry {
 
 const repoRoot = path.resolve(import.meta.dir, "../..");
 const skillsRoot = path.join(repoRoot, "skills");
-const manifestPath = path.join(skillsRoot, "upstreams.json");
+const manifestPath = path.join(repoRoot, "upstreams.json");
 const buildRoot = path.join(skillsRoot, ".build");
 
 function fail(message: string): never {
@@ -202,7 +202,7 @@ for (const entry of entries) {
 
 for (const skill of skillOrder) {
   const targetDir = path.join(stagingRoot, skill);
-  const steeringDir = path.join(skillsRoot, "steering", skill);
+  const steeringDir = path.join(skillsRoot, "upstream-steering", skill);
   const addDir = path.join(steeringDir, "add");
   if (existsSync(addDir)) {
     copyTree(addDir, targetDir);

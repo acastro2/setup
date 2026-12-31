@@ -28,8 +28,7 @@ follow-up; `search/references/context7.md` refreshed from the new `context7-cli`
 | `browser-control` | `0f51721` | none | Upstream removed `cli/skills/browse` on 2026-11-14 (`9ba1ab0`); local condensed copy stays |
 | `autoresearch` | v2.3.0 trim | v2.3.01 checked | Orchestrator fix is in code intentionally cut; shipped `screen-cmd` unchanged |
 
-Other checked references: `personal-finance-advisor` pins held (InvestSkill +43 commits, `some_claude_skills` +8
-with none on path, homeCFO unchanged, `mrelph/claude-agents-skills` 404); `coding/references/prune-tests.md`
+Other checked references: `coding/references/prune-tests.md`
 matches `caldoai/skills` head; `skill-creator` vendor content current; Exa `agent-skills` at latest release;
 `codebase-design`, `mcp-builder`, `herdr`, `anatomy`, `untangle-codebase`, all `threejs-*` current.
 

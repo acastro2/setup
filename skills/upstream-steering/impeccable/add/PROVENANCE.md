@@ -12,7 +12,7 @@ Pinned snapshot of `pbakaus/impeccable`.
 
 ## Local security patches (applied 2026-12-10, re-applied 2026-12-15)
 
-Re-apply these minimal local patches to `scripts/live-browser.js` (carried in `skills/steering/impeccable/patch/0001-local-edits.patch`) on every upstream refresh until upstream fixes them:
+Re-apply these minimal local patches to `scripts/live-browser.js` (carried in `skills/upstream-steering/impeccable/patch/0001-local-edits.patch`) on every upstream refresh until upstream fixes them:
 
 1. **`renderComponentTiles` (`innerHTML` sanitization)**: sanitize `c.html` before assigning `container.innerHTML` inside the component preview shadow root (drops `<script>`, `<iframe>`, `<object>`, `<embed>`, `<base>`, `<meta>`, `<link>`, `<foreignObject>`, all `on*` event handler attributes, and `javascript:`/`vbscript:`/`data:text/html` URI attributes; uses `DOMParser` when available with a string fallback).
 2. **`sessionStorage` token isolation**: derive a non-reversible 64-bit FNV-1a hex `SESSION_TAG` from `TOKEN` and store that tag instead of raw `TOKEN` in `manualApplyStateKey()` and `EXITED_KEY`.

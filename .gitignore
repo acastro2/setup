@@ -9,3 +9,47 @@ cookies.json
 *.log
 skills/.build/
 skills/.build-*/
+
+# Personal-only skills. Local machine only; never push.
+skills/**/local/
+# Canon Tools skills: copies of an internal work repo. This repo is public; never push.
+skills/**/canon-*/
+
+# Skill run artifacts
+skills/**/.skill-workspace/
+skills/**/cohort-out/
+skills/**/snapshots/
+skills/projects-curator/curated.json
+skills/desk/curated.json
+skills/project-management/curated.json
+
+# Skill evals (fixtures, eval sets, run output) — local only, any skill
+skills/**/evals/
+# Allow synthetic acme.test curator test fixtures (project-management/tests/curator/test_render_view.py)
+!skills/project-management/evals/
+skills/project-management/evals/*
+!skills/project-management/evals/curator/
+skills/project-management/evals/curator/*
+!skills/project-management/evals/curator/files/
+!skills/project-management/evals/curator/files/**
+
+# Python
+skills/**/__pycache__/
+skills/**/*.pyc
+skills/**/.pytest_cache/
+
+# Claude Code local state
+skills/**/.claude/
+# Account-skill sync lands here through the ~/.claude/skills symlink
+skills/**/synced/
+skills/**/.trash/
+
+# Logs and local secrets
+skills/**/.env
+skills/**/.env.*
+!skills/**/.env.example
+!skills/**/.env.*.example
+skills/.scratch/*
+skills/.archify/*
+!skills/harness/evals/
+skills/harness/dist/

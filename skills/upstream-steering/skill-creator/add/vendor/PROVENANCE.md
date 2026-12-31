@@ -30,8 +30,8 @@ Renaming the vendored entry file keeps it a plain resource file.
 `vendor/` is not copied by hand: `skills_build.ts` builds each directory from its
 submodule (`skills/_upstream/openai-skills` at `skills/.system/skill-creator`,
 `skills/_upstream/anthropics-skills` at `skills/skill-creator`), and
-`skills/steering/skill-creator/patch/0001-rename-creator.patch` renames the upstream
+`skills/upstream-steering/skill-creator/patch/0001-rename-creator.patch` renames the upstream
 `SKILL.md` to `CREATOR.md`. To move to a newer upstream commit, move the submodule pin,
-update this table and the `skills/steering/skill-creator/` patches, drop any
+update this table and the `skills/upstream-steering/skill-creator/` patches, drop any
 `__pycache__`, and check that `find skills/.build/skill-creator -name SKILL.md` still
 returns only the wrapper.

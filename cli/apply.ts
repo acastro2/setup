@@ -269,7 +269,7 @@ export function runApply(args: string[]): number {
   };
 
   const prepareUpstreamSkills = (): Set<string> => {
-    const manifestPath = path.join(repoDir, "skills/upstreams.json");
+    const manifestPath = path.join(repoDir, "upstreams.json");
     if (!dryRun && existsSync(path.join(repoDir, ".gitmodules"))) {
       const submoduleUpdate = runGit(["-C", repoDir, "submodule", "update", "--init", "--checkout", "--filter=blob:none"]);
       if (submoduleUpdate.exitCode !== 0) {

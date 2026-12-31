@@ -14,7 +14,7 @@ const reportPath = path.join(tmp, "report.json");
 const stageDir = path.join(tmp, "skills");
 
 function manifestSkills(): Set<string> {
-  const manifestPath = path.join(skillsDir, "upstreams.json");
+  const manifestPath = path.join(path.dirname(skillsDir), "upstreams.json");
   if (!existsSync(manifestPath)) return new Set();
   const entries = JSON.parse(readFileSync(manifestPath, "utf8")) as Array<{ skill?: unknown }>;
   return new Set(
