@@ -159,8 +159,8 @@ function summarizeBucket(rows: SelfEvalSessionRow[]): SelfEvalBucket {
 const VERDICT_RE =
   /^[\s#*_-]*VERDICT[*_`]*\s*:[*_`\s]*(PASS|FAIL)(?:ED)?\b(?![*_`]*\s*(?:\||\/|or\b)[*_`\s]*(?:PASS|FAIL))/i
 
-function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; index: number } | null {
-  let found: { verdict: "PASS" | "FAIL"; index: number } | null = null
+function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number; end: number } | null {
+  let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
   let fence = ""
   let quoteDepth = 0
   let offset = 0
@@ -195,7 +195,10 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; index: number 
     }
     if (!/^(?: {4}|\t)/.test(line)) {
       const m = VERDICT_RE.exec(line)
-      if (m) found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", index: offset }
+      if (m) {
+        const start = offset + (m.index ?? 0)
+        found = { verdict: m[1]!.toUpperCase() === "PASS" ? "PASS" : "FAIL", start, end: start + m[0].length }
+      }
     }
     offset += line.length
   }
@@ -216,6 +219,7 @@ function openOpenCode(): Database | null {
 
 interface VerifierVerdict {
   verdict: "PASS" | "FAIL"
+  start: number
   time: number
 }
 
@@ -382,11 +386,19 @@ function readOpenCodeEvidence(oc: Database, rootIds: string[], since: number, un
         }
         const found = verdictOfText(full)
         if (!found) continue
-        const partIndex = Math.max(
+        const firstPart = Math.max(
           0,
-          ends.findIndex((end) => found.index < end),
+          ends.findIndex((end) => found.start < end),
         )
-        const entry: VerifierVerdict = { verdict: found.verdict, time: parts[partIndex]!.time }
+        const lastPart = Math.max(
+          0,
+          ends.findIndex((end) => found.end - 1 < end),
+        )
+        const entry: VerifierVerdict = {
+          verdict: found.verdict,
+          start: parts[firstPart]!.time,
+          time: parts[lastPart]!.time,
+        }
         const parent = childToParent.get(session)
         if (parent) {
           const list = verdictsByParent.get(parent)
@@ -733,10 +745,13 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
       while (mi < merges.length && merges[mi]! < end) mi++
       started++
       const hasBundle = bi > bStart
-      const hasVerdict = vi > vStart
+      const windowVerdicts = verdicts
+        .slice(vStart, vi)
+        .filter((v) => v.start >= start && v.start < end && v.time >= start && v.time < end)
+      const hasVerdict = windowVerdicts.length > 0
       const hasMerge = mi > mStart
       const lastBundle = hasBundle ? bundles[bi - 1] : undefined
-      const lastVerdict = hasVerdict ? verdicts[vi - 1] : undefined
+      const lastVerdict = hasVerdict ? windowVerdicts.at(-1) : undefined
       let failAt = Number.NEGATIVE_INFINITY
       if (lastBundle && lastBundle.verdict !== "green") failAt = Math.max(failAt, lastBundle.time)
       if (lastVerdict && lastVerdict.verdict === "FAIL") failAt = Math.max(failAt, lastVerdict.time)
@@ -765,8 +780,7 @@ export function selfEval(db: Database, opts: SelfEvalOpts = {}, now = Date.now()
         if (hasVerdict && hasBundle) {
           let bp = bStart
           let seen: { time: number; verdict: string | null; hasCommand: boolean } | undefined
-          for (let k = vStart; k < vi; k++) {
-            const v = verdicts[k]!
+          for (const v of windowVerdicts) {
             while (bp < bi && bundles[bp]!.time < v.time) {
               seen = bundles[bp]
               bp++
