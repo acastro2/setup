@@ -225,7 +225,7 @@ def test_this_repo_passes_its_own_gate() -> None:
         coding diagrams
         jev
         procedures project-management prompting
-        research reviewer rex terminal-report testing triage video-generation visual-design writing
+        research reviewer rex testing triage video-generation visual-design writing
     """.split())
     assert {path.parent.name for path in discover_skills(repo)} == expected
 

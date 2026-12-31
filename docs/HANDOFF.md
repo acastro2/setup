@@ -1,6 +1,12 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 13:09 CST, HEAD [e12887b](https://github.com/acastro2/setup/commit/e12887b91d98c13ad969e7bc65d588af91a6e988) (checked both installed handoff hooks and kept the prompt routing change)
+Updated: 2026-12-31 13:30 CST, HEAD [b9af063](https://github.com/acastro2/setup/commit/b9af06342055f9c3d147fa22a7222cb161b5c509) (checked private report rules in both clients)
+
+## Private terminal reports
+
+State: `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` hold the three private terminal report rules. On 2026-12-31, `./bin/setup-apply --home <temporary-home> --profile home` left 34 managed skills per client and kept an unrelated local directory. A second run made no changes.
+
+Next: after sync, check `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md` for `Private terminal reports`. Check the [harness wrap-up](../harness/HANDOFF.md) separately.
 
 ## Harness completion checks (2026-12-31)
 

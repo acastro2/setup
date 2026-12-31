@@ -81,7 +81,7 @@ Cover all five probe heuristics:
 
 ## Report format
 
-Follow [terminal-report](../../terminal-report/SKILL.md) for chat output. Keep the terminal reply within the 40 to 60 row budget. For long passes, write full details to a scratch report file (such as `/tmp/opencode/manual-test-<target>-<date>.md` or `/tmp/manual-test-<target>-<date>.md`) and put the Verdict, coverage denominator, speed table, top defects, and file path in chat.
+Follow the global terminal report rules for chat output. For long passes, write full details to a scratch report file (such as `/tmp/opencode/manual-test-<target>-<date>.md` or `/tmp/manual-test-<target>-<date>.md`) and put the Verdict, coverage denominator, speed table, top defects, and file path in chat.
 
 Use these six numbered section titles in exact order verbatim: `1. Verdict` (on line 1), `2. Not working`, `3. Not blazing fast`, `4. Not obvious / Usability and a11y`, `5. Verified working`, and `6. What I did not test and cleanup`.
 

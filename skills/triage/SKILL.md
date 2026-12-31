@@ -90,7 +90,7 @@ to the first reference to close the loop.
 
 ## Verdict format
 
-Lead with the decision, then the evidence. Use `terminal-report` for the layout.
+Lead with the decision, then the evidence. Follow the global terminal report rules for the layout.
 
 ```text
 PR <n>: <merge | fix then merge | request changes | decline | ask>

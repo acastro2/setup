@@ -14,7 +14,7 @@ Use this skill for text Alex will share with other people: even a one-line Slack
 | Any message, email, doc, deck, ticket, PR, or blog post Alex will send to, post for, or show other people | Yes, even one line |
 | A mixed task with a private part and a shared part | Yes, only for the shared part |
 | A Slack or Teams status update, PR comment, or summary other people will read | Yes |
-| A private reply to Alex, private summary of incoming messages, private notes, private status or comments, code, or a `terminal-report` | No |
+| A private reply to Alex, private summary of incoming messages, private notes, private status or comments, code, or a private terminal report | No |
 
 Audience decides, not the word status or comment: a private one to Alex is out, a shared one other people will read is in.
 
