@@ -7,7 +7,7 @@ import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
 import { append, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState, isCompact } from "./policies/compact.ts"
-import { classifyCoding, classifyPrRead } from "./policies/coding-evidence.ts"
+import { classifyCoding, classifyPrRead, spentReadCalls } from "./policies/coding-evidence.ts"
 import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
@@ -411,7 +411,7 @@ async function route(env: Env, off: boolean): Promise<Out> {
         restored?.text,
       ])
       const compactData = compacted
-        ? { source: "compact", ...(restored ? { chars: restored.text.length } : {}) }
+        ? { source: "compact", host: ev.tool, ...(restored ? { chars: restored.text.length } : {}) }
         : undefined
       if (!text) return allow(compactData ? { data: compactData } : {})
       const ruleId = restored?.ruleId
@@ -533,6 +533,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     const denied = base.outcome === "deny" || base.outcome === "ask"
     const coding = denied ? null : classifyCoding(db, ev)
     const prRead = denied ? null : classifyPrRead(db, ev)
+    const spent = denied ? null : spentReadCalls(db, ev, coding, prRead)
     const inj = denied
       ? []
       : [
@@ -554,6 +555,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
       ...(tagged ?? {}),
       ...(coding ? { coding } : {}),
       ...(prRead ? { pr_read: prRead } : {}),
+      ...(spent ?? {}),
       ms: Math.max(0, Math.round(performance.now() - t0)),
     }
     append(db, {
@@ -569,8 +571,13 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
       output: ev.output,
       data,
     })
-    const injectData = ev.agentId ? { agent_id: ev.agentId } : undefined
     for (const i of inj) {
+      const injectData =
+        i.ruleId === "inject-coding"
+          ? { ...(ev.agentId ? { agent_id: ev.agentId } : {}), host: ev.tool }
+          : ev.agentId
+            ? { agent_id: ev.agentId }
+            : undefined
       append(db, {
         session_id: ev.session,
         turn,

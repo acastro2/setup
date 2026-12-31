@@ -59,27 +59,60 @@ function pathMatches(p: string, cwd: string, targets: Set<string>): boolean {
   return resolvedForms(p, cwd).some((x) => targets.has(x))
 }
 
-export const lastCompaction = (db: Database, session: string): number =>
+export const lastCompaction = (db: Database, session: string, host: string): number =>
   q1<{ seq: number | null }>(
     db,
-    "select max(seq) as seq from journal where session_id = ? and event = 'session.start' and json_extract(data_json, '$.source') = 'compact'",
+    `select max(seq) as seq from journal where session_id = ? and event = 'session.start'
+       and json_extract(data_json, '$.source') = 'compact'
+       and (json_extract(data_json, '$.host') is ? or json_extract(data_json, '$.host') is null)`,
     session,
+    host,
   )?.seq ?? 0
 
 // Every completion consumes its start, even on failure. Without host ids, two adjacent starts are ambiguous.
 function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_read", callHash?: string): boolean {
   const rows = db
     .query(
-      `select json_extract(data_json, '$.${field}.kind') as kind from journal
+      `select coalesce(json_extract(data_json, '$.${field}.kind'), 'spent') as kind from journal
        where session_id = ? and seq > ? and json_extract(data_json, '$.agent_id') is ?
-         and json_extract(data_json, '$.${field}.tool') = ? and json_extract(data_json, '$.${field}.host') is ?
-         and json_extract(data_json, '$.${field}.call_hash') is ?
+         and (
+           (json_extract(data_json, '$.${field}.tool') = ? and json_extract(data_json, '$.${field}.host') is ?
+             and json_extract(data_json, '$.${field}.call_hash') is ?)
+           or (json_extract(data_json, '$.${field}_spent.tool') = ? and json_extract(data_json, '$.${field}_spent.host') is ?
+             and json_extract(data_json, '$.${field}_spent.call_hash') is ?)
+         )
        order by seq desc limit 2`,
     )
-    .all(ev.session, lastCompaction(db, ev.session), ev.agentId ?? null, ev.toolName!, ev.tool, callHash ?? null) as {
+    .all(
+      ev.session,
+      lastCompaction(db, ev.session, ev.tool),
+      ev.agentId ?? null,
+      ev.toolName!,
+      ev.tool,
+      callHash ?? null,
+      ev.toolName!,
+      ev.tool,
+      callHash ?? null,
+    ) as {
     kind: string
   }[]
   return rows[0]?.kind === "start" && (callHash ? rows.length === 1 : rows[1]?.kind !== "start")
+}
+
+// A completion with a changed or missing target still consumes the pending read. Never log the target here.
+export function spentReadCalls(
+  db: Database,
+  ev: HarnessEvent,
+  coding: CodingEvidence | null,
+  prRead: PrReadEvidence | null,
+) {
+  if (ev.event !== "tool.after" || ev.toolName !== "read") return null
+  const callHash = ev.callId ? createHash("sha256").update(ev.callId).digest("hex") : undefined
+  const spent = { host: ev.tool, tool: ev.toolName, call_hash: callHash }
+  return {
+    ...(!coding && priorCallMatches(db, ev, "coding", callHash) ? { coding_spent: spent } : {}),
+    ...(!prRead && priorCallMatches(db, ev, "pr_read", callHash) ? { pr_read_spent: spent } : {}),
+  }
 }
 
 // Shared paired native read rules for coding/SKILL.md and writing/references/pr-description.md.

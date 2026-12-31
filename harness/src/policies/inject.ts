@@ -44,15 +44,18 @@ const actorClause = (env: Env): string =>
 
 const actorParams = (env: Env): string[] => (env.ev.agentId ? [env.ev.agentId] : [])
 
-const fired = (env: Env, ruleId: string, afterSeq: number): boolean =>
-  !!q1(
+const fired = (env: Env, ruleId: string, afterSeq: number): boolean => {
+  const host = ruleId === "inject-coding" ? " and json_extract(data_json, '$.host') = ?" : ""
+  return !!q1(
     env.db,
-    `select 1 as x from journal where session_id = ? and rule_id = ? and seq > ? and ${actorClause(env)} limit 1`,
+    `select 1 as x from journal where session_id = ? and rule_id = ? and seq > ? and ${actorClause(env)}${host} limit 1`,
     env.ev.session,
     ruleId,
     afterSeq,
     ...actorParams(env),
+    ...(ruleId === "inject-coding" ? [env.ev.tool] : []),
   )
+}
 
 // Credit needs the actor's own recorded successful coding evidence (skill id or whole SKILL.md read).
 function codingLoaded(env: Env, afterSeq: number): boolean {
@@ -75,7 +78,7 @@ export function injections(env: Env, coding: CodingEvidence | null = null): Inje
   const want = (ruleId: string, text: string, guard?: (afterSeq: number) => boolean) => {
     const m = mode(db, ruleId)
     if (m === "off" || out.some((x) => x.ruleId === ruleId)) return
-    const afterSeq = ruleId === "inject-coding" ? lastCompaction(db, ev.session) : 0
+    const afterSeq = ruleId === "inject-coding" ? lastCompaction(db, ev.session, ev.tool) : 0
     if (fired(env, ruleId, afterSeq)) return
     if (guard && !guard(afterSeq)) return
     out.push({ ruleId, text, advise: m === "advise" })
