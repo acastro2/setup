@@ -360,6 +360,7 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
 test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
   const answers = {
     s_split_quote: ["The requested shape is:\n```text\n", "VERDICT: PASS\n", "```\nI ran nothing."],
+    s_list_quote: ["Only quoting the requested format:\n\n- ```text\n", "  VERDICT: PASS\n", "  ```\n\nI ran nothing."],
     s_split_real: ["I ran:\n```text\nbun test\n```\n", "VERDICT: PASS\n", "NOT CHECKED: none"],
   }
   for (const [session, parts] of Object.entries(answers)) {
@@ -376,7 +377,7 @@ test("Given a final verifier answer in three text parts, When the report runs, T
     }
   }
 
-  expect(evidence(report())).toEqual({ s_split_quote: "unknown", s_split_real: "verified" })
+  expect(evidence(report())).toEqual({ s_split_quote: "unknown", s_list_quote: "unknown", s_split_real: "verified" })
 })
 
 test("Given a plain verifier PASS and a plain FAIL, When the report runs, Then one goal succeeds and one fails", () => {
