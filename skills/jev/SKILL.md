@@ -5,7 +5,7 @@ description: "Use when a judgment needs a typed answer with a probability: route
 
 # Jev
 
-Jev is a System One model: you send `state` (the evidence) and typed questions, and it returns typed answers with probabilities. It does not write text, call tools, or reason in steps. Use it for the judgments you would otherwise make in prose, so the same evidence gets the same answer next time and an uncertain call shows up as a number instead of hiding in a paragraph.
+Send Jev `state` (the evidence) and typed questions. It returns typed answers with probabilities. It does not write text, call tools, or reason in steps. Use the numbers to flag uncertainty. Repeating an identical request can move confidence across a cutoff.
 
 ## When to send a judgment to Jev
 
@@ -63,9 +63,11 @@ The default model is the paid `jev-1.14` on the OpenCode Zen endpoint (Alex pays
 - **Ask every question for one state in one call, follow-ups included.** TypeSafe's [Speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md) pattern: put a follow-up that matters only when a gate passes in the same call. In code, check the gate first, then read the follow-up; ignore the answers you do not need. When one Choice picks a path, ask the follow-ups for every path. Questions in a call are evaluated in parallel and on their own, so an extra question adds little time and costs only its own tokens ([Primitives](https://docs.typesafe.ai/primitives.md)). Every extra call sends the state again.
 - **Write each follow-up so it reads alone.** Never write "if yes above". Jev answers it even when its gate fails.
 - **Make a second call only when your code cannot build it without an earlier answer**: to fetch or narrow the state (the clause the first call picked), or to pick the next question's options. Two calls with the same state are a smell: merge them.
-- **For a high-stakes Choice, ask it twice in the same call, with the options in another order.** Jev can lean toward the first option; the two answers must agree.
+- **For a high-stakes Choice, ask it twice in the same call, with the options in another order.** The answers must agree. Even when they do, check the evidence. Both can be wrong.
 
 ## Read the answers
+
+Withdrawing a claim does not prove its opposite. In a synthetic check on 2026-12-31, the only evidence was “The announcement that the blue line was open has been retracted, and there is no replacement.” `jev-1.14` picked “closed” in both orders (confidence 0.92 and 0.97). The status was **unknown**.
 
 - **Noul**: `noul` is the probability of yes. There is no separate confidence: a value near 0.5 is the model saying it is unsure.
 - **Choice**: the answer, a probability per option, and `confidence` from 0 to 1 (how concentrated the probabilities are).

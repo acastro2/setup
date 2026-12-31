@@ -1,6 +1,6 @@
 # Eval grading with Jev
 
-Most skill eval expectations are yes-or-no claims about an output ("Flags the SQL interpolation as a Blocker"). Grade them as one Noul each, all in one call per output. You get a calibrated probability per expectation in about a second, and only the unsure ones need an LLM grader. Why: an LLM grader reads the whole output once per run and returns prose verdicts that drift between runs; Jev gives the same number for the same evidence and shows which verdicts are close calls.
+For each yes-or-no claim about an output (“Flags the SQL interpolation as a Blocker”), ask one Noul. Batch the claims in one call per output. Use the probabilities to identify which claims need an LLM grader.
 
 Measured 2026-10-07 on a `reviewer` eval output: six expectations in one call, 862 input tokens. The four the output met scored 0.82 to 0.99. The two it failed (a call offer ranked as a Blocker, a claim that a check passed when no tools ran) scored 0.04 and 0.05, which matched the human grading.
 
@@ -34,7 +34,9 @@ Measured 2026-10-07 on a `reviewer` eval output: six expectations in one call, 8
 | Noul at 0.20 or less, or the Choice picks another option at confidence 0.80 or more | Fail |
 | Anything between | Unsure: send only these expectations to the LLM grader (`skill-creator/vendor/claude/agents/grader.md`), with the output |
 
-Record the probability in the evidence so a reader sees how close each call was.
+Record the answer and its probability or confidence. Keep the original result if you repeat a check. Do not retry until it passes.
+
+In a synthetic check on 2026-12-31, a notice gave a future opening date but no current status. `jev-1.14` chose `unknown` at 0.80 confidence, then `unknown` at 0.72 on the identical request. We expected `unknown`, so the first run passed and the repeat was unsure.
 
 ## 4. Write grading.json
 

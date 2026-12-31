@@ -50,6 +50,10 @@ Run `node skills/video-generation/bin/render.mjs /path/to/demo.json` twice. The 
 
 Offline checks on 2026-12-31 caught three planted gaps and none in the clean clip. Changing one source reused three shots and matched a clean render. With `rsvg-convert` 2.60.0 and DejaVu Sans, captions fit portrait, square and both landscape sizes. Cards and captions need `rsvg-convert` on `PATH`. Plain clips do not.
 
+## Jev
+
+2026-12-31: [Jev](../skills/jev/SKILL.md) can repeat a wrong answer in both option orders. Its confidence can also cross the cutoff on identical requests. The [grading guide](../skills/jev/references/eval-grading.md) shows why to keep the original result. Routing and thresholds did not change.
+
 ## Prompting
 
 `skills/prompting/SKILL.md` links to [Jev](../skills/jev/SKILL.md) when no rule or user choice selects the skill or agent. Keep the decision rules in Jev so other skills can use them without loading prompting.
