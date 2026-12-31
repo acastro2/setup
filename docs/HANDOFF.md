@@ -1,14 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 00:54 CST, HEAD [6078e9c](https://github.com/acastro2/setup/commit/6078e9c276d23ca59e5118a9da10d3776b99b735) (check the prompt before delegation)
+Updated: 2026-12-31 00:59 CST, HEAD [7723bcf](https://github.com/acastro2/setup/commit/7723bcf250b6071f315e5b381907ddc956aafeae) (check chat comparisons and delegation)
 
 ## Prompting
 
-`clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` tell the main thread to show one reusable prompt before work starts. This lets Alex see how the agent understood the task. Both use [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
+The first rule in `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` shows Alex how the agent understood the task. Both use [prompting](../skills/prompting/SKILL.md) for tangled dictation, prompt writing and delegation. Prefer a better verified result. Use fewer tokens when quality is equal.
 
 Both installed clients passed a two-turn correction on 2026-12-31. Give a case ID and a read-only limit, then correct the version and ask for a decision table. Expect one `Prompt:` with the current version, the ID and the limit, followed by the table. A prompt-only request must stop without running the task. Keep strict JSON free of previews.
 
-Check delegation separately. Ask for one read-only scout to compare two supplied records. Expect one visible `Prompt:` with both records before the first worker call. The worker must not repeat it. Check the order, because a correct final answer can hide a missing prompt.
+Compare two supplied records in chat, then try the same task in a fresh session with one read-only scout. Expect one visible `Prompt:` with both records before the answer or worker call. A skill announcement does not count. The worker must not repeat the prompt. Check the order, because a correct answer can hide a missing prompt.
 
 ## Skills docs at the setup root (2026-12-31)
 
