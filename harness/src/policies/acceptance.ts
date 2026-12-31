@@ -1,0 +1,193 @@
+// ACCEPTANCE: block parsing shared by the spawn guard and worker recording.
+
+export const CONTRACT_MARKER = "HARNESS-CONTRACT v1"
+
+export const CONTRACT = [
+  CONTRACT_MARKER,
+  "- Load the `coding` skill first. Read the code first.",
+  "- Do only the objective in this contract. Anything else you find goes under LATER: in your reply; do not do it.",
+  "- Outside a git repo, acceptance commands must be read-only checks of the end state (systemctl is-active, curl -sf, test -f, grep -q). The harness runs them again, live.",
+  "- Make the smallest change that holds: reuse existing code, the stdlib or the platform; one line if it reads at a glance.",
+  "- Run tests freely. Never write or edit a test file by any tool (edit or shell) unless you are the `test-writer` agent; allowed tests come from `test-writer` or the parent.",
+  "- No git writes (add, commit, checkout, branch, stash, reset) outside your own worktree.",
+  "- If a test looks wrong, flag it. Do not edit it.",
+  "- End your reply with MANUAL PROOF: (the command you ran and its real output; for UI, a screenshot), then SUMMARY: and KNOWN_GAPS: (what you skipped or did not check).",
+].join("\n")
+
+export const CONTRACT_LINES = new Set(CONTRACT.split("\n").map((l) => l.trim()))
+
+export interface ParsedAcceptance {
+  commands: string[]
+  ambiguous: string | null
+}
+
+function looksLikeCommand(c: string): boolean {
+  const prog = c.split(/\s+/)[0] ?? ""
+  return (
+    /^(?:\.{0,2}\/|~\/)/.test(prog) ||
+    (/^[a-z][\w.+-]*$/.test(prog) && Bun.which(prog) !== null) ||
+    ["cd", "test", "["].includes(prog)
+  )
+}
+
+function stripTrailingNotes(c: string): string {
+  let out = c.trim()
+  for (;;) {
+    const next = out.replace(/\s+\([^()]*\)\s*$/, "").trim()
+    if (next === out) break
+    out = next
+  }
+  return out
+}
+
+const oddBackticks = (s: string) => (s.match(/`/g) ?? []).length % 2 === 1
+
+function splitOutsideTicks(s: string, sep: (i: number) => number): string[] {
+  const parts: string[] = []
+  let start = 0
+  let inTick = false
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!
+    if (ch === "`") {
+      inTick = !inTick
+      continue
+    }
+    if (inTick) continue
+    const n = sep(i)
+    if (n > 0) {
+      parts.push(s.slice(start, i))
+      i += n - 1
+      start = i + 1
+    }
+  }
+  parts.push(s.slice(start))
+  return parts
+}
+
+function splitArrows(s: string): string[] {
+  return splitOutsideTicks(s, (i) => (s.startsWith("->", i) ? 2 : s[i] === "→" ? 1 : 0))
+}
+
+function splitEntries(line: string): string[] {
+  return splitOutsideTicks(line, (i) => {
+    if (line[i] !== ";") return 0
+    const rest = line.slice(i + 1).trimStart()
+    if (/^(?:[-*]|\d+[.)])\s+/.test(rest) || /^AC-\d+\b/i.test(rest) || rest.startsWith("`")) return 1
+    return 0
+  })
+}
+
+function isMetaLine(line: string): boolean {
+  const t = line.trim()
+  if (!t) return false
+  if (CONTRACT_LINES.has(t) || /^HARNESS-CONTRACT\b/.test(t)) return true
+  if (/^AC-\d+\b/i.test(t)) return false
+  return /^[A-Z][A-Z0-9 _-]{2,}:/.test(t)
+}
+
+function parseCommandGroup(text: string): { commands?: string[]; error?: string } {
+  if (oddBackticks(text)) return { error: `unbalanced backticks in "${text.trim()}"` }
+  let p = text.trim()
+  // A trailing "prints `ok`" names expected output, not another command.
+  p = p.replace(/\s+(?:prints?|outputs?|returns?|expects?|shows?)\b\s*:?\s*`[^`]+`\s*$/i, "").trim()
+  p = stripTrailingNotes(p)
+  if (!p) return { error: `empty check in "${text.trim()}"` }
+  if (p.includes("`")) {
+    const commands = [...p.matchAll(/`([^`]+)`/g)].map((m) => m[1]!.trim()).filter(Boolean)
+    if (!commands.length) return { error: `empty command in "${text.trim()}"` }
+    const leftover = p
+      .replace(/`[^`]+`/g, " ")
+      .replace(/\b(?:and|or|then|also)\b/gi, " ")
+      .replace(/(?:&&|[,\s;:()[\]{}])+/g, " ")
+      .trim()
+    if (leftover) return { error: `unexpected text in "${text.trim()}"` }
+    return { commands }
+  }
+  if (!looksLikeCommand(p)) return { error: `not a command: "${text.trim()}"` }
+  return { commands: [p] }
+}
+
+// Arrows separate a criterion from its command or a command from its expected output.
+function chooseCommandSegment(text: string): { commands?: string[]; error?: string } {
+  if (oddBackticks(text)) return { error: `unbalanced backticks in "${text.trim()}"` }
+  const segments = splitArrows(text)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (!segments.length) return { error: `missing command in "${text.trim()}"` }
+  for (const segment of segments) {
+    const r = parseCommandGroup(segment)
+    if (r.commands) return r
+  }
+  return { error: `not a command: "${text.trim()}"` }
+}
+
+function parseEntry(raw: string): { commands?: string[]; label?: string; error?: string } {
+  let c = raw
+    .trim()
+    .replace(/^(?:[-*]|\d+[.)])\s+/, "")
+    .trim()
+  if (!c) return { error: "empty check" }
+  const label = /^AC-(\d+)\b\s*(.*)$/i.exec(c)
+  if (label) {
+    const id = `AC-${label[1]}`
+    const mapping = /^(?::|->|→)\s*(.*)$/.exec(label[2]!)
+    if (!mapping) return { error: `${id} has no command mapping` }
+    const r = chooseCommandSegment(mapping[1]!)
+    if (!r.commands) return { error: r.error ?? `${id} has no command` }
+    return { label: id, commands: r.commands }
+  }
+  const r = chooseCommandSegment(c)
+  if (!r.commands) return { error: r.error ?? `not a command: "${raw.trim()}"` }
+  return { commands: r.commands }
+}
+
+function declaredCriteria(prompt: string): Set<string> {
+  const ids = new Set<string>()
+  for (const line of prompt.split(/\r?\n/)) {
+    if (CONTRACT_LINES.has(line.trim())) continue
+    const m = /^\s*(?:[-*]|\d+[.)])?\s*AC-(\d+)\s*:\s*\S/i.exec(line)
+    if (m) ids.add(`AC-${m[1]}`)
+  }
+  return ids
+}
+
+export function parseAcceptanceDetailed(prompt: string): ParsedAcceptance {
+  const lines = prompt.split(/\r?\n/)
+  const at = lines.findIndex((l) => /^\s*ACCEPTANCE:/.test(l))
+  if (at < 0) return { commands: [], ambiguous: null }
+  const out: string[] = []
+  const mapped = new Set<string>()
+  let error: string | null = null
+  const processLine = (line: string) => {
+    for (const part of splitEntries(line)) {
+      if (!part.trim()) continue
+      const r = parseEntry(part)
+      if (!r.commands?.length) {
+        error = r.error ?? `missing command in "${part.trim()}"`
+        return
+      }
+      if (r.label) mapped.add(r.label)
+      out.push(...r.commands)
+    }
+  }
+  const first = lines[at]!.replace(/^\s*ACCEPTANCE:/, "").trim()
+  if (first && !isMetaLine(first)) processLine(first)
+  for (const line of lines.slice(at + 1)) {
+    if (error) break
+    if (!line.trim()) continue
+    if (isMetaLine(line)) break
+    if (line.trim().startsWith("#")) continue
+    processLine(line)
+  }
+  if (error) return { commands: [], ambiguous: error }
+  if (out.length === 0) return { commands: [], ambiguous: "ACCEPTANCE: block has no commands" }
+  if (mapped.size > 0) {
+    const missing = [...declaredCriteria(prompt)].filter((id) => !mapped.has(id))
+    if (missing.length) return { commands: [], ambiguous: `missing command mapping for ${missing.join(", ")}` }
+  }
+  return { commands: out, ambiguous: null }
+}
+
+export function parseAcceptance(prompt: string): string[] {
+  return parseAcceptanceDetailed(prompt).commands
+}
