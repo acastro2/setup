@@ -64,13 +64,15 @@ Use the installed steered `archify` skill when Alex asks for the interactive or 
 
 ## Hand off once, then stop
 
+Load only the other applicable skill the request also needs, once.
+
 | The request also needs | Hand off once to |
 | --- | --- |
 | Shared words: a doc, PR body, message, deck, or ticket | the `writing` skill. Load it only for shared text, never for private replies or notes to Alex |
-| Styling, colors, charts, illustrations, or UI polish | the `visual-design` skill, product surfaces first |
+| Styling, colors, charts, illustrations, or UI polish | the `visual-design` skill, product surfaces first; keep product identity and do not restyle |
 | Implementation: code, config, a script, or a fix | the `coding` skill |
 
-When `writing`, `coding`, or doc work sends a diagram request here, return the diagram to it and do not reload it. Never loop: do not load this skill again in the chain. A clear diagram request goes straight through: pick the structure from the content, so do not ask Alex to choose a skill or format.
+When `writing`, `coding`, `visual-design`, or doc work sends a diagram request here, return the diagram to it and do not reload it. Never loop: do not load this skill again in the chain. A plain chat diagram stays light: it needs only Mermaid in OpenCode or ASCII in Claude, with no document, artifact, or styling load unless Alex asks. Do not route backend design without a diagram request. A clear diagram request goes straight through: pick the structure from the content, so do not ask Alex to choose a skill or format.
 
 ## Keep the boundary
 

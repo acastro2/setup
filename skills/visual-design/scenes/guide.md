@@ -12,7 +12,7 @@ Two debts. The idea of describing a scene as blocks on a grid comes from cinteli
 |---|---|
 | A system shown in space: layers, zones, a path through it, agents at work, a hero image | A scene (this skill) |
 | One crafted mechanical object that explains an idea, with a camera you can turn | `anatomy` |
-| Exact relationships a reader must trace edge by edge | A diagram (`diagrams` skill, then this visual system for marks) |
+| Exact relationships a reader must trace edge by edge | A diagram (`diagrams` skill, not a scene; this visual system for marks) |
 | Numbers | A chart ([charts reference](../references/charts-diagrams.md)) |
 | Fewer than four things, or nothing spatial about them | Prose or a table |
 
@@ -50,7 +50,7 @@ The kit is about 40 KB of JavaScript and CSS. Typing it into a page is slow and 
 | `scripts/build.mjs` | Audits the scenes, then writes a fragment and a complete page |
 | `references/examples.js` | Eight worked scenes: agent platform, garage, rack field, exploded stack, blog workshop, house plan, coffee shop, a 900-tile stress test |
 
-In Claude Code or OpenCode the files sit beside this `guide.md` under `visual-design/scenes/`. In a Claude cloud session, get them with `git clone --depth 1 https://github.com/acastro2/alex-skills` and use `alex-skills/visual-design/scenes/`. If the clone fails, say so and stop; do not rebuild the kit from memory. In this repo run the build as `bun skills/visual-design/scenes/scripts/build.mjs`.
+In Claude Code or OpenCode the files sit beside this `guide.md` under `visual-design/scenes/`. In a Claude cloud session, use the `setup/skills/visual-design/scenes/` path from an authorized `setup` checkout. If that checkout is missing or not authorized, say so and stop; do not clone another repository or rebuild the kit from memory. In this repo run the build as `bun skills/visual-design/scenes/scripts/build.mjs`.
 
 ## Workflow
 

@@ -5,9 +5,9 @@ description: "Route visual work: UI, decks, styled docs, charts, illustrations a
 
 # Visual design
 
-Decides how visual work looks. Start from the explicit request. Keep the product's existing components, brand, and typography unless the request changes them. Use Ops Console only when the work has no visual system, is Alex's own, or Alex asks for it. Never re-skin an existing product with Ops Console.
+Decides how visual work looks. Start from the explicit request. Keep the product's existing components, brand, and typography unless the request changes them; product identity wins even for Alex's own products. Fill only missing design decisions and never restyle an existing surface. An explicitly requested style wins. Use Ops Console only when the work has no visual system or Alex explicitly asks for it. Never re-skin an existing product with Ops Console.
 
-Load only the roles the task needs, once, and never call back a skill that loaded this one.
+Load only the other skill the task needs, once, and never call back a skill that loaded this one. A plain chat diagram stays light: leave structure with `diagrams` and skip visual styling unless Alex asks for it.
 
 ## Trigger
 
@@ -30,7 +30,7 @@ Load only the roles the task needs, once, and never call back a skill that loade
 | One crafted isometric object with a turnable camera | Installed steered `anatomy` |
 | Interactive or standalone diagram artifact | `archify` through `diagrams`, only when Alex asks or `diagrams` finds the work eligible |
 
-Use the installed steered copies of these specialists. Do not copy them or rebuild their output. Skip heavyweight tools on plain writing: plain text goes to `writing` alone.
+Use the installed steered copies of these specialists. Do not copy them or rebuild their output. Load `writing`, `coding`, and `diagrams` only when the other applicable job is missing, once each. Do not load back a skill that sent the work here, and do not loop. Skip heavyweight tools on plain writing: plain text goes to `writing` alone, and backend design with no visual choice stays out.
 
 ## Ceiling pass
 
@@ -38,7 +38,7 @@ For a new Persuade or Experience surface only (landing page, marketing site, por
 
 ## Permission
 
-Never generate an image or video, post, upload, publish, or share unless Alex asks for that exact action. A draft is not permission.
+Never generate an image or video (including deck art), post, upload, publish, or share unless Alex asks for that exact action. A draft or a deck build is not permission.
 
 ## Local guides
 
@@ -57,7 +57,7 @@ PR descriptions keep [the canonical PR standards](../writing/references/pr-descr
 
 ## Check before delivering
 
-1. The explicit request and the product's own components, brand, and typography came first; Ops Console appears only for work without a visual system.
+1. The explicit request and the product's identity (components, brand, typography) came first, even for Alex's own products; fill only missing design decisions without restyling. Ops Console appears only when no visual system exists or Alex explicitly asks for it.
 2. Shared copy, including UI labels, passed `writing`; no private reply loaded it.
 3. Code was written or changed only after `coding`, and a review-only task changed no files.
 4. One signal hue, light and dark themes where the product needs them, and the guide's accessibility floors hold.

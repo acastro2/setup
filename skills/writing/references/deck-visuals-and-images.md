@@ -6,14 +6,15 @@ Pick the visual method that matches the deck's style and information density. Ne
 
 | Need | Use | Why |
 | --- | --- | --- |
-| Bespoke hero art, editorial scenes, physical metaphors, rich illustrations | Image generation (`tools.generate_image` / `GenerateImage`) | Fast, expressive, and beats hand-coded SVG for organic scenes or rich editorial decks. |
+| Bespoke hero art, editorial scenes, physical metaphors, rich illustrations | Image generation (`tools.generate_image` / `GenerateImage`), only on an explicit request | Fast, expressive, and beats hand-coded SVG for organic scenes or rich editorial decks. |
 | Minimalist icons, 8-bit / PICO-8 sprites, flat geometric badges | Inline code-drawn SVG (`shape-rendering="crispEdges"` for pixel art) | AI image generators add too much detail, gradients, and texture for flat or low-res styles; inline SVG stays crisp and tiny. |
-| Architecture, data flows, platform layers, animated system heroes | `visual-design` scenes guide (isometric SVG) | Structured, auditable, and stays aligned with the product's or local design tokens. |
+| Architecture, data flows, sequences, dependency, state, and other relationship diagrams | [the `diagrams` skill](../../diagrams/SKILL.md) for structure and validation, styled with the deck tokens | Relationship diagrams belong to `diagrams`, not to a scene. |
+| Animated spatial system scenes, layer stacks, hero illustrations | [the `visual-design` scenes guide](../../visual-design/scenes/guide.md) (isometric SVG) | Structured, auditable, and stays aligned with the product's or local design tokens. |
 | Charts, KPIs, progress bars, tables | Native HTML/CSS or inline SVG | Editable, sharp at `1920x1080`, and never garbles text or numbers. |
 
 ## 2. Generating images for slides
 
-1. **Generate only when the deck needs custom art or the user asked for it.** Generate one image per concept — never cram multiple slide panels into one image.
+1. **Generate only when Alex explicitly asks for an image or video.** A deck build is not permission; never auto-generate. Generate one image per concept — never cram multiple slide panels into one image.
 2. **Match the slide canvas and palette.** Name the exact background hex color, visual style, and aspect ratio (`1:1` for card icons/portraits, `16:9` for full-bleed hero banners) in the prompt so the art sits cleanly inside its frame without harsh borders.
 3. **Keep text out of generated images.** Render all headlines, labels, and numbers in HTML/CSS on top of or beside the image so typography stays sharp and editable.
 4. **Control detail level explicitly.** State how simple or detailed the art must be (for example, *"flat 5-color editorial illustration, clean silhouette, no busy background"*). If the generated image still looks over-detailed or cluttered next to the slide copy, either re-prompt simpler or replace it with a clean inline SVG.
