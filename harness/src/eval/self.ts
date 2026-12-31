@@ -181,25 +181,16 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
     offset += chunk.length
   }
 
-  // HTML pre/code/blockquote, fenced code (including nested list opener fences) and indented code
-  // are quoted text, not a verifier verdict. Blockquotes and code spans are left to Bun's Markdown.
+  // Fenced code (including nested list opener fences) and indented code are quoted text,
+  // not a verifier verdict. Blockquotes, code spans and HTML quotes are handled after Markdown.
   const ignored = new Uint8Array(lines.length)
   let fence = ""
-  let quoteDepth = 0
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.text
     if (fence) {
       // Inside a fence only a bare closing fence line closes it, never list text.
       const closer = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
       if (closer && closer[1]!.startsWith(fence) && !closer[2]!.trim()) fence = ""
-      ignored[i] = 1
-      continue
-    }
-    const htmlWasQuoted = quoteDepth > 0
-    for (const tag of line.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
-      quoteDepth = Math.max(0, quoteDepth + (tag[1] ? -1 : 1))
-    }
-    if (htmlWasQuoted || quoteDepth > 0) {
       ignored[i] = 1
       continue
     }
@@ -238,9 +229,20 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
   }
   marked += text.slice(cursor)
   const rendered = Bun.markdown.render(marked, { blockquote: () => "", code: () => "", codespan: () => "" })
+  // HTML pre/code/blockquote on the rendered text quote their contents; an inline-code tag is gone already.
+  let htmlQuote = 0
+  let visible = ""
+  let at = 0
+  for (const tag of rendered.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
+    const idx = tag.index!
+    if (htmlQuote === 0) visible += rendered.slice(at, idx)
+    htmlQuote = Math.max(0, htmlQuote + (tag[1] ? -1 : 1))
+    at = idx + tag[0].length
+  }
+  if (htmlQuote === 0) visible += rendered.slice(at)
   let found: { verdict: "PASS" | "FAIL"; start: number; end: number } | null = null
   for (const hit of hits) {
-    if (rendered.includes(hit.token)) found = { verdict: hit.verdict, start: hit.start, end: hit.end }
+    if (visible.includes(hit.token)) found = { verdict: hit.verdict, start: hit.start, end: hit.end }
   }
   return found
 }

@@ -388,11 +388,16 @@ function ghApiPollPath(args: string[]): string | null {
   return GH_API_POLL_PATH.test(path) ? path : null
 }
 
-function ghPollTarget(c: string[]): string | null {
+function ghPollTarget(c: string[], checkout: string): string | null {
   if (c[0] !== "gh") return null
   const args = c.slice(1)
   const pos: string[] = []
-  let repo = "_"
+  // Without -R/--repo the checkout picks the repo. Hash it so local paths stay out of the poll key.
+  const digest = createHash("sha256")
+    .update(JSON.stringify([checkout]))
+    .digest("hex")
+    .slice(0, 16)
+  let repo = `checkout:${digest}`
   let workflow = "_"
   let branch = ""
   let hasLogFlag = false
@@ -789,7 +794,7 @@ export function guardPoll(env: Env): Out | null {
       addTarget("sleep")
       continue
     }
-    const ghT = ghPollTarget(c)
+    const ghT = ghPollTarget(c, cdDir(P.dirs[n], baseCwd))
     if (ghT) {
       addTarget(ghT)
       continue
