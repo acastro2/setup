@@ -204,7 +204,7 @@ function chooseCommandSegment(text: string, explicit = false): { commands?: stri
   if (segments.some((s) => !s)) return { error: `missing command or result in "${text.trim()}"` }
   const first = segments.shift()!
   let checks = parseCommandGroup(first)
-  if (!explicit && !checks.commands && segments[0]?.startsWith("`")) {
+  if (!explicit && !checks.commands && segments[0] && (segments[0].startsWith("`") || looksLikeCommand(segments[0]))) {
     if (!isSimpleLabel(first)) return { error: `ambiguous label before check in "${text.trim()}"` }
     if (text.startsWith("`") && segments.length < 2) return { error: `ambiguous mapping in "${text.trim()}"` }
     checks = parseCommandGroup(segments.shift()!)
