@@ -352,9 +352,29 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
   )
   assistant("s_user_only_child", T0 + 3 * MIN, {}, "tool-calls", "Still running the probes.")
 
+  for (const verdict of ["PASS", "FAIL"]) {
+    const quotes = {
+      lazy: `> The worker wrote:\nVERDICT: ${verdict}\n\nI have not verified this.`,
+      span: `The worker wrote \`\nVERDICT: ${verdict}\n\` and I cannot confirm it.`,
+    }
+    for (const [shape, answer] of Object.entries(quotes)) {
+      root(`s_${shape}_${verdict}`)
+      bundle(`s_${shape}_${verdict}`, "green", T0 + MIN)
+      verifier(`s_${shape}_${verdict}`, T0 + 2 * MIN, answer)
+    }
+  }
+
   const r = report()
-  expect(evidence(r)).toEqual({ s_blockquote: "unknown", s_fenced: "unknown", s_user_only: "unknown" })
-  expect(r.goals).toEqual(goals(3, 0, 3, 0, null))
+  expect(evidence(r)).toEqual({
+    s_blockquote: "unknown",
+    s_fenced: "unknown",
+    s_user_only: "unknown",
+    s_lazy_PASS: "unknown",
+    s_span_PASS: "unknown",
+    s_lazy_FAIL: "unknown",
+    s_span_FAIL: "unknown",
+  })
+  expect(r.goals).toEqual(goals(7, 0, 7, 0, null))
 })
 
 test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
