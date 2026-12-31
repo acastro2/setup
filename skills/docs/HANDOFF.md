@@ -1,19 +1,11 @@
 # HANDOFF: alex-skills
 
-Updated: 2026-12-30, base 002fcf8 (procedures branch)
+Updated: 2026-12-30 21:34 CST, HEAD [01bbbb3](https://github.com/acastro2/setup/commit/01bbbb301efb7d48735c36d11c43dbf1a5f1c511) (OpenCode and Claude loaded `/procedures`; all 11 Claude routing checks passed)
 
-## procedures (2026-12-30)
-
-State: branch `procedures`, worktree `~/.worktrees/setup/procedures`, based on verified HEAD `002fcf8`. `skills/procedures/` replaces `aws-sso-login` and `git-pull-acastro2`; the three scripts moved byte-identical with modes to `procedures/scripts/`, and guides live in `procedures/references/`. Both client rule files load `procedures` after even the first verified undocumented how-to lookup and suggest once to update the owner skill or `procedures`, with no auto-save. `bootstrap/vm/vm-up.sh` defaults to `~/.agents/skills/procedures/scripts/login.ts`.
-
-Check from repo root:
-
-```bash
-(cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck && uv run --with pyyaml==6.0.4 --with pytest==9.2.0 --with requests==2.34.2 python -m pytest -q scripts/tests)
-export XDG_STATE_HOME=$(mktemp -d); p=skills/procedures/scripts/repeat.ts; for s in a a b c; do OPENCODE_SESSION_ID=$s bun "$p" record reset-print-queue; done; bun "$p" list
-```
-
-Expect `Checked 24 skills: PASS`, `34 passed`, outputs `first`, `seen`, `suggest`, `seen`, and list printing `reset-print-queue`. Repeat state lives in `${XDG_STATE_HOME:-$HOME/.local/state}/procedures` as `<slug>.first` and `<slug>.suggested`; it has no locks, rejects relative XDG and unsafe entries, and stores no raw session IDs or commands.
+Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.
+The [repeat check](../procedures/references/repeat.md#verify-it) uses a temporary state directory.
+Both installed clients shared the same result: `first`, `seen`, `suggest`, `seen`.
+The clients must reuse the same label. They do not read chat history or save steps without approval.
 
 ## Visual design and diagrams
 
