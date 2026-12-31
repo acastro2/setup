@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 13:06 CST, HEAD [7ac281c](https://github.com/acastro2/setup/commit/7ac281cc3f47795fecc4c5284b36da9f85a8709d) (check both clients without the handoff skill)
+Updated: 2026-12-31 13:09 CST, HEAD [e12887b](https://github.com/acastro2/setup/commit/e12887b91d98c13ad969e7bc65d588af91a6e988) (checked both installed handoff hooks and kept the prompt routing change)
 
 ## Harness completion checks (2026-12-31)
 
@@ -45,6 +45,8 @@ Run `node skills/video-generation/bin/render.mjs /path/to/demo.json` twice. The 
 Offline checks on 2026-12-31 caught three planted gaps and none in the clean clip. Changing one source reused three shots and matched a clean render. With `rsvg-convert` 2.60.0 and DejaVu Sans, captions fit portrait, square and both landscape sizes. Cards and captions need `rsvg-convert` on `PATH`. Plain clips do not.
 
 ## Prompting
+
+`skills/prompting/SKILL.md` links to [Jev](../skills/jev/SKILL.md) when no rule or user choice selects the skill or agent. Keep the decision rules in Jev so other skills can use them without loading prompting.
 
 The [prompting skill](../skills/prompting/SKILL.md) runs a separate scout without tools when a supplied-record check needs privacy or a strict reply. The parent must choose safe fields. The helper cannot detect secrets in free text.
 
@@ -307,12 +309,6 @@ Gotchas and dead ends:
 - Jev misreads optional offers and long replies. Keep exact checks (seam asks, file:line, the div finding) in code.
 - PR description: the number check flags correct derived numbers (`429`), and the word limit counts notes outside the fenced body. Check those flags by hand.
 - `checks.yml` runs on pull requests only, so a direct push to main gets no CI.
-
-## Repo handoff guidance
-
-State: the [harness](../harness/README.md#repo-handoff-guidance) supplies repo handoff instructions. `terminal-report` remains a shared skill. On 2026-12-31, `./bin/setup-apply --home <temporary-home> --profile home` removed stale `handoff` links and linked 35 skills in each client (18 local, 17 built).
-
-Next: apply the approved harness before syncing the clients. Verify `~/.agents/skills/` and `~/.claude/skills/` have `terminal-report` but no `handoff` link.
 
 ## projects-curator
 

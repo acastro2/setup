@@ -20,6 +20,8 @@ Derive each brief from the current prompt. Send each role only what it needs, ca
 - Builder: keep the existing [coding contract](../coding/references/contract.md), including the absolute skill path, allowed files, invariants and acceptance commands.
 - Blind verifier: only the objective, acceptance and worktree path. Never send the builder's answer.
 
+If no rule or user choice settles which skill or agent fits the task, use [Jev](../jev/SKILL.md) to choose among the options.
+
 For shared text, follow [writing](../writing/SKILL.md).
 
 Quality first: spend more tokens when that is what a better verified result needs. Optimize total tokens only among equally good outcomes. Shortness never outweighs a necessary detail, question or check. Judge cost by all tokens per verified result, including context, failed attempts, workers and checks. Remove repetition, not checks. Verify the combined result against the original request and active corrections.
