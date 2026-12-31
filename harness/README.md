@@ -86,7 +86,7 @@ flowchart LR
 | `stop-links` | `stop` | `stop` | `enforce` | Denies stop when an outward change (PR, push, ticket) lacks its URL | Makes every outward change one click to verify |
 | `stop-finish` | `stop` | `stop` | `enforce` | Sends a root session back up to the per-phase send-back cap (5) when work looks unfinished; skips only after `session.wrapup` in this turn, and logs `advise` while a tracked worker is running or a question/approval is pending | Drives work to `wrap_up` (live prod proof) instead of stopping after one nudge |
 | `spawn-model` | `tool.before` | `worker` | `enforce` | Denies `subagent` and `subtask` spawns with no explicit `model` | Stops workers from inheriting expensive default models |
-| `spawn-acceptance` | `tool.before` | `worker` | `enforce` | Denies non-read-only `general` subagent spawns without `ACCEPTANCE:` or numbered `AC-n:` criteria and appends worker rules | Gives every coding worker numbered, verifiable acceptance criteria |
+| `spawn-acceptance` | `tool.before` | `worker` | `enforce` | Requires numbered criteria and a complete, unambiguous `ACCEPTANCE:` block for coding workers | Rejects unclear checks before work starts |
 | `spawn-lane` | `tool.before` | `worker` | `enforce` | Restricts `subagent` and `subtask` spawns from a worker to the cheap lane | Stops nested workers from escalating spend |
 | `round-cap` | `tool.before` | `worker` | `enforce` | Denies a subagent follow-up (`sessionID` set) after 3 `red`/`partial` verify bundles (`infra` excluded) unless `OVERRIDE-ROUND-CAP: <reason>` is in the prompt | Caps runaway verify-repair loops and hands stuck work to Alex |
 | `workstream-cap` | `tool.before` | `worker` | `enforce` | Denies the 9th new `general`/`general-purpose` subagent spawn since the latest `prompt` or `question.answered` row (ignores `sessionID` follow-ups and non-general agents) | Stops unbounded worker fan-out without checking in with Alex |
@@ -128,7 +128,7 @@ Pre-tool hooks fail closed so a missing binary or locked ledger never drops core
 - **`opaque-exec`:** Denies `curl | sh`, `eval`, base64-decoded pipes, and dynamic command substitution that hides the real command from the parser.
 - **Read-only ledger reads (`ledger-write`):** Allows `sqlite3 -readonly -safe ~/.local/state/harness/ledger.db "<query>"` when both flags are present; denies `-init`, `-unsafe-testing`, and any write or non-readonly access.
 - **`local-iac`:** Denies `tofu` and `terraform` commands in local shells.
-- **`long-wait` and `poll-loop`:** Denies foreground `sleep > 60` s, `--watch`, `gh run watch`, `tail -f`, loop sleeps `>= 30` s, and a 3rd polling call within 10 minutes in a root session.
+- **`long-wait` and `poll-loop`:** Denies foreground `sleep > 60` s, `--watch`, `gh run watch`, `tail -f`, loop sleeps `>= 30` s, and a third poll of the same target within 10 minutes in a root session. A denied attempt does not extend that window. `git fetch` distinguishes the checkout, remote and refs. `gh run list` distinguishes the repository, workflow and branch. Changing output flags does not reset the count.
 - **`pr-body`:** Denies `gh pr create` and `gh pr edit --body*` until `writing/references/pr-description.md` has been read in the session or a structured `--body-file` is provided. Old forward paths such as `coding/references/pr-description.md` do not satisfy the gate.
 
 ## 7. Authority, grants, and approval flows
@@ -187,9 +187,22 @@ On every `list_tools` and `call_tool` request, `liveTools()` resolves `~/.local/
 
 ### Self-evaluation report
 
-`harness_query(report="self_eval")` shows how well the harness finishes work.
-It reports completion rate, turns to completion, cost, hard-evidence success, and weighted tokens per success.
+Use `harness_query(report="self_eval")` to separate proof for a user request from a session wrap-up.
+The `goals` field measures time to proof. `totals` still describes sessions, not user success.
 Use `days` to set the window (1 to 90, default 14) and `limit` for session rows (1 to 200, default 50).
+
+Each eligible user prompt starts a goal. The next user prompt or the report cutoff closes its evidence window.
+Internal notices do not split a goal. Trials under `.agents/skill-workspace` stay in session totals but not goal counts.
+
+| Field in `goals` | Meaning |
+|---|---|
+| `started` | User prompts in eligible sessions, including requests without proof |
+| `successes` | Goals with verified or merged evidence in their own window |
+| `failed`, `unknown` | Negative evidence, or not enough evidence to decide |
+| `median_ms`, `p90_ms` | Time from the prompt to the first valid proof for successful goals, or `null` if none succeeded |
+
+These are estimates. A correction can look like a new goal. A merge or verifier answer does not prove that the user received the result.
+Read the time numbers with `failed` and `unknown`. A short time among successes can hide many unfinished goals.
 
 ```mermaid
 flowchart LR
@@ -207,9 +220,9 @@ What counts:
 - A session must be a top-level session started in the window. It must have at least one prompt and one tool call. Root sessions under `/tmp`, `/private/tmp`, `/var/folders`, and `/private/var` and spawned subagent sessions are skipped.
 - A session is complete when it called `wrap_up`. A wrap-up is never success evidence by itself.
 - `evidence` on each session row is `verified`, `merged`, `failed`, or `unknown`:
-  - `verified`: the last bundle is green and has at least one rerun command, and the latest verifier `VERDICT:` line (`PASS` or `FAIL`, optionally bold, after any preamble) from the verifier child session (`session_part` text in `opencode.db`) is `PASS` after the bundle. An echoed template (`VERDICT: PASS | FAIL`, `PASS/FAIL`, `PASS or FAIL`) is not a verdict. Only the newest verifier verdict per session is read, so a PASS from one lane can hide an unfixed FAIL from another.
+  - `verified`: the last bundle is green with at least one rerun command. A verifier child must then answer `VERDICT: PASS` in an assistant message. The report ignores user text, blockquotes, fenced code and verdict templates. The newest verdict wins, so a later pass can still hide a failure in another lane. Without the OpenCode database there is no verifier or token evidence.
   - `merged`: a `command.done` row for a `gh pr merge` command reports exit 0 with state `MERGED` (or no state, except `--auto`, `--disable-auto`, and `--help` count only with a recorded `MERGED` state). A queued auto-merge or a failed command is not a success.
-  - `failed`: the last bundle is not green (`red`, `partial`, or `infra`), or the latest verifier verdict is `FAIL` with no later `PASS`.
+  - `failed`: the last non-infrastructure bundle is not green, or the latest verifier verdict is `FAIL`. An `infra` bundle cannot prove or disprove a goal.
   - Between a merged PR and a failure, the newest evidence wins: a failure newer than the merge is `failed`, and a merge at or after the failure is `merged`.
   - `unknown`: no proof or only half of it (wrap-up only, green bundle with no rerun command, no verifier PASS after the bundle, or a PASS before the bundle).
 - `totals.successes` counts `verified` plus `merged` session rows. `by_day` and `by_tool` buckets carry the same `successes`, `weighted_tokens`, and `weighted_per_success`.
@@ -269,6 +282,27 @@ How it works:
 - **Waker delivery (`harness/src/waker/deliver.ts`):** Wakes OpenCode sessions via `opencode api post /api/session/<id>/synthetic` (`delivery: "steer"`, 10 s timeout). For Claude Code sessions (which lack a wake API), appends to `~/.local/state/harness/inbox/<session>.txt`, which `takeInbox()` injects on the next `prompt` or `session.start`.
 
 ## 11. Verification, wrap-up, and process/resource control
+
+### Worker checks and checkout identity
+
+Give each coding worker an absolute `WORKTREE:` path. Register the checkout with `worktree_new` first.
+The harness matches a reply by parent, agent, registered worktree and checks, not by arrival order.
+Two unregistered directories have no distinct worktree IDs.
+
+Use one mapping per line. Put the full shell command in backticks. Write expected output after `-> expected`.
+
+```text
+AC-1: Worker replies keep their checkout.
+AC-2: Each user prompt has its own proof window.
+ACCEPTANCE:
+- AC-1 -> `cd harness && bun test tests/worker-pending.test.ts` -> expected 0 failures
+- AC-2 -> `cd harness && bun test tests/self-eval-evidence.test.ts` -> expected 0 failures
+```
+
+`harness/src/policies/acceptance.ts` reads the checks for both `spawn.ts` and `worker.ts`.
+Blank lines do not end the list. `HARNESS-CONTRACT` ends it. Plain command lists still work.
+If you map checks by number, map every declared criterion. Do not put a second command in the result field.
+An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in a `general` task.
 
 - **All subagents tracked (`workers`, `harness/src/policies/worker.ts`, `harness/src/policies/staleworker.ts`):** Every new subagent spawn (`general`, `verifier`, `scout`, `explore`, `babysitter`, `test-writer`, read-only prompts) records a `workers` row with `workers.agent` (migration `019_worker_agent.sql`) and binds its background `worker_session_id`. That gives every subagent the shared worker lifecycle guards: `stale-worker` idle nudges and abort, focus/no-write nudges, `poll-loop` worker exemption, parent `session.end` process cleanup, `wrap_up` live-worker checks, and `worker-runtime` wall-clock nudges (once at 15 min to the worker: `"You have run 15 min. Finish: report what you have, say what is left."`; once at 30 min to the parent with worker ID, agent, model, and elapsed minutes). Code-change contract rules stay `general`-only (and non-read-only): `spawn-acceptance` deny and `HARNESS-CONTRACT` append (`spawn.ts`), worker `inject-coding` (`inject.ts`), git/test-hash baseline capture, and detached `verify` (`startVerify` / `verifyFinishedWorker` in `worker.ts`).
 - **`verify` (`harness/src/proof/verify.ts`):** Resolves the default base from `origin/main` (fallback `origin/HEAD` / `origin/master`), and falls back to that merge-base (`effective_base_sha`) when a recorded base is missing from the repo. Reuses the worktree's provisioned dependencies (`node_modules` at any depth, `.venv*`, and their bin dirs on `PATH`) for the exact commit being verified. Checks test file hashes against base to flag tampered tests unless exact paths are declared under `TESTS-CHANGED:`. Takes the `docs only` green shortcut for `.md`-only diffs only when no acceptance commands are given; when commands are given, it runs them. Runs each acceptance command with a 10-minute timeout, rejects trivial commands (`true`, `echo`) or modified runner configs as `partial`, classifies failures as `infra` (not `red`, never `green`) when every failing command fails only due to a missing tool or module in the verify environment, and stores a digest-checked `bundle` row. When a green verdict has a base commit and a changed non-doc, non-test file, it also runs the caller's non-trivial acceptance commands on a detached `base` worktree (changed tests copied from head, total cap 120 s, `HARNESS_BASE_CHECK_TIMEOUT_MS` overrides the cap for tests); if every one also passes on base, it adds an `old-code check: all N acceptance command(s) also pass...` warning to `known_gaps` and records `did.base_check` (`passes`, `discriminates`, `timeout`, `error`, or `skipped`), never blocking green.
@@ -334,6 +368,11 @@ Verify: `cd harness && bun test tests/verify-base.test.ts tests/worker-pending.t
 `harness-serve` binds `127.0.0.1:4317` (default `4316` on macOS) and redirects `127.0.0.1` to `localhost` so WebAuthn passkeys work.
 When `harness-tls` has issued a `mkcert` cert under `~/.config/harness/tls/`, the server runs HTTPS.
 The UI (`harness/ui/app/` and `harness/ui/office/`) streams snapshots over SSE (`/api/events`) and exposes authenticated read/action endpoints (`/api/snapshot`, `/api/journal`, `/api/approvals`, `/api/action/<name>`). Working views: Inbox, Approvals (`#/approvals` — read-only history of approved, declined, and auto-approved decisions with reasons), Sessions, Worktrees, Proof bundles, Rules, Journal, Changes, Jobs, and Machine. High-risk actions require a fresh passkey tap.
+
+PR watches record failed notices in `watches.last_state` separately from the last PR state.
+The waker retries pending notices before it reads GitHub, even after a merge or close.
+It waits at least a minute between retry batches and stops on acknowledgment or watch expiry (24 hours from creation).
+An acknowledged notice does not repeat. A new head that fails the same check gets a new notice.
 
 `startJobs()` (`harness/src/jobs/jobs.ts`) runs 12 built-in cron jobs (local timezone) and polls every 10 s for `job_run_now` requests and missed-schedule catch-up:
 

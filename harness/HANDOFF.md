@@ -1,6 +1,26 @@
 # HANDOFF: harness
 
-Updated: 2026-12-30, pr-body gate requires writing/references/pr-description.md
+Updated: 2026-12-31 10:57 CST, HEAD [346c2bc](https://github.com/acastro2/setup/commit/346c2bc669e0170cc5245b1627eebea84a2fb8bf) (completion checks)
+
+## 2026-12-31: Keep verification, notifications and goal proof separate
+
+Worker checks now stay with the registered checkout. The harness rejects unclear mappings before dispatch.
+PR watches retry failed notices. The poll limit counts calls to the same target, not the calls it denied.
+`harness_query(report="self_eval")` reports `goals` separately from session totals. A wrap-up alone proves neither delivery nor success.
+
+Run from `harness/` after `bun install --frozen-lockfile`:
+
+```sh
+bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-loop.test.ts tests/self-eval-evidence.test.ts
+```
+
+Expected: 36 pass, 0 fail. Use synthetic inputs. Never replay recorded user commands against a real checkout.
+In the offline replay, 28 of 28 cases ran both required checks and returned the right verdict, up from 12 of 28.
+None of 25 reversed launch pairs switched checkouts. All 25 switched on `154865f`.
+These are fixture results, not a measured change in user task completion.
+
+After an approved apply, compare `readlink ~/.local/state/harness/current` with the approved SHA.
+Check that `goals.started` equals `successes + failed + unknown`. See [the report rules](README.md#self-evaluation-report).
 
 ## 2026-12-30: pr-body gate requires `writing/references/pr-description.md` (`writing-skill`)
 

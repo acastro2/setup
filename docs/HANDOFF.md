@@ -1,6 +1,10 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 04:57 CST, HEAD [0f18a61](https://github.com/acastro2/setup/commit/0f18a618e349088538d8beb4dea0f99a09bac689) (video checks, phone captions and shot reuse)
+Updated: 2026-12-31 10:57 CST, HEAD [346c2bc](https://github.com/acastro2/setup/commit/346c2bc669e0170cc5245b1627eebea84a2fb8bf) (harness completion checks)
+
+## Harness completion checks (2026-12-31)
+
+The [harness handoff](../harness/HANDOFF.md) lists the checks for worker commands, checkout identity, PR notices, polling and user goals. The four affected test files passed 36 cases. These checks do not measure how many tasks users finish.
 
 ## Skill tooling at repo root (2026-12-31)
 
