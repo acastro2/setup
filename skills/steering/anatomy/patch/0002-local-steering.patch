@@ -1,0 +1,15 @@
+diff --git a/SKILL.md b/SKILL.md
+index 36f22e4..5aebe70 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -54,1 +54,10 @@ The fix for both is the same: a recognisable machine, built from many small, pre
++## Local steering
++
++These rules take precedence over conflicting later defaults in this file.
++
++- Styling follows `/visual-design`: load it directly for visuals. Respect explicit brand choices, then the project's existing brand, components and tokens before the Ops Console fallback; keep the existing product identity when redesigning unless asked to rebrand, while the object idea, detail and audit stay anatomy's.
++- Shared captions and publication text follow `/writing`; load `/writing` only for shared text. Load `/coding` before editing code.
++- Generate images, upload, or publish to the Anatomy gallery only when requested, with explicit consent each time.
++- `anatomy` is for crafted isometric figures, not plain relationship diagrams or chat diagrams: those stay in the host or go to `/diagrams`. On direct use, load only the applicable missing skill once; never ask the user which skill to load and never call back the skill that routed here.
++
+ ## Workflow

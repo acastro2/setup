@@ -1,0 +1,16 @@
+diff --git a/SKILL.md b/SKILL.md
+index ec04327..0102c9b 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -16,1 +16,11 @@ For a native diagram of a real codebase, read [Repository authoring](references/
++## Local steering
++
++These rules take precedence over conflicting later defaults in this file.
++
++- Styling follows `/visual-design`: load it directly for visuals before styling. Respect explicit brand choices, then the existing brand, components and design tokens, before the Ops Console fallback. For relationship diagrams, `/diagrams` owns facts and structure and archify renders and validates the interactive output. On a direct call, load the missing `/diagrams` once; never ask the user which skill to load and never call back the skill that routed here.
++- Plain chat diagrams stay a Mermaid or ASCII block in the host; use archify only for a requested structured artifact or validated `candidate.json` output, not to turn a chat reply into HTML. Preserve host defaults.
++- Code Analysis alone is investigation, not a visual job: do not load `/visual-design` or restyle its workbench.
++- Shared prose the user shares (Explainer copy, captions) follows `/writing`; load `/writing` only for shared text. Load `/coding` before editing code.
++- Generate images, upload files or publish only when requested, with explicit consent each time. Keep the CLI, direct commands and Explainer offer rules unchanged.
++
+ ## Choose the artifact

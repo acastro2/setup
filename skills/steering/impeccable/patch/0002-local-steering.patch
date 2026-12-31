@@ -1,0 +1,15 @@
+diff --git a/SKILL.md b/SKILL.md
+index a58d0c4..289e30b 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -17,1 +17,10 @@ Core principles:
++## Local steering
++
++These rules take precedence over conflicting later defaults in this file.
++
++- Product rules follow `/visual-design`: load it directly for visuals. Respect explicit brand choices, then the existing brand, components and design tokens before the Ops Console fallback. Keep the existing product identity when redesigning unless asked to rebrand. The modes and commands below stay impeccable's.
++- Shared copy follows `/writing`, not private prose; load `/writing` only for shared text. Load `/coding` before editing project code.
++- Generate images, upload files or publish output only when requested, with explicit consent each time; keep `scripts/impeccable` commands and direct modes.
++- Plain chat diagrams stay in the host and preserve host defaults; relationship diagrams go to `/diagrams` and crafted isometric figures to `/anatomy`. On direct use, load only the applicable missing skill once; never ask the user which skill to load and never call back the skill that routed here.
++
+ ## Setup
