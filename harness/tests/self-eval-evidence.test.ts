@@ -356,6 +356,7 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
     const quotes = {
       lazy: `> The worker wrote:\nVERDICT: ${verdict}\n\nI have not verified this.`,
       span: `The worker wrote \`\nVERDICT: ${verdict}\n\` and I cannot confirm it.`,
+      list: `- > Earlier answer:\n  VERDICT: ${verdict}\n\nI did not verify it.`,
     }
     for (const [shape, answer] of Object.entries(quotes)) {
       root(`s_${shape}_${verdict}`)
@@ -371,10 +372,12 @@ test("Given a verifier PASS that is only quoted or only in the user brief, When 
     s_user_only: "unknown",
     s_lazy_PASS: "unknown",
     s_span_PASS: "unknown",
+    s_list_PASS: "unknown",
     s_lazy_FAIL: "unknown",
     s_span_FAIL: "unknown",
+    s_list_FAIL: "unknown",
   })
-  expect(r.goals).toEqual(goals(7, 0, 7, 0, null))
+  expect(r.goals).toEqual(goals(9, 0, 9, 0, null))
 })
 
 test("Given a final verifier answer in three text parts, When the report runs, Then only a verdict outside the code fence counts", () => {
