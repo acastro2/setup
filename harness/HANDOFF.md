@@ -1,6 +1,6 @@
 # HANDOFF: harness
 
-Updated: 2026-12-31 11:21 CST, HEAD [4be4458](https://github.com/acastro2/setup/commit/4be445837954dac56cdef509086fdbfa6b822ec1) (worker checks and verifier evidence)
+Updated: 2026-12-31 11:32 CST, HEAD [34128ed](https://github.com/acastro2/setup/commit/34128edf2aaec3cfe33385beb5b98a3cb0bed554) (worker check results)
 
 ## 2026-12-31: Keep verification, notifications and goal proof separate
 
@@ -14,7 +14,7 @@ Run from `harness/` after `bun install --frozen-lockfile`:
 bun test tests/worker-pending.test.ts tests/waker-next-step.test.ts tests/poll-loop.test.ts tests/self-eval-evidence.test.ts
 ```
 
-Expected: 0 fail. An exit status alone must never count as a check.
+Expected: 0 fail. Neither `exit 0;` nor an expected result can replace a check.
 The harness must keep a quoted shell group as one check and reject competing checks.
 Quoted verdicts must not count, even when one message stores the quote in several parts.
 The third fetch in one checkout must hit the limit even if the command switches from `cd` to `git -C`.

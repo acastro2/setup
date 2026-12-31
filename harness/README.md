@@ -291,7 +291,8 @@ The harness matches a reply by parent, agent, registered worktree and checks, no
 Two unregistered directories have no distinct worktree IDs.
 
 Use one mapping per line. Put the full shell command in backticks. Write expected output after `-> expected`.
-For example, `exit status 0` describes a result. It cannot replace the command.
+Use a short result such as `0 failures` or `exit status 0`. A check must do more than `exit 0;`.
+Keep shell operators inside the command. For example, write `test -f result || exit 1` as one check.
 
 ```text
 AC-1: Worker replies keep their checkout.
