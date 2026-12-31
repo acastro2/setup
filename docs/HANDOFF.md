@@ -1,10 +1,20 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, base [89d2ecc](https://github.com/acastro2/setup/commit/89d2eccaf6f7c21aead4234c898c89b3bef625d9) (short host guides, targeted skill triggers, shared decision wording)
+Updated: 2026-12-31, base [0b41ee8](https://github.com/acastro2/setup/commit/0b41ee80bdf724d88758ad7f88eba2abe000f3f6)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: both host guides are shorter and point to `prompting` for scout commands/input and `procedures` for repeat mechanics. Skill descriptions and handoffs route targeted tasks, shared decision wording uses the host decision tool, and `skills/upstream-steering/cad/patch/0001-local-edits.patch` adds the `fea` and `robot-simulation` routing. This is a local checkout change; run `./bin/setup-apply` after merge and check installed skills in a fresh session.
+State: the full migration is open. The [worker checks](https://github.com/acastro2/setup/commit/89d2eccaf6f7c21aead4234c898c89b3bef625d9) and [first guide cleanup](https://github.com/acastro2/setup/commit/fa7eaa3afb6dbca074818fa0d7c25d3a23d92177) are live. Both installed guides and all 34 managed skills per client matched the checkout. A real OpenCode worker used the configured model. Both clients credited `coding` after the call succeeded.
+
+The shared worker example still needs a host check. With the right role or model, the installed OpenCode harness rejected the example without the contract footer. Claude added it. Neither host rejected a missing `SKILL:` line when the footer was present. Keep the explicit instruction to read `coding`.
+
+Next:
+
+1. Account for each rule in `clients/opencode/AGENTS.md`, `clients/claude/CLAUDE.md`, the managed skills and `harness/src/`. Record its owner, any necessary host difference and how to check it. Keep research notes private.
+2. Keep decisions, permissions, first steps and host bindings in the guides. Move procedures to skills and checks the tools can prove to the harness. Both guides repeat `skills/visual-design/SKILL.md:37`. `skills/coding/SKILL.md:70` assigns tests to the orchestrator, but both guides assign them to `test-writer`. Keep advisory checks advisory. Preserve approvals and privacy rules.
+3. Check the full path in both installed clients, including missing inputs, failed calls, workers and compaction. Show what each host loaded and what the harness allowed, advised or denied. Check `readlink ~/.local/state/harness/current` before applying changes so you do not replace a newer release.
+
+Running processes for this work: none.
 
 Check from the repo root:
 
