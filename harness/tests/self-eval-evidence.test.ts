@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { homedir } from "node:os"
 import { join } from "node:path"
 import { selfEval } from "../src/eval/self.ts"
 import { digestOf } from "../src/ledger/integrity.ts"
@@ -93,10 +94,14 @@ function assistant(session: string, at: number, t: Partial<Tokens>, finish = "st
 
 // --- ledger side ---
 
+const prompt = (session: string, at: number, text: string) =>
+  append(db, { session_id: session, time: at, event: "prompt", prompt_text: text })
+
 // A root session the report counts: one prompt and one tool call.
-function root(id: string, cwd = CWD): void {
+function root(id: string, cwd = CWD, text = "fix the login bug"): void {
   upsertSession(db, { id, tool: "opencode", cwd })
-  append(db, { session_id: id, time: T0, event: "prompt", prompt_text: "fix the login bug" })
+  db.query("update sessions set started_at = ? where id = ?").run(T0, id)
+  prompt(id, T0, text)
   append(db, { session_id: id, time: T0, event: "tool.before", data: { tool: "shell" } })
   ocSession(id, null, "build", T0, cwd)
 }
@@ -167,18 +172,22 @@ function verifier(parent: string, at: number, answer: string): void {
   message(child, "idle", at + 3000, { time: { created: at + 3000 }, outcome: "succeeded" })
 }
 
-function ghMerge(session: string, result: "MERGED" | "QUEUED/auto-merge enabled, not merged yet" | "failed"): void {
+function ghMerge(
+  session: string,
+  result: "MERGED" | "QUEUED/auto-merge enabled, not merged yet" | "failed",
+  time?: number,
+): void {
   const argv = ["gh", "pr", "merge", "41", "-R", "org/repo", "--squash"]
   const data = { command: argv.join(" "), argv, output: "", account: "default" }
   if (result === "failed") {
-    append(db, { session_id: session, event: "command.failed", outcome: "deny", data: { ...data, code: 1 } })
+    append(db, { session_id: session, time, event: "command.failed", outcome: "deny", data: { ...data, code: 1 } })
   } else {
     const done = { ...data, code: 0, state: result }
-    append(db, { session_id: session, event: "command.done", outcome: "allow", data: done })
+    append(db, { session_id: session, time, event: "command.done", outcome: "allow", data: done })
   }
 }
 
-const report = () => selfEval(db, { days: 14, limit: 200 }, Date.now() + MIN) as any
+const report = (now = Date.now() + MIN) => selfEval(db, { days: 14, limit: 200 }, now) as any
 const evidence = (r: any) => Object.fromEntries(r.sessions.map((s: any) => [s.session, s.evidence]))
 
 // --- R1 ---
@@ -304,4 +313,131 @@ test("Given root sessions under temp folders, Then they are left out of the rows
   const r = report()
   expect(r.sessions.map((s: any) => s.session)).toEqual(["s_real"])
   expect(r.totals.weighted_tokens).toBeCloseTo(7, 3)
+})
+
+// --- R4: one user prompt is one goal, proven only by its own evidence, as of the report's `until` ---
+
+const goals = (started: number, successes: number, unknown: number, failed: number, ms: number | null) => ({
+  started,
+  successes,
+  unknown,
+  failed,
+  median_ms: ms,
+  p90_ms: ms,
+})
+
+test("Given a verifier PASS that is only quoted or only in the user brief, When the report runs, Then it proves nothing", () => {
+  root("s_blockquote")
+  bundle("s_blockquote", "green", T0 + MIN)
+  verifier("s_blockquote", T0 + 2 * MIN, "I ran nothing. The worker wrote:\n\n> VERDICT: PASS")
+
+  root("s_fenced")
+  bundle("s_fenced", "green", T0 + MIN)
+  verifier("s_fenced", T0 + 2 * MIN, "I ran nothing. The requested shape is:\n```\nVERDICT: PASS\n```")
+
+  root("s_user_only")
+  bundle("s_user_only", "green", T0 + MIN)
+  append(db, { session_id: "s_user_only", time: T0 + 2 * MIN, event: "verifier.spawned", data: { agent: "verifier" } })
+  ocSession("s_user_only_child", "s_user_only", "verifier", T0 + 2 * MIN)
+  const brief = message("s_user_only_child", "user", T0 + 2 * MIN, { time: { created: T0 + 2 * MIN }, text: PASS })
+  oc.query("insert into session_part values(?,?,?,?,?,?,?,?)").run(
+    brief,
+    "s_user_only_child",
+    0,
+    "text",
+    "",
+    T0 + 2 * MIN,
+    T0 + 2 * MIN,
+    JSON.stringify({ type: "text", text: PASS }),
+  )
+  assistant("s_user_only_child", T0 + 3 * MIN, {}, "tool-calls", "Still running the probes.")
+
+  const r = report()
+  expect(evidence(r)).toEqual({ s_blockquote: "unknown", s_fenced: "unknown", s_user_only: "unknown" })
+  expect(r.goals).toEqual(goals(3, 0, 3, 0, null))
+})
+
+test("Given a plain verifier PASS and a plain FAIL, When the report runs, Then one goal succeeds and one fails", () => {
+  root("s_pass")
+  bundle("s_pass", "green", T0 + MIN)
+  verifier("s_pass", T0 + 2 * MIN, PASS) // the verdict text lands 2000 ms after the child starts
+
+  root("s_fail")
+  bundle("s_fail", "green", T0 + MIN)
+  verifier("s_fail", T0 + 2 * MIN, FAIL)
+
+  const r = report()
+  expect(evidence(r)).toEqual({ s_pass: "verified", s_fail: "failed" })
+  expect(r.goals).toEqual(goals(2, 1, 0, 1, 2 * MIN + 2000))
+})
+
+test("Given a proven goal and a later prompt with only a wrap-up, When the report runs, Then the first stays proven, timed to its first proof, and the second is unknown", () => {
+  root("s_reopened")
+  ghMerge("s_reopened", "MERGED", T0 + 4 * MIN)
+  ghMerge("s_reopened", "MERGED", T0 + 6 * MIN)
+  prompt("s_reopened", T0 + 10 * MIN, "now fix the logout bug")
+  wrapUp("s_reopened") // at T0 + 30 min
+
+  const r = report()
+  expect(r.goals).toEqual(goals(2, 1, 1, 0, 4 * MIN))
+  expect(r.totals).toMatchObject({ sessions: 1, completed: 1, successes: 1 })
+})
+
+test("Given a green bundle and PASS for the first goal, When only a new PASS follows the second prompt, Then the second goal is unknown", () => {
+  root("s_reverified")
+  bundle("s_reverified", "green", T0 + MIN)
+  verifier("s_reverified", T0 + 2 * MIN, PASS)
+  prompt("s_reverified", T0 + 10 * MIN, "now fix the logout bug")
+  verifier("s_reverified", T0 + 12 * MIN, PASS)
+
+  expect(report().goals).toEqual(goals(2, 1, 1, 0, 2 * MIN + 2000))
+})
+
+test("Given rows dated after until, When the report runs, Then they neither prove, fail, complete nor start a goal", () => {
+  root("s_late_merge")
+  ghMerge("s_late_merge", "MERGED", T0 + 6 * MIN)
+
+  root("s_late_pass")
+  bundle("s_late_pass", "green", T0 + MIN)
+  verifier("s_late_pass", T0 + 6 * MIN, PASS)
+
+  root("s_late_fail")
+  bundle("s_late_fail", "green", T0 + MIN)
+  verifier("s_late_fail", T0 + 2 * MIN, PASS)
+  verifier("s_late_fail", T0 + 6 * MIN, FAIL)
+
+  root("s_late_wrap")
+  wrapUp("s_late_wrap") // at T0 + 30 min
+
+  root("s_late_prompt")
+  ghMerge("s_late_prompt", "MERGED", T0 + 2 * MIN + 2000)
+  prompt("s_late_prompt", T0 + 6 * MIN, "now fix the logout bug")
+
+  const r = report(T0 + 5 * MIN)
+  expect(evidence(r)).toEqual({
+    s_late_merge: "unknown",
+    s_late_pass: "unknown",
+    s_late_fail: "verified",
+    s_late_wrap: "unknown",
+    s_late_prompt: "merged",
+  })
+  expect(r.totals.completed).toBe(0)
+  expect(r.goals).toEqual(goals(5, 2, 3, 0, 2 * MIN + 2000))
+})
+
+test("Given internal notices, a subagent brief and a skill-workspace run, When the report runs, Then only the user's prompt is a goal, timed from that prompt", () => {
+  root("s_user")
+  prompt("s_user", T0 + 2 * MIN, "<background-result id=\"job_1\">done</background-result>")
+  ghMerge("s_user", "MERGED", T0 + 4 * MIN)
+  prompt("s_user", T0 + 5 * MIN, "Harness verified worker ses_1: green")
+  prompt("s_user", T0 + 6 * MIN, "State restored after compaction: 1 open todo")
+  prompt("s_user", T0 + 7 * MIN, "<system-reminder>continue</system-reminder>")
+
+  root("s_brief", CWD, "OBJECTIVE: fix the login bug")
+  ghMerge("s_brief", "MERGED", T0 + MIN)
+
+  root("s_eval", join(process.env.HOME || homedir(), ".agents/skill-workspace/testing/evals/run-1"))
+  ghMerge("s_eval", "MERGED", T0 + MIN)
+
+  expect(report().goals).toEqual(goals(1, 1, 0, 0, 4 * MIN))
 })
