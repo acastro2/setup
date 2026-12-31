@@ -29,7 +29,7 @@ const steps: Record<string, () => void> = {
   "bash-n": () =>
     run("bash", [
       "-c",
-      "bash -n bin/* clients/claude/hooks/run scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh",
+      "bash -n bin/* clients/claude/hooks/run scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh",
     ]),
   shellcheck: () =>
     run("bash", [

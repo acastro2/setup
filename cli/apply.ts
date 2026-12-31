@@ -280,7 +280,7 @@ export function runApply(args: string[]): number {
       }
     }
 
-    const buildScript = path.join(repoDir, "skills/scripts/skills_build.ts");
+    const buildScript = path.join(repoDir, "scripts/skills_build.ts");
     if (!dryRun && existsSync(buildScript)) {
       const build = Bun.spawnSync([process.execPath, buildScript], {
         cwd: repoDir,

@@ -1,13 +1,14 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import path from "node:path";
 
-const repo = path.resolve(import.meta.dir, "..");
+const root = path.resolve(import.meta.dir, "..");
+const repo = path.join(root, "skills");
 const dest = path.join(process.env.HOME ?? "", ".claude/skills");
 if (lstatSync(dest, { throwIfNoEntry: false })?.isSymbolicLink()) {
   process.stderr.write(`${dest} is still a symlink to the whole folder; remove it first (unlink "${dest}").\n`);
   process.exit(1);
 }
-const buildScript = path.join(repo, "scripts/skills_build.ts");
+const buildScript = path.join(root, "scripts/skills_build.ts");
 if (existsSync(buildScript)) {
   const build = Bun.spawnSync([process.execPath, buildScript], { cwd: repo, stdout: "inherit", stderr: "inherit" });
   if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);

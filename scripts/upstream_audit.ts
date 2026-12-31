@@ -1,15 +1,15 @@
 /**
  * Compare every upstream-copied skill with its upstream. Read-only; needs `gh` signed in.
  *
- *   bun skills/scripts/upstream_audit.ts               # one line per skill
- *   bun skills/scripts/upstream_audit.ts --detail      # plus commits since, SKILL.md diff
- *   bun skills/scripts/upstream_audit.ts archify peekaboo --json
+ *   bun scripts/upstream_audit.ts               # one line per skill
+ *   bun scripts/upstream_audit.ts --detail      # plus commits since, SKILL.md diff
+ *   bun scripts/upstream_audit.ts archify peekaboo --json
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import { pyCmp, splitLines } from "../skillcheck/text";
+import { pyCmp, splitLines } from "./skillcheck/text";
 
-const ROOT = path.resolve(import.meta.dir, "..");
+const ROOT = path.resolve(import.meta.dir, "..", "skills");
 const PROG = path.basename(import.meta.filename);
 const USAGE = `usage: ${PROG} [-h] [--detail] [--json] [skills ...]`;
 const HELP = `${USAGE}

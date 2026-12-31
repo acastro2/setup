@@ -105,7 +105,7 @@ The bundle carries:
 - per-entry SHA-256 and a payload SHA-256.
 
 It leaves out ignored files, hooks, git config credentials, unmerged index
-entries (fail closed). Pack carries gitlink entries and `.gitmodules` but not submodule working trees; run `bun skills/scripts/skills_build.ts` in the destination. Pack and unpack reject absolute
+entries (fail closed). Pack carries gitlink entries and `.gitmodules` but not submodule working trees; run `bun scripts/skills_build.ts` in the destination. Pack and unpack reject absolute
 paths, `..`, backslashes, control characters, `.git` members, file/symlink
 prefix conflicts, and escaping symlink targets. A secret-looking path (`.env`,
 keys, `.netrc`, `.npmrc`, credential/secret files, `.ssh`, `.gnupg`, `.aws`,

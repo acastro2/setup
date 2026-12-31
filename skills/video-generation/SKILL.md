@@ -1,9 +1,9 @@
 ---
-name: builder-demo
+name: video-generation
 description: Write a Builder Hub demo video as one demo.json shot list, generate Ops Console series intro/outro motion bumpers with bumper.mjs and per-step 5s Gemini Omni clips with native audio pinned by real browse UI screenshots (or record locally with browse), and render a branded MP4 with render.mjs. Use when asked for a demo, walkthrough, promo, or feature video of Builder Hub or another internal tool.
 ---
 
-# Builder demo
+# Video generation
 
 Write each demo as one `demo.json` shot list in playback order. Every scene is a static
 SVG `card`, a 5-second Gemini Omni clip (bumper or UI step) pinned with `start` and `end`
@@ -46,10 +46,10 @@ flat: no gradients, no blurred shadows, only 3px or pill radii.
 1. **Generate paired start and end PNGs** with `bumper.mjs`:
 
    ```bash
-   node ~/.agents/skills/builder-demo/bin/bumper.mjs --kind intro \
+   node ~/.agents/skills/video-generation/bin/bumper.mjs --kind intro \
      --eyebrow "BUILDER TOOLS SERIES // EP. 01" --title "Builder Hub" \
      --sub "One endpoint for every engineering system" --out-dir frames
-   node ~/.agents/skills/builder-demo/bin/bumper.mjs --kind outro --out-dir frames
+   node ~/.agents/skills/video-generation/bin/bumper.mjs --kind outro --out-dir frames
    ```
 
    `--kind intro` defaults to `BUILDER TOOLS SERIES // EP. 01`; `--kind outro` defaults to
@@ -138,7 +138,7 @@ live"), not clicks ("Clicked Save").
 ## Render it
 
 ```bash
-node ~/.agents/skills/builder-demo/bin/render.mjs demo.json
+node ~/.agents/skills/video-generation/bin/render.mjs demo.json
 # writes out/<demo>.mp4, out/<demo>-poster.png, out/scenes/*.mp4
 ```
 

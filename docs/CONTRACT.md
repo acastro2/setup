@@ -152,11 +152,11 @@ git add -N .
 bun cli/setup.ts leak-check
 bun cli/setup.ts lang-check
 bun cli/config-audit.ts
-bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh skills/scripts/*.sh
+bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
 shellcheck bin/* scripts/*.sh
 mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online
 (cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test)
-(cd skills && ./scripts/check.sh)
+./scripts/check.sh
 bun cli/skill-scan.ts
 ```
 

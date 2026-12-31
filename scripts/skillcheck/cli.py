@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .core import RULES, check_repo, check_skill, discover_skills
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2] / "skills"
 
 
 def main(argv: list[str] | None = None, root: Path = REPO_ROOT) -> int:

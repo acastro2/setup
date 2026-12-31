@@ -112,7 +112,7 @@ Slack canvases and files, channel history without Alex in it, the `with:` search
 ## Acceptance
 
 - `uv run --with pytest python -m pytest gather/tests bard/tests -q` passes.
-- `uv run --with pyyaml python -m skillcheck` → PASS.
+- `PYTHONPATH=scripts uv run --with pyyaml python -m skillcheck` → PASS.
 - Live: `python3 gather/scripts/gather.py run --sources slack --since 1d --root <tmp>` →
   `slack: fetched ...`, raw files whose `content` equals the tool output, and no session left in
   opencode.db with directory `<tmp>/run-opencode`.

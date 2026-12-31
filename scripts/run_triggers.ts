@@ -1,16 +1,16 @@
 /**
  * Trigger evals for any skill in this repo, under the repo safe-run rules.
  *
- *   bun skills/scripts/run_triggers.ts --skill <name> <out-dir> [--runs 2] [--indices 0,6] [--workers 8] [--rescore]
+ *   bun scripts/run_triggers.ts --skill <name> <out-dir> [--runs 2] [--indices 0,6] [--workers 8] [--rescore]
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { pyCmp, splitLines } from "../skillcheck/text";
+import { pyCmp, splitLines } from "./skillcheck/text";
 
-const REPO = path.resolve(import.meta.dir, "..");
+const REPO = path.resolve(import.meta.dir, "..", "skills");
 const PROG = path.basename(import.meta.filename);
 // No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 const MODEL = process.env.ANTHROPIC_MODEL ?? null;

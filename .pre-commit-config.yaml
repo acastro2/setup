@@ -1,6 +1,7 @@
 files: |
   (?x)^(
-    skills/|upstreams\.json$|\.pre-commit-config\.yaml$|
+    skills/|scripts/(check\.sh|link_claude_skills\.(sh|ts)|run_triggers\.(py|ts)|skills_build\.ts|tests/test_(skillcheck|validate_skill_graph)\.py|upstream_audit\.(py|ts)|validate_skill_graph\.(py|ts)|skillcheck/[^/]+\.(py|ts))$|
+    upstreams\.json$|\.pre-commit-config\.yaml$|
     docs/(specs/|postmortems/|skills(-maintenance)?\.md$|HANDOFF\.md$)|
     (AGENTS|README|REVIEW)\.md$|LICENSE\.skills$|\.gitignore$
   )
@@ -30,7 +31,7 @@ repos:
     hooks:
       - id: skillcheck
         name: skill prose
-        entry: env PYTHONPATH=skills python -m skillcheck
+        entry: env PYTHONPATH=scripts python -m skillcheck
         language: python
         additional_dependencies: [PyYAML==6.0.3]
         always_run: true

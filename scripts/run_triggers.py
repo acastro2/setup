@@ -17,7 +17,7 @@ is recorded as well, but the verdict is the Skill call. Any tool other than Skil
 """
 import argparse, json, os, pathlib, subprocess, time, uuid, concurrent.futures as cf
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+REPO = pathlib.Path(__file__).resolve().parent.parent / "skills"
 # No pinned model: the host default applies unless ANTHROPIC_MODEL names one.
 MODEL = os.environ.get("ANTHROPIC_MODEL")
 TIMEOUT = 180

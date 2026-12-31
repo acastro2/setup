@@ -1,8 +1,8 @@
 /** Validate every skill in this repository (adapter over `skillcheck/`). */
 import * as path from "node:path";
-import { checkSkill, discoverSkills } from "../skillcheck/index";
+import { checkSkill, discoverSkills } from "./skillcheck/index";
 
-export const REPO_ROOT = path.resolve(import.meta.dir, "..");
+export const REPO_ROOT = path.resolve(import.meta.dir, "..", "skills");
 
 export interface ValidationResult {
   readonly checked: number;

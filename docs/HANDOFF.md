@@ -1,6 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31 00:59 CST, HEAD [7723bcf](https://github.com/acastro2/setup/commit/7723bcf250b6071f315e5b381907ddc956aafeae) (check chat comparisons and delegation)
+Updated: 2026-12-31 01:09 CST, HEAD [d23a7ae](https://github.com/acastro2/setup/commit/d23a7aee9783d3638becfca4719213f4c148b9ce) (move skill tools and rename the video skill)
+
+## Skill tooling at repo root (2026-12-31)
+
+Run skill tools from the repo root. Build first because the checker follows links into `skills/.build/`.
+`bun scripts/skills_build.ts` built 17 skills. `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 --with pytest==9.2.0 python -m pytest -q scripts/tests` passed all 34 tests.
+
+The demo skill is now `skills/video-generation/`. Its `demo.json` format and renderer did not change.
+An isolated `./bin/setup-apply --home <temporary-home> --profile home` linked 36 skills per client. A second run made no changes.
 
 ## Prompting
 
@@ -12,10 +20,10 @@ Compare two supplied records in chat, then try the same task in a fresh session 
 
 ## Skills docs at the setup root (2026-12-31)
 
-State: the old standalone skills docs now live at the setup root. Inventory and provenance: `docs/skills.md`. Detailed rules: `docs/skills-maintenance.md`. This handoff: `docs/HANDOFF.md`. Specs: `docs/specs/`. Postmortems: `docs/postmortems/`. Review rules: root `REVIEW.md`. License for `skills/` only: root `LICENSE.skills`.
-Layout: root `upstreams.json` is the built-skill manifest. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. `skills/scripts/`, `skills/skillcheck/`, `skills/_upstream/`, and `skills/.build/` keep their roles.
+State: the old standalone skills docs now live at the setup root. Inventory and provenance: `docs/skills.md`. Detailed rules: `docs/skills-maintenance.md`. This handoff: `docs/HANDOFF.md`. Specs: `docs/specs/`. Postmortems: `docs/postmortems/`. Review rules: root `REVIEW.md`. License for `skills/` and the moved skill tools listed in `docs/skills.md#license` only: root `LICENSE.skills`.
+Layout: root `upstreams.json` is the built-skill manifest. Local edits live in `skills/upstream-steering/<name>/add/` and `skills/upstream-steering/<name>/patch/`. Root `scripts/` holds the skill tooling (`scripts/skillcheck/` included); `skills/_upstream/` and `skills/.build/` keep their roles.
 The isolated install removed the retired advisor from both clients. A second run made no changes. See the [Skills section](../README.md#skills) for the current counts.
-Local check from the repo root: `bun skills/scripts/skills_build.ts`, then `(cd skills && uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py)`, and root `pre-commit run --all-files` before a commit. CI separately calls `(cd skills && ./scripts/check.sh)` from the repo root; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`.
+Local check from the repo root: `bun scripts/skills_build.ts`, then `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck` or `uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`, and root `pre-commit run --all-files` before a commit. CI separately calls `./scripts/check.sh` from the repo root; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`.
 
 Use `skills/procedures/` for Git as acastro2 and AWS SSO. Do not restore the old skill links.
 The [repeat check](../skills/procedures/references/repeat.md#verify-it) uses a temporary state directory.
@@ -33,8 +41,8 @@ guides for web models, SVG logos, solid checks and one dual-output example.
 Flat 2D-only work stays in `visual-design`; native CAD goes to `cad` and stress to
 `fea`. Never start a print in Bambu Studio.
 
-Check: `(cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck)` and
-`(cd skills && uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py)`. The example
+Check: `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck` and
+`uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`. The example
 in `skills/3d-modeling/SKILL.md` should measure a 4.600 mm hole in a fresh directory.
 
 The [badge check](../skills/3d-modeling/references/worked-example.md) ran in Brave
@@ -52,7 +60,7 @@ Apple Events (`apple-events/guide.md`) apply only when Alex asks for them; cooki
 scope. Neither is a fallback. No local copy of the browse instructions, timer, or submodule.
 
 The retired manual agent-definition skill and Cloudflare CLI skill were removed, including
-`cf-env.sh`. `skills/scripts/check.sh` and both baselines point at the moved browser paths;
+`cf-env.sh`. `scripts/check.sh` and both baselines point at the moved browser paths;
 both upstream audit scripts skip the old browse path. The relay serves the current guide.
 
 The live relay exposed the skill and resource. MCP and CLI each opened and closed
@@ -74,7 +82,7 @@ Both clients loaded the new skills. All 13 Claude prompts passed after the
 Claude also syncs the retired names. Check OpenCode's skill permissions in
 `clients/opencode/opencode.jsonc`, not just the list of registered skills.
 Do not delete Claude's synced files.
-From the repo root, run `bun skills/scripts/skills_build.ts` and then
+From the repo root, run `bun scripts/skills_build.ts` and then
 `bun skills/visual-design/scenes/scripts/build.mjs skills/visual-design/scenes/references/examples.js --audit`.
 Both must exit 0. After sync, check `~/.agents/skills/` and `~/.claude/skills/`
 for both new skills. The four specialists must use the builds under `skills/.build/`.
@@ -92,8 +100,8 @@ Never overwrite a ledger at the new path. Setup does not move private data.
 
 `testing/SKILL.md` routes manual checks, pruning, test design and CI/CD work.
 `coding/SKILL.md` still decides when to add a test. Do not weaken checks to meet a time budget.
-With pinned submodules present, run `bun skills/scripts/skills_build.ts` from the repo root,
-then `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck`.
+With pinned submodules present, run `bun scripts/skills_build.ts` from the repo root,
+then `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`.
 
 For model changes use `clients/opencode/plugins/provider-profile.ts` in the setup repo.
 Check the effective models with `opencode debug agents`. Do not pin models in skills.
@@ -106,7 +114,7 @@ available for `improve-codebase-architecture` too. Broad searches default to 50 
 in bounded batches, then one read-only `smart` synthesis. The host chooses the models.
 Test improvements to the skill offline and ask before applying any change.
 
-Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck research && bash research/tests/test_screen_cmd.sh`.
+Check: `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck skills/research && (cd skills && bash research/tests/test_screen_cmd.sh)`.
 Expect 199 checks to pass. A refused command stops the loop.
 
 ## writing skill fold (2026-12-30)
@@ -115,7 +123,7 @@ Expect 199 checks to pass. A refused command stops the loop.
 
 Keep rules, helpers, templates and tests under `writing/`. Read `writing/references/pr-description.md` itself before a PR. The old `coding/references/` links do not satisfy the PR check.
 
-Check: `cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck && python3 -m unittest discover -s writing/tests`; `git diff --check`.
+Check: `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck && (cd skills && python3 -m unittest discover -s writing/tests)`; `git diff --check`.
 
 Gotchas:
 - Do not recreate old `SKILL.md` files; hiding them with frontmatter does not work on both clients.
@@ -125,21 +133,21 @@ Gotchas:
 
 Why: every Claude Code session start runs `setup-apply`, which rebuilt `skills/.build/` in place. A probe saw all 17 built skills missing for a moment, 5 of them without our patches, and 5 of 6 builds started together exited 1. What: `skills_build.ts` builds in a staging folder, compares each skill with the live copy, and swaps only what changed. A changed skill still has a very short gap between two renames. Also: the worker contract (`skills/coding/references/contract.md`, and the contract rule in both client rule files) has a `SKILL:` line with the path of `coding`; 30 of 30 test workers read it first with the line, 0 of 30 without.
 
-Check: `bun skills/scripts/skills_build.ts` twice; the second run must not change the inode of any folder in `skills/.build/` (`ls -id skills/.build/*`).
+Check: `bun scripts/skills_build.ts` twice; the second run must not change the inode of any folder in `skills/.build/` (`ls -id skills/.build/*`).
 
 Do not build, all tested and killed on 2026-12-29: a `processes` index skill for the one-job skills (right skill in 62 of 96 runs, against 87 with the flat list; agents skipped the index in 38), names only in the Claude Code list (40 of 144, against 72), and a "load every skill this job needs" line (extra skills on 14 of 20 simple jobs, against 3). One short line per skill was safe on Haiku and Sonnet but missed the safety line on DeepSeek (81 of 96, against 87).
 
 ## submodule finish (2026-12-29)
 
-State: branch `submodules-finish`, worktree `~/.worktrees/setup/submodules-finish`. Why: the last hand-made copies move to pinned git submodules plus steering, with built output byte-identical. What: added shallow submodules `skills/_upstream/{anatomy,unslop,peekaboo,archify,impeccable,openai-skills}` (anthropics-skills pin kept); root `upstreams.json` gained optional `exclude` globs (anatomy 24 files, archify 160, unslop 1) and `into` subfolders for `skill-creator` (`vendor/codex`, `vendor/claude`); upstream-steering holds patches (peekaboo, unslop, archify, impeccable security, skill-creator rename and Claude security) and `add/` overrides (LICENSE, PROVENANCE.md, pb-route, skill-creator wrapper); `--recursive` removed from submodule commands, `--checkout --filter=blob:none` added, and `update = none` set on the six new submodules (do not remove either: a plain update downloads 2.6 GB instead of about 190 MB); weekly Dependabot `gitsubmodule` updates added, ignoring `text-to-cad` and `peekaboo` (their pins must match the Mac CLI). `upstream_audit.{ts,py}` kept and reads migrated skills from `skills/.build/`. Check: `bun skills/scripts/skills_build.ts && python3 -I ~/.local/share/research-swarm/2026-12-28-skills/submodules/compare.py .` (problems 0), `./skills/scripts/check.sh` (PASS), `bun cli/skill-scan.ts`. Do not: never use `--recursive` (Peekaboo has 5 nested submodules), never edit `skills/_upstream/`, keep `text-to-cad` and `peekaboo` pins equal to the installed CLIs, and let a person review gitsubmodule PRs because a skill changes agent instructions.
+State: branch `submodules-finish`, worktree `~/.worktrees/setup/submodules-finish`. Why: the last hand-made copies move to pinned git submodules plus steering, with built output byte-identical. What: added shallow submodules `skills/_upstream/{anatomy,unslop,peekaboo,archify,impeccable,openai-skills}` (anthropics-skills pin kept); root `upstreams.json` gained optional `exclude` globs (anatomy 24 files, archify 160, unslop 1) and `into` subfolders for `skill-creator` (`vendor/codex`, `vendor/claude`); upstream-steering holds patches (peekaboo, unslop, archify, impeccable security, skill-creator rename and Claude security) and `add/` overrides (LICENSE, PROVENANCE.md, pb-route, skill-creator wrapper); `--recursive` removed from submodule commands, `--checkout --filter=blob:none` added, and `update = none` set on the six new submodules (do not remove either: a plain update downloads 2.6 GB instead of about 190 MB); weekly Dependabot `gitsubmodule` updates added, ignoring `text-to-cad` and `peekaboo` (their pins must match the Mac CLI). `upstream_audit.{ts,py}` kept and reads migrated skills from `skills/.build/`. Check: `bun scripts/skills_build.ts && python3 -I ~/.local/share/research-swarm/2026-12-28-skills/submodules/compare.py .` (problems 0), `./scripts/check.sh` (PASS), `bun cli/skill-scan.ts`. Do not: never use `--recursive` (Peekaboo has 5 nested submodules), never edit `skills/_upstream/`, keep `text-to-cad` and `peekaboo` pins equal to the installed CLIs, and let a person review gitsubmodule PRs because a skill changes agent instructions.
 
 ## xlsx skill (2026-12-20)
 
-State: branch `add-xlsx-skill`, worktree `~/.worktrees/skills/add-xlsx-skill`. Installs the official Anthropic `xlsx` skill from `anthropics/skills` at `e4bb5d9` (Apache-2.0) as `xlsx/`: `SKILL.md`, `LICENSE.txt`, and `scripts/` (`recalc.py`, OOXML validators). Only local edit was the asking block in `SKILL.md` (now global in the client rules). README skills and upstream rows, `skillcheck/policy.py`, and `skills/scripts/upstream_audit.py` updated.
+State: branch `add-xlsx-skill`, worktree `~/.worktrees/skills/add-xlsx-skill`. Installs the official Anthropic `xlsx` skill from `anthropics/skills` at `e4bb5d9` (Apache-2.0) as `xlsx/`: `SKILL.md`, `LICENSE.txt`, and `scripts/` (`recalc.py`, OOXML validators). Only local edit was the asking block in `SKILL.md` (now global in the client rules). README skills and upstream rows, `scripts/skillcheck/policy.py`, and `scripts/upstream_audit.py` updated.
 
 Next:
 1. Review and merge the PR.
-2. After merge, run `skills/scripts/link_claude_skills.sh` to link `~/.claude/skills/xlsx`.
+2. After merge, run `scripts/link_claude_skills.sh` to link `~/.claude/skills/xlsx`.
 
 Gotchas:
 - A synced xlsx copy already sits under `~/.claude/skills/synced/`; the top-level symlink adds a second `xlsx` skill there.
@@ -169,7 +177,7 @@ State: live. PR #115 merged as `ae35c6b` (`kb` CLI under `kb/`, skills `scribe`,
 - **Secrets skipped and listed, never copied:** `tbb-oscar.pem`, two `attachments/*.pem`, and the four files in `10 Work/credentials/`. Move them to a password manager and delete them from OneDrive yourself.
 - **`..` in a file name cannot go through the Cloudflare API.** Three files were renamed before the push (see the spec); never re-import the old names from the source vault.
 - **Open:** AI Search over bucket `knowledge` for cloud agents is not built. Forge's Flue service (`~/Developer/the-forge`) still reads the Obsidian vault. The harness apply path is broken separately: `current` points at the main checkout and `harness_request` fails with a hidden error.
-- **Check:** `kb status --json` (local), `kb pull --dry-run` (remote changes, writes nothing), `python3 skills/scripts/validate_skill_graph.py`.
+- **Check:** `kb status --json` (local), `kb pull --dry-run` (remote changes, writes nothing), `python3 scripts/validate_skill_graph.py`.
 
 ## upstream refresh (2026-12-15)
 
@@ -255,7 +263,7 @@ Gotchas and dead ends:
 
 ## coding skill (was code-rules)
 
-State: done and pushed (2026-11-18). The evals are in `coding/evals/`, and results are under `~/.agents/skill-workspace/alex-skills/coding/` (`re-eval-1`, `re-eval-2`). Against the `code-rules-v0` snapshot, on Opus, Sonnet and Haiku: the self-review case goes 0.5 to 1.0, and the other 5 cases tie at 1.0 (Haiku throwaway is 0.83 on both). Triggers 22/22. PR description beats no skill on 3 of 4 cases. Checked 2026-11-18 by `grade.py` and `grade_jev.py`. 2026-11-24 (`6028515`, `6359f41`): part 2 now says run only targeted tests locally (unit, Playwright, `tofu test -filter`), full suite in CI. AGENTS.md, README and skill-creator follow it. Re-run `iter-targeted-1` (Opus, 2 runs, baseline `snapshots/pre-targeted/code-rules-v0`): new case `targeted` 1.0 vs 0.75 (the baseline gave bare `pytest` and `npx playwright test` in both runs); tf-pin, prune, worker, review, webui tie at 1.0; feature 0.9 (one Jev UNSURE, passes by hand); throwaway 0.67 vs 1.0 (251 and 253 words against a 250 limit, from the skipped-and-risk notes, not this rule). 2026-12-08: added `coding/references/manual-test.md`, manual-only wrapper `manual-test/SKILL.md`, and eval suite (`coding/evals/manual-test/`, `coding/tests/manual-test/`). Results under `~/.agents/skill-workspace/alex-skills/manual-test/`: `iter-1-triggers` 8/8 (`precision=1.0`, `recall=1.0`, `0` leaks on `manual-test`); behaviour `iter-1` 0.755 vs 0.462 (`+0.29`); after tightening `manual-test.md` and `grade.py`, `iter-2` 0.983 vs 0.485 (`+0.50`, 5/6 cases at 1.000). Run `skills/scripts/link_claude_skills.sh` after merging to `main`.
+State: done and pushed (2026-11-18). The evals are in `coding/evals/`, and results are under `~/.agents/skill-workspace/alex-skills/coding/` (`re-eval-1`, `re-eval-2`). Against the `code-rules-v0` snapshot, on Opus, Sonnet and Haiku: the self-review case goes 0.5 to 1.0, and the other 5 cases tie at 1.0 (Haiku throwaway is 0.83 on both). Triggers 22/22. PR description beats no skill on 3 of 4 cases. Checked 2026-11-18 by `grade.py` and `grade_jev.py`. 2026-11-24 (`6028515`, `6359f41`): part 2 now says run only targeted tests locally (unit, Playwright, `tofu test -filter`), full suite in CI. AGENTS.md, README and skill-creator follow it. Re-run `iter-targeted-1` (Opus, 2 runs, baseline `snapshots/pre-targeted/code-rules-v0`): new case `targeted` 1.0 vs 0.75 (the baseline gave bare `pytest` and `npx playwright test` in both runs); tf-pin, prune, worker, review, webui tie at 1.0; feature 0.9 (one Jev UNSURE, passes by hand); throwaway 0.67 vs 1.0 (251 and 253 words against a 250 limit, from the skipped-and-risk notes, not this rule). 2026-12-08: added `coding/references/manual-test.md`, manual-only wrapper `manual-test/SKILL.md`, and eval suite (`coding/evals/manual-test/`, `coding/tests/manual-test/`). Results under `~/.agents/skill-workspace/alex-skills/manual-test/`: `iter-1-triggers` 8/8 (`precision=1.0`, `recall=1.0`, `0` leaks on `manual-test`); behaviour `iter-1` 0.755 vs 0.462 (`+0.29`); after tightening `manual-test.md` and `grade.py`, `iter-2` 0.983 vs 0.485 (`+0.50`, 5/6 cases at 1.000). Run `scripts/link_claude_skills.sh` after merging to `main`.
 
 Next:
 1. None open. To re-run: `python3 coding/tests/behaviour/run_behaviour.py <iter> --baseline-skill <snapshot> [--only names] [--model claude-haiku-5-5]`, then `grade.py <iter>`.
@@ -346,11 +354,11 @@ Not re-checked; each was true when it was written:
 
 ## Pointers
 
-- Upstream resync: `docs/skills-maintenance.md` → Resync upstreams, `skills/scripts/upstream_audit.py --detail`, `git submodule status`, sources under `~/.agents/skill-workspace/alex-skills/upstreams/`.
+- Upstream resync: `docs/skills-maintenance.md` → Resync upstreams, `scripts/upstream_audit.py --detail`, `git submodule status`, sources under `~/.agents/skill-workspace/alex-skills/upstreams/`.
 - Push as acastro2: `GH_TOKEN=$(gh auth token --user acastro2)` for that one command. The SSH remote key has no access.
 - Eval workspaces: `~/.agents/skill-workspace/alex-skills/<skill>/`. `evals/` is gitignored, so add it with `git add -f`.
-- Plain `python3` has no PyYAML, so skillcheck silently skips. Use `uv run --with pyyaml python -m skillcheck`.
+- Plain `python3` has no PyYAML, so skillcheck silently skips. Use `PYTHONPATH=scripts uv run --with pyyaml python -m skillcheck`.
 - Jev: `~/.local/bin/jev`, MCP `jev-mcp`, model `jev-1.13` on OpenCode Zen. Read a `score` as its lean, not the nearest integer.
 - OpenCode denies every `git checkout *` (`~/.config/opencode/opencode.jsonc`). To change branch, use `git switch <branch>`, which refuses to overwrite local changes.
-- Install layout: `~/.claude/skills` holds one symlink per skill. Run `skills/scripts/link_claude_skills.sh` after you add or remove a skill.
+- Install layout: `~/.claude/skills` holds one symlink per skill. Run `scripts/link_claude_skills.sh` after you add or remove a skill.
 - This repo is public. Never write employer names, Jira keys, site names, or account ids here. Commit `0ebe692` still holds a Jira key in git history; a history scrub is Alex's call.

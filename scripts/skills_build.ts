@@ -35,7 +35,7 @@ interface UpstreamEntry {
   into?: string;
 }
 
-const repoRoot = path.resolve(import.meta.dir, "../..");
+const repoRoot = path.resolve(import.meta.dir, "..");
 const skillsRoot = path.join(repoRoot, "skills");
 const manifestPath = path.join(repoRoot, "upstreams.json");
 const buildRoot = path.join(skillsRoot, ".build");
@@ -163,7 +163,7 @@ for (const entry of entries) {
 
   const submoduleDir = path.join(repoRoot, entry.submodule);
   if (!existsSync(submoduleDir)) {
-    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run bun skills/scripts/skills_build.ts)`);
+    fail(`${entry.skill}: submodule directory missing at ${entry.submodule} (run bun scripts/skills_build.ts)`);
   }
   const sourceDir = path.join(submoduleDir, entry.path);
   if (!existsSync(path.join(sourceDir, "SKILL.md"))) {

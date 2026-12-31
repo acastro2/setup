@@ -34,6 +34,9 @@ skills/project-management/evals/curator/*
 !skills/project-management/evals/curator/files/**
 
 # Python
+scripts/**/__pycache__/
+scripts/**/*.pyc
+scripts/**/.pytest_cache/
 skills/**/__pycache__/
 skills/**/*.pyc
 skills/**/.pytest_cache/

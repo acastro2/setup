@@ -1,7 +1,7 @@
 # Vendored upstream sources
 
 Submodule-built copies of the two upstream skill-creator skills, built by
-`skills/scripts/skills_build.ts` from `skills/_upstream/openai-skills` and
+`scripts/skills_build.ts` from `skills/_upstream/openai-skills` and
 `skills/_upstream/anthropics-skills`. `skill-creator/SKILL.md` routes work to one of
 them. Do not edit these files.
 

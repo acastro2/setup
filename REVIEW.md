@@ -1,6 +1,6 @@
 # Pull Request Review Rules
 
-Scope: these rules apply to pull requests that change `skills/`.
+Scope: these rules apply to pull requests that change `skills/` or the root skill tooling in `scripts/`.
 This file defines how people and agents review such pull requests in this repo (moved from `alex-skills`, 2026-12-18, Alex).
 Clear review rules stop noisy comments and keep every finding backed by real code evidence.
 
@@ -36,7 +36,7 @@ Do not spend review comments on checks that CI or local tooling already enforces
 - Formatting, indentation, and trailing whitespace.
 - Lint or type errors caught by CI jobs.
 - Import sorting and unused-variable warnings.
-- Skill graph validation (`(cd skills && uv run --with pyyaml==6.0.4 python -m skillcheck)`).
+- Skill graph validation (`PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`).
 - Test execution results already reported by CI.
 
 ## 3-nit cap

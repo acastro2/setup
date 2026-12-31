@@ -72,8 +72,8 @@ CRITICAL	research	RESOURCE_ABUSE_FORK_BOMB	tests/test_screen_cmd.sh
 CRITICAL	research	TOOL_ABUSE_SYSTEM_MODIFICATION	tests/test_screen_cmd.sh
 CRITICAL	research	YARA_command_injection_generic	scripts/orchestrate.sh
 CRITICAL	browser-control	DATA_EXFIL_SOCKET_CONNECT	apple-events/tests/test_ax_fixture.py
-CRITICAL	builder-demo	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/bumper.mjs
-CRITICAL	builder-demo	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/render.mjs
+CRITICAL	video-generation	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/bumper.mjs
+CRITICAL	video-generation	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/render.mjs
 CRITICAL	project-management	COMMAND_INJECTION_OS_SYSTEM	tests/curator/run_iteration.py
 CRITICAL	visual-design	COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR	scenes/scripts/build.mjs
 CRITICAL	security-audit	COMMAND_INJECTION_EVAL	delegate/omp-source.test.py

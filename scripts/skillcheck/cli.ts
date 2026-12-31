@@ -1,15 +1,15 @@
 /**
  * The command the gate calls.
  *
- *   bun skills/skillcheck/cli.ts              # every skill in the repo
- *   bun skills/skillcheck/cli.ts path/to/skill
- *   bun skills/skillcheck/cli.ts --list-rules
+ *   bun scripts/skillcheck/cli.ts              # every skill in the repo
+ *   bun scripts/skillcheck/cli.ts path/to/skill
+ *   bun scripts/skillcheck/cli.ts --list-rules
  */
 import * as path from "node:path";
 import { RULES, checkRepo, checkSkill, discoverSkills } from "./core";
 import type { Finding } from "./model";
 
-export const REPO_ROOT = path.resolve(import.meta.dir, "..");
+export const REPO_ROOT = path.resolve(import.meta.dir, "../../skills");
 
 export function main(argv: string[] = process.argv.slice(2), root: string = REPO_ROOT): number {
   if (argv.includes("--list-rules")) {

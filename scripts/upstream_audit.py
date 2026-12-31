@@ -25,7 +25,7 @@ import re
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
 
 # (folder in this repo, upstream repo, path in that repo; "" means the repo root)
 UPSTREAMS: list[tuple[str, str, str]] = [

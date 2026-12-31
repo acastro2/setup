@@ -5,14 +5,15 @@
 # Upstream-backed skills are built first into skills/.build/<name>.
 # Run it after you add or remove a skill. Safe to run again.
 set -euo pipefail
-repo="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+repo="$root/skills"
 dest="${HOME}/.claude/skills"
 if [ -L "$dest" ]; then
   echo "$dest is still a symlink to the whole folder; remove it first (unlink \"$dest\")." >&2
   exit 1
 fi
 if command -v bun >/dev/null 2>&1; then
-  bun "$repo/scripts/skills_build.ts" >/dev/null
+  bun "$root/scripts/skills_build.ts" >/dev/null
 fi
 mkdir -p "$dest"
 for link in "$dest"/*; do

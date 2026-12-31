@@ -215,17 +215,17 @@ def test_guid_near_miss_is_flagged(tmp_path: Path) -> None:
 def test_this_repo_passes_its_own_gate() -> None:
     from skillcheck.core import discover_skills
 
-    repo = Path(__file__).resolve().parents[2]
+    repo = Path(__file__).resolve().parents[2] / "skills"
     findings = check_repo(repo)
     assert findings == [], "\n".join(finding.text() for finding in findings)
     # Every local skill by name. A literal, so a lost or revived skill cannot pass:
     # adding or removing one is a deliberate edit here.
     expected = set("""
         3d-modeling archeologist browser-control
-        builder-demo coding diagrams handoff
+        coding diagrams handoff
         jev
         procedures project-management prompting
-        research reviewer rex terminal-report testing triage visual-design writing
+        research reviewer rex terminal-report testing triage video-generation visual-design writing
     """.split())
     assert {path.parent.name for path in discover_skills(repo)} == expected
 

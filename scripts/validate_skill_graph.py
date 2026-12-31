@@ -11,8 +11,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
+SCRIPTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS_DIR.parent / "skills"
+sys.path.insert(0, str(SCRIPTS_DIR))
 
 from skillcheck import check_skill, discover_skills  # noqa: E402  (path set above)
 

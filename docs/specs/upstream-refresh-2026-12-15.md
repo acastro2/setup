@@ -34,7 +34,7 @@ matches `caldoai/skills` head; `skill-creator` vendor content current; Exa `agen
 
 ## Acceptance
 
-- `uv run --with pyyaml python -m skillcheck`
+- `PYTHONPATH=scripts uv run --with pyyaml python -m skillcheck`
 - `pre-commit run --all-files`
 - `node --check impeccable/scripts/live-browser.js`
 - `node archify/bin/archify.mjs` smoke check and `node unslop/scripts/snapshot.mjs --help`
