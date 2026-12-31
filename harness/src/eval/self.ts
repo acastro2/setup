@@ -233,7 +233,7 @@ function verdictOfText(text: string): { verdict: "PASS" | "FAIL"; start: number;
   let htmlQuote = 0
   let visible = ""
   let at = 0
-  for (const tag of rendered.matchAll(/<(\/?)(?:blockquote|pre|code)\b[^>]*>/gi)) {
+  for (const tag of rendered.matchAll(/<(\/?)(?:blockquote|pre|code|q)\b[^>]*>/gi)) {
     const idx = tag.index!
     if (htmlQuote === 0) visible += rendered.slice(at, idx)
     htmlQuote = Math.max(0, htmlQuote + (tag[1] ? -1 : 1))
