@@ -1,30 +1,61 @@
 #!/usr/bin/env bun
 //MISE description="Run the fast local checks CI runs"
 // Usage: mise-tasks/check [step]
-// No step runs every fast check. CI calls one step per check.
+// No step runs every fast check, with the compiled group first. CI calls one step per check.
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 
-const root = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+const root = path.resolve(import.meta.dir, "..");
+const setup = path.join(root, "dist/setup");
+const kb = path.join(root, "dist/kb");
 
-function run(cmd: string, args: string[], cwd: string = root): void {
-  const result = spawnSync(cmd, args, { cwd, stdio: "inherit" });
+function run(cmd: string, args: string[], options: { cwd?: string; expectStdout?: string } = {}): void {
+  const capture = options.expectStdout !== undefined;
+  const result = spawnSync(cmd, args, {
+    cwd: options.cwd ?? root,
+    stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
+    encoding: capture ? "utf8" : undefined,
+  });
   if (result.error) {
-    console.error(result.error.message);
+    console.error(`check: ${cmd}: ${result.error.message}`);
+    process.exit(1);
+  }
+  if (result.signal) {
+    console.error(`check: ${cmd} ${args.join(" ")} terminated by signal ${result.signal}`);
     process.exit(1);
   }
   if (result.status !== 0) {
+    console.error(`check: ${cmd} ${args.join(" ")} exited with ${result.status}`);
     process.exit(result.status ?? 1);
+  }
+  if (capture && result.stdout !== options.expectStdout) {
+    console.error(
+      `check: ${cmd} ${args.join(" ")}: expected exact output ${JSON.stringify(options.expectStdout)}, got ${JSON.stringify(result.stdout)}`,
+    );
+    process.exit(1);
   }
 }
 
 const steps: Record<string, () => void> = {
-  "leak-check": () => run("bun", ["cli/setup.ts", "leak-check"]),
-  "lang-check": () => run("bun", ["cli/setup.ts", "lang-check"]),
+  compiled: () => {
+    run("bun", ["run", "build"]);
+    run(setup, ["leak-check"]);
+    run(setup, ["lang-check"]);
+    run(kb, ["root", "--root", "/example"], { expectStdout: "/example\n" });
+  },
+  "leak-check": () => {
+    run("bun", ["run", "build"]);
+    run(setup, ["leak-check"]);
+  },
+  "lang-check": () => {
+    run("bun", ["run", "build"]);
+    run(setup, ["lang-check"]);
+  },
   "config-audit": () => run("bun", ["cli/config-audit.ts"]),
   "cli-typecheck": () => {
     const cli = `${root}/cli`;
-    run("bun", ["install", "--frozen-lockfile"], cli);
-    run("bun", ["x", "tsc", "--noEmit", "-p", "."], cli);
+    run("bun", ["install", "--frozen-lockfile"], { cwd: cli });
+    run("bun", ["x", "tsc", "--noEmit", "-p", "."], { cwd: cli });
   },
   "bash-n": () =>
     run("bash", [
@@ -38,15 +69,14 @@ const steps: Record<string, () => void> = {
     ]),
   "zsh-n": () =>
     run("bash", ["-c", 'for f in bootstrap/home/dot_*; do zsh -n "$f" || exit 1; done']),
-  "harness-install": () => run("bun", ["install", "--frozen-lockfile"], `${root}/harness`),
-  "harness-check": () => run("bun", ["check"], `${root}/harness`),
-  "harness-lint": () => run("bun", ["lint"], `${root}/harness`),
-  "harness-fmt": () => run("bun", ["fmt", "--check"], `${root}/harness`),
+  "harness-install": () => run("bun", ["install", "--frozen-lockfile"], { cwd: `${root}/harness` }),
+  "harness-check": () => run("bun", ["check"], { cwd: `${root}/harness` }),
+  "harness-lint": () => run("bun", ["lint"], { cwd: `${root}/harness` }),
+  "harness-fmt": () => run("bun", ["fmt", "--check"], { cwd: `${root}/harness` }),
 };
 
 const all = [
-  "leak-check",
-  "lang-check",
+  "compiled",
   "config-audit",
   "cli-typecheck",
   "bash-n",
@@ -61,7 +91,7 @@ const name = process.argv[2];
 
 if (name === undefined) {
   for (const step of all) steps[step]!();
-} else if (name in steps) {
+} else if (Object.hasOwn(steps, name)) {
   steps[name]!();
 } else {
   console.error(`unknown step: ${name}`);

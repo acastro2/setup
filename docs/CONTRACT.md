@@ -8,7 +8,7 @@ It sets the invariants, the `profiles/work/` and 1Password secrets model, and th
 
 ```mermaid
 flowchart TB
-  Setup[acastro2/setup single repo] --> Gate[bun cli/setup.ts leak-check + lang-check]
+  Setup[acastro2/setup single repo] --> Gate["./mise-tasks/check compiled"]
   Setup --> Sync[bin/setup-sync]
   Sync --> OC[~/.config/opencode named files]
   Sync --> CL[~/.claude named files]
@@ -65,7 +65,9 @@ Example `den.json` secret entry structure (placeholder values only):
 
 `bun cli/setup.ts leak-check [<repo-dir>]` blocks secrets, credentials, forbidden secret files, and internal work data across all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`. It does not block employer or org names. Repo resolution order: positional `<repo-dir>`, current git repo, then the repo containing the script (symlink-resolved).
 
-CI (`.github/workflows/checks.yml`) checks out full git history (`fetch-depth: 0`), runs `bun cli/setup.ts leak-check`, and runs a pinned `gitleaks` full-history scan (`gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1`).
+CI and `mise run check` share `./mise-tasks/check compiled`. It builds the checkout once, runs `./dist/setup leak-check` and `./dist/setup lang-check`, then checks that `./dist/kb root --root /example` prints only `/example`.
+
+CI also checks out full Git history (`fetch-depth: 0`) and runs the pinned `gitleaks` scan (`gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1`).
 
 | Check type | Blocked entries |
 | --- | --- |
@@ -86,7 +88,7 @@ Exceptions:
 - **Claude hook runner** (`clients/claude/hooks/run`): a bash shim that finds Bun and runs `clients/claude/hooks/<name>.ts`. It never exits 2, because Claude Code reads 2 on a Stop hook as "block".
 - **Eval task data**: Python on purpose (`clients/opencode/evals/strong-lane/tasks/`, `clients/opencode/evals/promptfoo/fixtures/`).
 
-`bun cli/setup.ts lang-check` enforces this lock in CI and fails on any new `.py`, `.sh`, `.bash`, `.zsh`, or shell/Python-shebang file outside the allowed paths. Existing legacy scripts are listed in `scripts/lang-baseline.txt`, which only shrinks (`lang-check` fails if a listed path no longer exists).
+`./dist/setup lang-check` enforces this lock in CI and fails on any new `.py`, `.sh`, `.bash`, `.zsh`, or shell/Python-shebang file outside the allowed paths. Existing legacy scripts are listed in `scripts/lang-baseline.txt`, which only shrinks (`lang-check` fails if a listed path no longer exists).
 
 ## How a merge reaches every host
 

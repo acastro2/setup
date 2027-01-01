@@ -22,7 +22,8 @@ flowchart LR
 ```
 
 - Current state: `apps/setup/main.ts` and `apps/kb/main.ts` are the compiled entry points. `mise run build` (it runs `bun run build`) builds host-native `dist/setup` and `dist/kb` with Bun 1.5.0 pinned in `mise.toml` and `mise.lock` (macOS arm64 and Linux x64). Setup logic stays in `cli/` and kb logic stays in standalone `kb/src/`. `harness/` keeps its own lock, build, and checks. `cli/bun.lock` and `harness/bun.lock` stay independent; the root build has no dependencies, so add none without a real need.
-- Local task scope: `mise run build` builds the two binaries. `mise run check` runs the fast local checks in `mise-tasks/check` (leak, language lock, config audit, CLI typecheck, shell syntax, harness check, lint, and format). Neither installs anything on a host.
+- Local task scope: `mise run build` builds the two binaries. `mise run check` runs the fast local checks in `mise-tasks/check` (compiled checks first, then config audit, CLI typecheck, shell syntax, harness check, lint, and format). Neither installs anything on a host.
+- Compiled checks: `./mise-tasks/check compiled` (also `mise run check compiled`, and CI) runs `bun run build` once, then this checkout's `./dist/setup leak-check`, `./dist/setup lang-check`, and `./dist/kb root --root /example`, which must print exactly `/example`. `leak-check` and `lang-check` alone rebuild first; other single steps do not build.
 - Tests: `mise run test` runs `mise-tasks/test`, which sets `SETUP_TEST_SCOPE=repo` and runs the one happy-path E2E `harness/tests/setup.test.ts`. CI's `harness` job runs it once.
   - Full repo path: isolated harness requests, compiled `setup apply` to an isolated temporary home, client and skill links, and `kb import` of `Evidence`.
   - Harness-only path: a bare `bun test` in `harness/` with `SETUP_TEST_SCOPE` unset runs only the isolated harness requests step, because the installed harness archive holds only `harness/`.
@@ -85,6 +86,7 @@ Do not install Blood, add Blood CI, or build a dual-runtime dispatcher. Reopen t
 ## Verification
 
 - `mise run build` produces executable `dist/setup` and `dist/kb`.
+- `./mise-tasks/check compiled` passes, including exact `/example` output.
 - `mise run test` runs `harness/tests/setup.test.ts` through `mise-tasks/test` and exits `0`.
 - `./dist/setup leak-check`, `./dist/setup lang-check`, and `./mise-tasks/check cli-typecheck` pass.
 - `./dist/kb root --root /example` prints `/example`.

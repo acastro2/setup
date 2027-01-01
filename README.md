@@ -73,7 +73,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (root binary build, binary leak check, binary language lock, compiled `kb root`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, and `../mise-tasks/test` once), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (compiled setup and kb checks via `./mise-tasks/check compiled`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, and `../mise-tasks/test` once), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Build binaries
@@ -84,7 +84,7 @@ See `docs/CONTRACT.md` for the full contract and schema.
 - `dist/` is ignored build output. It is never committed and never installed on a host.
 - Rebuild after source or config changes. A failed build leaves the legacy entry points (`bin/setup-*`, `cli/setup.ts`, `kb/bin/kb`, `bun scripts/skills_build.ts`) usable.
 - Keep `setup` in `<checkout>/dist/`. A symlink works from another directory. Without `--repo`, `apply` stops before writing if it cannot identify the checkout. Compiled `apply` runs its bundled skill builder in the target checkout. Source `apply` still runs the target's `scripts/skills_build.ts`.
-- The `checks` CI job runs `bun run build` with the pinned `setup-bun` action, then runs `./dist/setup leak-check`, `./dist/setup lang-check`, and checks `./dist/kb root --root /example`. Local builds use the same root build through `mise run build`. Existing CI jobs, gates, and action pins stay in place.
+- The `checks` CI job and `mise run check` share `./mise-tasks/check compiled`. It runs `bun run build` once, then `./dist/setup leak-check`, `./dist/setup lang-check`, and `./dist/kb root --root /example`, which must print exactly `/example`. `./mise-tasks/check leak-check` and `./mise-tasks/check lang-check` rebuild when run alone; other single steps do not build. Existing CI jobs, gates, and action pins stay in place.
 
 ## Tests
 
@@ -100,6 +100,7 @@ The test is one success path. It does not check failure or safety cases. `script
 | Goal | Command |
 | --- | --- |
 | Build compiled setup and kb commands | `mise run build` |
+| Run the shared compiled setup and kb checks | `./mise-tasks/check compiled` (also `mise run check compiled`) |
 | Scan tracked files for secret leaks with the binary | `./dist/setup leak-check [<repo-dir>]` |
 | Check the script language lock with the binary | `./dist/setup lang-check [<repo-dir>]` |
 | Print a kb vault root with the binary | `./dist/kb root --root /example` |
