@@ -2,7 +2,7 @@
 // Tool rows keep only a resource kind and short digests: never raw targets, numbers, titles or URLs.
 import { createHash } from "node:crypto"
 import type { Database } from "bun:sqlite"
-import { parse } from "../shell/parse.ts"
+import { parse, producerText } from "../shell/parse.ts"
 import {
   GH_API_VAL_FLAGS,
   GH_PR_REVIEW_VAL_FLAGS,
@@ -445,7 +445,9 @@ function pushResults(commands: string[][], output: string | undefined, refs: Ref
   if (!pushes.length) return results
   const reporting = pushes.filter(({ flags }) => !flags.quiet && !flags.help)
   if (commands.length > pushes.length && output) {
-    const printed = commands.filter((c) => DATA_PROGS.has(progName(c))).map((c) => c.slice(1).join(" "))
+    const printed = commands
+      .filter((c) => DATA_PROGS.has(progName(c)))
+      .map((c) => producerText(c) ?? c.slice(1).join(" "))
     if (printed.length)
       output = output
         .split(/\r?\n/)
@@ -521,7 +523,7 @@ function ghPreview(args: string[], values: ReadonlySet<string>): boolean {
   return dry || help
 }
 
-function ghHints(rawArgs: string[]): OutwardHint[] {
+function ghHints(rawArgs: string[], prCreates: Array<OutwardHint | null>): OutwardHint[] {
   const { repo: preRepo, args } = splitGhGlobal(rawArgs)
   if (!args.length) return []
   const cmd = args[0]!.toLowerCase()
@@ -530,7 +532,13 @@ function ghHints(rawArgs: string[]): OutwardHint[] {
   const parsed = parseGhArgs(args)
   const sub = (parsed.prSubcmd ?? rest[0] ?? "").toLowerCase()
   const values = ghValueFlags(args, sub)
-  if (ghPreview(args, values)) return []
+  const preview = ghPreview(args, values)
+  if (cmd === "pr" && sub === "create") {
+    const hint = preview ? null : ghHint("pr", normalizeRepo(parsed.repo ?? undefined) ?? repo0, null)
+    prCreates.push(hint)
+    return hint ? [hint] : []
+  }
+  if (preview) return []
 
   if (cmd === "pr" || cmd === "issue" || cmd === "release") {
     const writes = cmd === "pr" ? PR_WRITES : cmd === "issue" ? ISSUE_WRITES : RELEASE_WRITES
@@ -582,7 +590,7 @@ function shellHints(command: string, output: string | undefined, createdPr?: (ur
   const out: OutwardHint[] = []
   if (!P.commands.some((c) => /^(git|gh)$/.test((c[0] ?? "").split("/").pop() ?? ""))) return out
   const refs = outputRefs(output)
-  const creates = new Set<OutwardHint>()
+  const prCreates: Array<OutwardHint | null> = []
   const pushes = pushResults(P.commands, output, refs)
   for (const c of P.commands) {
     const prog = (c[0] ?? "").split("/").pop()
@@ -590,9 +598,7 @@ function shellHints(command: string, output: string | undefined, createdPr?: (ur
     if (push) {
       out.push(...push.hints)
     } else if (prog === "gh") {
-      const hints = ghHints(c.slice(1))
-      if (hints[0] && shellCreatesPr(c)) creates.add(hints[0])
-      out.push(...hints)
+      out.push(...ghHints(c.slice(1), prCreates))
     }
   }
   // A combined shell call has one output stream. Reserve URLs for explicit edits before
@@ -617,8 +623,18 @@ function shellHints(command: string, output: string | undefined, createdPr?: (ur
     .sort((a, b) => b.priority - a.priority)
   // A URL printed by an example or quoted in the PR body is not the new
   // PR's URL. Explicit edits can still claim their own URL in the same call.
-  const quoted = new Set(creates.size ? outputRefs(command).map((r) => r.keyHash) : [])
+  const creates = new Set(prCreates.filter((h) => h !== null))
+  const examples = creates.size ? [command, ...P.commands.map(producerText)].join("\n") : ""
+  const quoted = new Set(outputRefs(examples).map((r) => r.keyHash))
   for (const hint of out) if (hint.h) quoted.delete(hint.h)
+  // A preview may print a URL or none. Only pair by command order
+  // when every create has a distinct result, including the previews.
+  if (creates.size && prCreates.includes(null)) {
+    const urls = available.filter((r) => r.kind === "pr" && !quoted.has(r.keyHash))
+    if (urls.length === prCreates.length && prCreates.every((h, i) => !h || hintMatches(h, urls[i]!))) {
+      for (const [i, h] of prCreates.entries()) if (!h) quoted.add(urls[i]!.keyHash)
+    }
+  }
   const candidates = writes.map(({ hint }) =>
     available.flatMap((ref, i) =>
       hintMatches(hint, ref) && !(creates.has(hint) && quoted.has(ref.keyHash)) ? [i] : [],
@@ -871,11 +887,13 @@ export function shellRealWork(command: string, output?: string): boolean {
       }
       if (REAL_WORK_RUNNERS.has(prog)) {
         if (runnerRealWork(prog, c.slice(1), output)) return true
-      } else if (!DATA_PROGS.has(prog) && tokensRealWork(c.slice(1), output)) {
-        return true
+      } else if (!DATA_PROGS.has(prog)) {
+        if (tokensRealWork(c.slice(1), output)) return true
+        if (P.opaque.length && prog.includes("$") && LEGACY_REAL_WORK_SHELL.test(c.join(" "))) return true
       }
     }
-    return P.opaque.length > 0 && LEGACY_REAL_WORK_SHELL.test(command)
+    // An opaque sibling must not reclassify examples or previews we parsed.
+    return P.opaque.some((reason) => LEGACY_REAL_WORK_SHELL.test(reason))
   } catch {
     return LEGACY_REAL_WORK_SHELL.test(command)
   }
