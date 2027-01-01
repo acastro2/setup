@@ -11,6 +11,11 @@ export class Timestamp {
 
   constructor(source: string) {
     const [year, month, day, hour, minute, second] = source.match(/\d+/g)!.map(Number);
+    // Date.UTC remaps years below 100 and JS silently rolls invalid dates over.
+    const instant = new Date(0);
+    instant.setUTCFullYear(year, month - 1, day);
+    if (!year || instant.getUTCFullYear() !== year || instant.getUTCMonth() !== month - 1 || instant.getUTCDate() !== day)
+      throw new Error("invalid calendar date");
     const date = `${year}, ${month}, ${day}`;
     if (hour === undefined) {
       this.id = this.sortKey = source;
@@ -29,9 +34,7 @@ export class Timestamp {
     if (Number(fraction)) args.push(Number(fraction));
     if (zone) args.push(`tzinfo=${tz}`);
     this.repr = `datetime.datetime(${args.join(", ")})`;
-    // Date.UTC interprets years 0–99 as 1900–1999. Use the literal year.
-    const instant = new Date(0);
-    instant.setUTCFullYear(year, month - 1, day);
+    if (hour > 23 || minute > 59 || second > 59 || Math.abs(offset) >= 86400) throw new Error("invalid timestamp");
     instant.setUTCHours(hour, minute, second);
     this.id = `${zone ? "utc" : "local"}:${instant.getTime() / 1000 - offset}:${fraction}`;
     const suffix = !zone ? "" : offset ? `${zone[2]}${zone[3].padStart(2, "0")}:${zone[4] ?? "00"}` : "+00:00";
@@ -136,7 +139,7 @@ function binaryScalar(source: string): Uint8Array {
 /** Parse frontmatter with YAML 1.1 types, matching PyYAML's safe_load mapping. */
 export function parseFrontmatterYaml(raw: string): unknown {
   const doc = parseDocument(raw, { version: "1.1", intAsBigInt: true, uniqueKeys: false, prettyErrors: false });
-  const warnings = doc.warnings.filter((w) => /unresolved tag/i.test(w.message));
+  const warnings = doc.warnings.filter((w) => /unresolved tag/i.test(w.message) && !/tag:yaml.org,2002:value(?: at |$)/.test(w.message));
   if (doc.errors.length > 0) throw new Error(doc.errors[0].message.split("\n")[0]);
   if (warnings.length > 0) throw new Error(warnings[0].message.split("\n")[0]);
 
@@ -158,9 +161,17 @@ export function parseFrontmatterYaml(raw: string): unknown {
     Seq(_key, seq) {
       seenAnchor(seq);
     },
-    Scalar(_key, scalar) {
+    Scalar(key, scalar) {
       seenAnchor(scalar);
-      if (_key === "key" && typeof scalar.value === "symbol") return new Scalar(new Merge());
+      const plain = scalar.type === "PLAIN" && scalar.tag === undefined;
+      const merge = scalar.tag === "tag:yaml.org,2002:merge" || (plain && scalar.source === "<<");
+      const value = scalar.tag === "tag:yaml.org,2002:value" || (plain && scalar.source === "=");
+      if ((merge || value) && key !== "key") throw new Error("mapping key used as a value");
+      if (merge) return new Scalar(new Merge());
+      if (scalar.tag === "tag:yaml.org,2002:bool" && !PY_BOOL.test(scalar.source?.toLowerCase() ?? ""))
+        throw new Error("invalid boolean");
+      if (scalar.tag === "tag:yaml.org,2002:int" && /^[-+]?0[0-9_]*[89]/.test(scalar.source ?? ""))
+        throw new Error("invalid octal integer");
       if (scalar.tag === "tag:yaml.org,2002:binary") scalar.value = binaryScalar(scalar.source ?? "");
       normalizePlain(scalar);
       if (Object.is(scalar.value, -0)) scalar.value = negativeZero;
