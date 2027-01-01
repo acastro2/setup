@@ -1,12 +1,12 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [6a7a1c2](https://github.com/acastro2/setup/commit/6a7a1c29ab22d81133413d06e8e067a452e6045f)
+Updated: 2027-01-01, HEAD [40756af](https://github.com/acastro2/setup/commit/40756afa621300f1027ade203eb025a409afa79a)
 
 ## Shared rule ownership
 
 State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819b4a5c54814453f000d) passed [CI](https://github.com/acastro2/setup/actions/runs/53109699004) and is installed. Both fresh clients named all three protected config paths, the 40 and 60 row limits and their own decision and verification tools without a tool call. The shared reference now owns private report limits. Both temporary profiles linked 34 skills per client. A second apply made no changes.
 
-The installed `26e4cad` missed 46 of 84 shell cases. `6a7a1c2` passed 140 shell cases and matched 29,082 replay decisions. Independent checks found two more cases: Git option prefixes and an example URL before a new PR. Both adapters passed 36 checks after the fix.
+The installed `26e4cad` missed 46 of 84 shell cases. `40756af` passed 252 checks and matched 29,082 replay decisions. A later edit could still take the URL of a new PR and prevent its watch. Both adapters passed 36 checks for combined creates and edits after the fix.
 
 Next:
 1. Check the final candidate with a fresh verifier and compare replay results.

@@ -579,13 +579,28 @@ function shellHints(command: string, output: string | undefined, createdPr?: (ur
   // A URL printed by an example or quoted in the PR body is not the new
   // PR's URL. Explicit edits can still claim their own URL in the same call.
   const quoted = new Set(creates.size ? outputRefs(command).map((r) => r.keyHash) : [])
-  const matches = allocate(
-    writes.map(({ hint }) =>
-      available.flatMap((ref, i) =>
-        hintMatches(hint, ref) && !(creates.has(hint) && quoted.has(ref.keyHash)) ? [i] : [],
-      ),
+  for (const hint of out) if (hint.h) quoted.delete(hint.h)
+  const candidates = writes.map(({ hint }) =>
+    available.flatMap((ref, i) =>
+      hintMatches(hint, ref) && !(creates.has(hint) && quoted.has(ref.keyHash)) ? [i] : [],
     ),
   )
+  const matches = allocate(candidates)
+  // An edit of a PR just created can return the same URL. Prefer distinct
+  // targets, but let a later edit share a create's URL, never two creates.
+  const creation = writes.flatMap(({ hint }, i) => (creates.has(hint) ? [i] : []))
+  if (creation.some((i) => matches[i] === -1)) {
+    const shared = allocate(
+      creation.map((i) => {
+        const index = out.indexOf(writes[i]!.hint)
+        return candidates[i]!.filter((j) => {
+          const owner = writes[matches.indexOf(j)]?.hint
+          return !owner || creates.has(owner) || out.indexOf(owner) > index
+        })
+      }),
+    )
+    for (const [k, i] of creation.entries()) matches[i] = shared[k]!
+  }
   for (const [i, { hint }] of writes.entries()) {
     const ref = available[matches[i]!]
     if (!ref) continue
