@@ -32,9 +32,16 @@ Load each missing skill once. Never call back the skill that sent the work here.
 
 Use the installed specialists, not their raw upstream sources. Plain shared text needs only `writing`. Private text and backend work without a visual choice need neither skill.
 
-## Ceiling pass
+## Impeccable finish
 
-For a new Persuade or Experience surface only (landing page, marketing site, portfolio), after the build run `impeccable` animate, then overdrive where Alex picks from two or three directions, then polish. Operate and Read surfaces stop at the craft floor. This keeps the ceiling pass Alex set.
+Keep the layout simple. Make the experience feel alive. For new UI, redesigns and visual refinements, use Impeccable's `animate` and `delight` playbooks by default, then finish with `polish`. Stay within the requested area. A review stays read-only and an explicit static brief wins.
+
+Design the whole interaction, not just the first frame. Carry a shared element from one state to the next, respond immediately to press and keyboard input, and let a quick reversal flow from the current position. Give the most important moment a detail unique to the product.
+
+- **Persuade and Experience:** Go bold. Choreograph type, imagery and depth into one memorable sequence that responds to the visitor. For new surfaces and redesigns, run `overdrive` before `polish`: offer Alex two or three distinct directions and get his pick before building the effect.
+- **Operate and Read:** Animate feedback and state changes by default, even in small refinements. Show how filtered results move into place, let a row open into its detail view, or let a section marker track reading progress. Keep text steady and repeated actions instant. No page entrance sequence.
+
+Try the main interaction, interrupt it, and repeat it with reduced motion. Check for dropped frames, focus loss and layout jumps. Replace travel and depth with immediate state changes under reduced motion. Keep all content and feedback available.
 
 ## Permission
 
