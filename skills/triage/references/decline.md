@@ -6,7 +6,8 @@ week of waiting.
 ## Request changes or decline?
 
 - **Request changes** when the goal is right and the code is not: a real defect, a missing
-  test the repo needs, a missing doc or surface, scope creep. The author can fix it.
+  doc or surface, scope creep, or a missing test for a real unverified risk that meets all
+  three `coding` part 3 checks. The author can fix it.
 - **Decline** when the change must not land in any form: it duplicates or reverts other work,
   breaks a repo rule (a write past the API, a secret in code, a disabled check), or solves a
   problem nobody has.

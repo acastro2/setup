@@ -35,7 +35,7 @@ flowchart LR
 | --- | --- |
 | `merge` | The change is right, in scope, and every check is green or has a named cause outside this PR |
 | `fix then merge` | Right change, small blocker you can fix: a stale build file, a lint error, main moved |
-| `request changes` | The author must change the code: a real defect, a missing test the repo needs, a missing doc or surface, scope creep. You do not fix someone else's design |
+| `request changes` | The author must change the code: a real defect, a missing doc or surface, scope creep, or a missing test for a real unverified risk that meets all three `coding` part 3 checks. You do not fix someone else's design |
 | `decline` | It must not land in any form: it duplicates or reverts other work, breaks a repo rule (a write past the API, a secret, a disabled check), or nobody asked for it |
 | `ask` | The call is Alex's: a design choice, a risky area (auth, money, data, IaC destroys), or you are unsure (Jev band 0.20 to 0.80) |
 

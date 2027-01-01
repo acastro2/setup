@@ -1,0 +1,11 @@
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -259,6 +259,6 @@
+
+ ### Recommend the smallest effective source fix
+
+-For each confirmed finding, identify the invariant the code must enforce and the narrowest source change that enforces it at the last trusted decision point. Prefer specific repository-relative changes and regression tests over generic hardening advice. The audit describes fixes; it does not modify target source.
++For each confirmed finding, identify the invariant the code must enforce and the narrowest source change that enforces it at the last trusted decision point. Recommend specific repository-relative changes over generic hardening advice. Recommend an automated regression test only when `coding` part 3 allows it: it must catch a concrete failure that sound reasoning and normal direct validation miss, with an independent expectation. Otherwise skip it. Use `testing` to reason about behavior and check it manually. Do not ask the user about tests, weaken a test, or take this as permission to change target source. The audit describes fixes and recommendations only; it does not modify target source.
+
+ ## Six-phase audit workflow

@@ -1,0 +1,19 @@
+diff --git a/reference/harden.md b/reference/harden.md
+--- a/reference/harden.md
++++ b/reference/harden.md
+@@ -325,12 +325,9 @@
+ - Test on old browsers
+
+ **Automated testing**:
+-- Unit tests for edge cases
+-- Integration tests for error scenarios
+-- E2E tests for critical paths
+-- A behavioral regression for each confirmed gesture fix, when the project's test runner can drive input
+-- Visual regression tests
+-- Accessibility tests (axe, WAVE)
++- For each automated test you add or keep, follow `coding` part 3: it must catch a concrete failure that sound reasoning and normal direct validation miss, with an independent expectation. Otherwise skip it, or prune it only when tests are in scope.
++- Use `testing` to reason about behavior and check it manually. Do not ask the user about tests, weaken a test, or take this as permission to change tests.
++- Check each confirmed gesture fix by driving the real input path directly, and run existing accessibility checks (axe, WAVE) manually. These are direct validation, not a reason to add a test.
+
+ **Avoid**:
+ - Assume perfect input (validate everything)

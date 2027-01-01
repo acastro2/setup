@@ -17,6 +17,12 @@ State: `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` hold the thre
 
 Next: after sync, check `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md` for `Private terminal reports`. Check the [harness wrap-up](../harness/HANDOFF.md) separately.
 
+## Test value and mockability (2027-01-01)
+
+Keep dependencies injectable and mockable even with one implementation and no tests. [Coding part 2](../skills/coding/SKILL.md#2-make-the-smallest-change-that-holds) owns that standard. Part 3 sets the same three checks for adding, keeping and pruning automated tests. Agents can use `testing` without asking. Only an independent writer edits tests in scope. A failed test is evidence, not a cleanup target.
+
+The five patches in `skills/upstream-steering/*/patch/0003-test-value.patch` change advice, not pins. Rebuild with `bun scripts/skills_build.ts`. Check both host guides, both builders and the applied `HARNESS-CONTRACT v1` footer. Sync does not activate a harness change. Use the separate approval path in [skills maintenance](skills-maintenance.md#the-harness).
+
 ## Shared skill swarms (2027-01-01)
 
 Eight skills now use [one read-only swarm](../skills/prompting/references/swarm.md) for broad work. Alex chose the research defaults. The parent keeps writes, approvals and final checks.

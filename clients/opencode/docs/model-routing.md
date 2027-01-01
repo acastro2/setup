@@ -134,7 +134,7 @@ Cursor models draw on the flat-rate Cursor plan instead of billing Opus tokens. 
 - **Do not use Neon `Low` or `Extra High`, or `#High` on non-bugfix `general` runs:** `#Medium` is faster and greener, and `Extra High` wastes time with worse outcomes. `smart` stays on Neon `#High`.
 - **Do not use Haiku `#Low`, `#Medium`, or `No Thinking`:** thinking must stay on with `#High` for tool discipline.
 - **Do not send hard decisions to a builder:** builders optimize for shipping code, not questioning assumptions. Send hard choices to `ask-claude` + `advisor-astra`.
-- **Do not let builders edit tests:** `opencode.jsonc` denies test file edits for `general`. Spawn `test-writer` before `general` when `coding` part 3 allows a test.
+- **Do not let builders edit tests:** `opencode.jsonc` denies test file edits for `general`. When `coding` part 3 allows a new or changed test, `test-writer` writes it from the spec; the builder checks tests but never edits them. No test-first requirement and no seam approval.
 - **Do not force Muse Ember 1.1 to `openai-compatible`:** OpenCode Go serves it on `/responses` only. Use the Responses path and keep the Cursor-options shim until the plugin update ships.
 
 ## Verify

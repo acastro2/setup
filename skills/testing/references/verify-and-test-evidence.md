@@ -1,6 +1,6 @@
 # Verify and test: the evidence
 
-Why `coding` part 3 bans the tests an agent volunteers, keeps bug-repro and criterion tests, and restores test files before it trusts a green run. Read this when you need to defend or change a rule in part 2. Checked 2026-11-24, extended 2026-12-11.
+Why `coding` part 3 keeps only tests with independent value: a concrete meaningful failure that competent reasoning and ordinary direct validation miss, with an independent expected result or source. It also explains why test files are restored before a green run is trusted. Read this when you need to defend or change a rule in part 3. Checked 2026-11-24, extended 2026-12-11.
 
 ## Tests the agent volunteers add nothing
 
@@ -44,10 +44,10 @@ Why `coding` part 3 bans the tests an agent volunteers, keeps bug-repro and crit
 ## Allowed tests come from a written checklist
 
 - A test-writer prompt grounded in a spec checklist raised correct final code by 38 points against an edge-case prompt, with 0% false alarms against 33% (p=0.002, small functions) ([arXiv 2607.06636](https://arxiv.org/html/2607.06636)). Property tests the agent invented falsely rejected the correct code in 2 of 15 batteries.
-- Extra generated tests exposed 345 wrong patches the official SWE-bench suite passed (UTBoost, [arXiv 2506.09289](https://arxiv.org/abs/2506.09289)). Keep a path for new tests: `test-writer`, spec-first, proven red.
+- Extra generated tests exposed 345 wrong patches the official SWE-bench suite passed (UTBoost, [arXiv 2506.09289](https://arxiv.org/abs/2506.09289)). Keep a path for new tests: an independent spec-based `test-writer`, proven to fail on the base or broken rule and pass after the fix.
 - Property tests caught about 50× more mutants per test definition; 86% within 100 inputs ([Ravi and Coblenz 2025](https://dl.acm.org/doi/full/10.1145/3764068)).
 - Diff-scoped mutation cut Google's mutants per change from a median of 820 to 7 ([Petrović, TSE 2021](https://doi.org/10.1109/tse.2021.3107634)). Mutate changed lines only.
-- Test-first cost 1.109× fix-first for the same resolve rate on short tasks ([Zenodo 24726980](https://zenodo.org/records/24726980)). That is why tests stay limited to the part 3 cases.
+- Test-first cost 1.109× fix-first for the same resolve rate on short tasks ([Zenodo 24726980](https://zenodo.org/records/24726980)). That is why tests stay limited to those with independent value under part 3, with no ordering rule or automatic test-first step.
 
 ## What is not measured
 

@@ -16,7 +16,8 @@ Before you edit:
 While you work:
 - Edit only files in the allowlist. If the work needs another file, stop and return `blocked` with the file and the reason. Other workers may own other files; do not touch or undo them.
 - Do not change interfaces the contract marks as fixed.
-- Run targeted tests freely. Never write, edit, skip, delete, or weaken a test by any tool. Only a separate `test-writer` writes allowed tests before the builder starts. Do not mock the code under test. If a test looks wrong, return `blocked`.
+- Inject every dependency, even with one implementation and no tests. Wire real dependencies outside the logic so they stay mockable. Never mock the code under test.
+- Use `testing` to reason, check behavior manually, and assess written tests without asking. Distinguish inference from runs. Run targeted tests freely. Only a separate test writer may change tests under `coding` part 3. Never write, edit, delete, skip or weaken a test by any tool. If a test looks wrong, return `blocked`.
 - Do not add dependencies unless the contract allows it.
 - Do not run git writes (add, commit, checkout, branch, stash, reset). The parent commits and pushes. Do not start subagents.
 - Do not change live systems (apply, deploy, migrate a real database) unless the contract names the exact command.
@@ -31,7 +32,7 @@ FILES: <output of `git diff --stat`, or the list of changed files if not a git r
 ACCEPTANCE:
 - <criterion> → `<command>` → exit <code>
   <last 10 lines of output>
-RED→GREEN: <test name: failed before, passed after> | n/a
+RED→GREEN: <test name: failed on base or deliberately broken rule, passed after fix> | n/a
 NOT RUN: <checks you did not run or could not check, and why> | none
 NEEDS PARENT: <out-of-scope files, decisions, blockers> | none
 MANUAL PROOF: <extra command you ran and its real output; for UI, a screenshot; write "see ACCEPTANCE" when it already shows it>

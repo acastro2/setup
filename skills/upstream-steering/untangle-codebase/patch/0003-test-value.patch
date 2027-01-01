@@ -1,0 +1,38 @@
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -18,15 +18,16 @@
+
+ **1. Ask**
+
+-Besides untangling the codebase, there are two other things you may do:
++Besides untangling the codebase, there is one other thing you may do:
+
+ | Addition | What it does |
+ | --- | --- |
+ | **Comments** | Remove comments that only restate the code. |
+-| **Tests** | Remove tests that wouldn't catch a real bug, and fix the ones that fail without one. |
+
+-List these (with their exact descriptions) for the user and ask which ones to do. Then do only those.
++List this (with its exact description) for the user and ask whether to do it. Then do it only if chosen.
+
++Handle tests only when the task scope includes them, without asking the user about test value. If tests are outside the task scope, report test issues only and change no tests.
++
+ **2. List every problem**
+
+ Don't change anything yet.
+@@ -79,10 +80,10 @@
+ - Comments about something outside the code, like `// the proxy drops websockets, so we poll`, change when that does, and the code can't show it. Keep them.
+ - Comments that explain a workaround om the codebase, like `// wait 100ms because the cache isn't ready yet`, only change when the problem behind the workaround does. They go when the redesign removes that problem.
+
+-If the user chose Tests, do this last, because tests are your regression safety net. A test should fail on a regression, and only then:
++When tests are in scope:
+
+-- Tests that repeat the implementation only change when it does, so they have no reason of their own to change. They check the same interpretation against itself, so remove them.
+-- Tests tied to internals break when the code changes but behavior doesn't, so they change for the wrong reason. Rewrite them to depend on behavior, which changes less.
+-- Tests that can't fail pass whatever the code does, so no change ever affects them. They aren't checking anything, so remove them.
++- Apply `coding` part 3 to each automated test. It must catch a meaningful failure that reasoning and ordinary direct checks miss, with an independent expected result. Skip proposals that fail any check.
++- Use `testing` to reason and check behavior manually. Flag tests that copy the implementation, assert private details or cannot fail.
++- Only an independent writer can prune passing tests that fail part 3, and only within the authorized scope. Never remove or weaken a failing test to get green. Rerun affected checks.
+
+ **5. Check, and repeat until done**

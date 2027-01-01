@@ -183,7 +183,7 @@
     "general": {
       // Workers never author or edit the tests that decide success.
       // Keep in sync with TEST_GLOBS in proof/verify.ts.
-      // The orchestrator writes any allowed test (coding part 3).
+      // Only the independent test-writer edits tests under coding part 3.
       "permissions": [
         { "action": "edit", "resource": "tests/**", "effect": "deny" },
         { "action": "edit", "resource": "**/tests/**", "effect": "deny" },

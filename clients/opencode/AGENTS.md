@@ -13,6 +13,7 @@ These are the OpenCode bindings. Shared rules live in the session rules; worker 
 - **Worktrees:** for repo edits guarded by main-checkout-write, work in a harness worktree (`worktree_new`); never select host worktree/isolation flags.
 - **Research:** use the `research` skill and its rule first; it owns Context7, Exa, the measured loop, and fallback order.
 - **Jev tools:** call the direct `jev_ask_jev` tool when you have it; else reach it through `execute` as `tools.jev.ask_jev`. Try both before you say Jev is unavailable.
+- **Testing:** Use `testing` as needed to reason, check behavior manually and assess written tests. Keep dependencies injectable and mockable even without tests (`coding` part 2). Apply `coding` part 3 to add, keep or prune automated tests without asking me. Report inference separately from runs. Builders cannot edit tests. Verifiers stay read-only.
 
 ## Platform-first and agents
 
@@ -31,7 +32,7 @@ Read [the worker contract](~/.agents/skills/coding/references/contract.md) in fu
 - **First worker prompt:** Start every coding worker prompt with `OBJECTIVE: <one line>` first and `SKILL: read <absolute path>/coding/SKILL.md in full before your first edit` second. On OpenCode, append the full current contract footer as the last block on first dispatch, fetched with the command in `contract.md`.
 - **Proof binding:** The harness sends the verify verdict as a message (`spawn-acceptance`, then verify). Workers cannot edit test files (`opencode.jsonc` `general` deny).
 - **Verifier binding:** When the contract requires the verifier, spawn the `verifier` role from the role map (read-only, a different model family from the builders).
-- **Test-writer binding:** When `coding` part 3 allows a test, spawn `test-writer` before the builder (its configured model, a different model family from the builders).
+- **Test-writer binding:** Only for actual test edits under `coding` part 3, including an authorized prune, use `test-writer` working from the spec (its configured model, a different model family from the builders). No automatic dispatch, test-first rule or approval of the test boundary.
 - **Escalation target:** If the retry in `contract.md` step 5 fails, re-run on the strong-role model, then do it inline.
 - **Background workers:** OpenCode subagents always run in the background; the tool has no `background` key. A `<subagent>` message arrives each time a worker goes idle, not only when it is done. To steer or nudge a worker, call `subagent` again with its `sessionID`; it joins the current run.
 - **Model proof:** Read the model the session used from its session row with the proof command in `~/.config/opencode/docs/model-routing.md#verify`; config plugins and `ROLE_MAP` can rewrite the agent model at runtime.

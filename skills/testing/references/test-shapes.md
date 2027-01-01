@@ -1,8 +1,8 @@
 # Test shapes
 
-Read this when you write an allowed test under `coding` part 3, or fix an existing one.
+Read this to design or judge a written test, or fix an existing one. `coding` part 3 is the only rule for whether a test is added or kept; this guide owns the shape once that rule holds. Use it on your own; do not ask Alex to choose a shape or an expected value the rule or spec gives.
 
-A test earns its place when it can fail because the system's observable behaviour is wrong. It should not fail only because code moved, a private name changed, or the implementation now reaches the same result by a different path.
+A test earns its place when it can fail because the system's observable behaviour is wrong. Under `coding` part 3 it also needs a concrete meaningful failure that competent reasoning and ordinary direct validation miss, and an independent expected result. It should not fail only because code moved, a private name changed, or the implementation now reaches the same result by a different path.
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,6 @@ Reject tests that create the appearance of proof. [The prune](prune-tests.md) li
 - **Fake upstream programs:** a mock that accepts the string the test expects proves string assembly against the mock. It does not prove that the real program parses the command, honours its flags, or produces the required side effect.
 - **Volume as quality:** a large test count can repeat one weak assertion many times. Confidence comes from distinct contracts and realistic failure paths, not volume.
 
-**Rule:** Test observable behaviour against a rule someone owns. Use real execution as proof when a test would only mirror the implementation.
+**Rule:** Test observable behaviour against a rule someone owns. Use real execution as proof when a test would only mirror the implementation. Do not require a test that fails the `coding` part 3 checks.
 
 **Why:** implementation-shaped tests give false confidence. They can pass while the real workflow is broken, then fail during a safe refactor.

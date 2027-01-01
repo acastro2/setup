@@ -1,0 +1,68 @@
+diff --git a/DEEPENING.md b/DEEPENING.md
+--- a/DEEPENING.md
++++ b/DEEPENING.md
+@@ -4,7 +4,7 @@
+
+ ## Dependency categories
+
+-When assessing a candidate for deepening, classify its dependencies. The category determines how the deepened module is tested across its seam.
++When assessing a candidate for deepening, classify its dependencies. The category determines how the dependency is injected across the seam so it stays mockable.
+
+ ### 1. In-process
+
+@@ -12,26 +12,25 @@
+
+ ### 2. Local-substitutable
+
+-Dependencies that have local test stand-ins (PGLite for Postgres, in-memory filesystem). Deepenable if the stand-in exists. The deepened module is tested with the stand-in running in the test suite. The seam is internal; no port at the module's external interface.
++Dependencies that have local stand-ins (PGLite for Postgres, in-memory filesystem). Define the seam at the module's interface and pass the dependency in so it stays mockable, with or without a stand-in or a test. Wire the real implementation at the entry point; a stand-in can replace it later.
+
+ ### 3. Remote but owned (Ports & Adapters)
+
+-Your own services across a network boundary (microservices, internal APIs). Define a **port** (interface) at the seam. The deep module owns the logic; the transport is injected as an **adapter**. Tests use an in-memory adapter. Production uses an HTTP/gRPC/queue adapter.
++Your own services across a network boundary (microservices, internal APIs). Define a **port** (interface) at the seam. The deep module owns the logic, and the transport is passed in as an **adapter** even when there is only one implementation and no tests. Wire the real HTTP/gRPC/queue adapter at the entry point. Do not add a second adapter or fabricated mock to justify the seam, and keep no hidden clients.
+
+-Recommendation shape: *"Define a port at the seam, implement an HTTP adapter for production and an in-memory adapter for testing, so the logic sits in one deep module even though it's deployed across a network."*
++Recommendation shape: *"Define a port at the seam and inject the transport adapter, so the logic sits in one deep module even though it's deployed across a network. The one production adapter is wired at the entry point and stays mockable."*
+
+ ### 4. True external (Mock)
+
+-Third-party services (Stripe, Twilio, etc.) you don't control. The deepened module takes the external dependency as an injected port; tests provide a mock adapter.
++Third-party services (Stripe, Twilio, etc.) you don't control. The deepened module takes the external dependency as an injected port and keeps it mockable, with no hidden client. Wire the real client at the entry point. Do not fabricate a mock adapter just to justify the seam.
+
+ ## Seam discipline
+
+-- **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a port unless at least two adapters are justified (typically production + test). A single-adapter seam is just indirection.
+-- **Internal seams vs external seams.** A deep module can have internal seams (private to its implementation, used by its own tests) as well as the external seam at its interface. Don't expose internal seams through the interface just because tests use them.
++- **Inject every dependency, even with one implementation and zero tests.** Pass it in through small parameters, functions, or constructors at the seam, and keep it mockable. Wire real dependencies at the entry point. Do not wait for a second adapter, stand-in, or test to justify injection, and do not add speculative wrapper layers, fabricated mocks, or hidden clients.
++- **Internal seams vs external seams.** A deep module can have internal seams (private to its implementation) as well as the external seam at its interface. Don't expose internal seams through the interface just because tests use them.
+
+-## Testing strategy: replace, don't layer
++## Testing strategy: the interface is the test surface
+
+-- Old unit tests on shallow modules become waste once tests at the deepened module's interface exist; delete them.
+-- Write new tests at the deepened module's interface. The **interface is the test surface**.
+-- Tests assert on observable outcomes through the interface, not internal state.
+-- Tests should survive internal refactors, since they describe behaviour, not implementation. If a test has to change when the implementation changes, it's testing past the interface.
++- For each automated test you add or keep, follow `coding` part 3: it must catch a concrete failure that sound reasoning and normal direct validation miss, with an independent expectation. Otherwise skip it, or prune it only when tests are in scope.
++- Use `testing` to reason about behavior and check it manually. Do not ask the user about tests, weaken a test, or take this as permission to change tests.
++- A test at the deepened module's interface asserts observable outcomes through the interface, not internal state, and should survive internal refactors. If a test has to change when the implementation changes, it is testing past the interface.
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -62,7 +62,7 @@
+ - **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, mockable, swappable parts; they just aren't part of the interface. A module can have **internal seams** (private to its implementation, used by its own tests) as well as the **external seam** at its interface.
+ - **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across N callers, it was earning its keep.
+ - **The interface is the test surface.** Callers and tests cross the same seam. If you want to test *past* the interface, the module is probably the wrong shape.
+-- **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam unless something actually varies across it.
++- **Inject every dependency.** Pass it in through small parameters, functions, or constructors and keep it mockable, even with one implementation or zero tests. Wire real dependencies at the entry point. Do not add speculative wrapper layers, fabricated mocks, or hidden clients.
+
+ ## Designing for testability
+
+@@ -110,5 +110,5 @@
+
+ ## Going deeper
+
+-- **Deepening a cluster given its dependencies**, see [DEEPENING.md](DEEPENING.md): dependency categories, seam discipline, and replace-don't-layer testing.
++- **Deepening a cluster given its dependencies**, see [DEEPENING.md](DEEPENING.md): dependency categories, seam discipline, and the test surface.
+ - **Exploring alternative interfaces**, see [DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md): spin up parallel sub-agents to design the interface several radically different ways, then compare on depth, locality, and seam placement.

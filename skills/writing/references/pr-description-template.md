@@ -97,9 +97,9 @@ flowchart LR
 ```
 
 - <**Live proof (dev):** for IaC, IAM, network, ingress, auth or deploy changes, the dev apply and the user flow run end to end, with its real output. When dev was not reached, write "not run in dev", say why, and state explicitly that `tofu plan`, unit tests, mocks, and CI do not prove this change live in dev.>
-- <Unit tests: measured count, and the count on the base branch.>
+- <Unit tests: measured count, and the count on the base branch, if any.>
 - <Integration or end-to-end runs: what, where, the result.>
-- <New tests per area: a table if there are more than three areas.>
+- <Tests added or kept that meet `coding` part 3, with their independent source; a table if there are more than three areas.>
 
 ## Review path
 
@@ -121,6 +121,6 @@ Skip `<fixture paths>` except where a step above points to it.
 - **Opener.** Lead with the size split. A reviewer who sees "711 files" and nothing else assumes the worst.
 - **Size table.** Pick the files a reviewer would ask about: the ones that shrank, grew, moved, or were deleted. Five to eight rows.
 - **Why.** Concrete beats general. "REST search takes 7 params, MCP takes 4" beats "the surfaces were inconsistent".
-- **What to check.** Point at the smallest file that holds the seam, then at the test that proves the behaviour.
+- **What to check.** Point at the smallest file that holds the seam, then at the test or live check that proves the behaviour when one exists.
 - **Behaviour changes.** Number them the same way as the spec, so a reviewer can cross-check.
 - **Review path.** Group commits by step. Say what to read in each group, including "the import diff only" for a pure move.

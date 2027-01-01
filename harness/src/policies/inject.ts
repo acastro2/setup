@@ -23,7 +23,7 @@ const CODE_FILE =
 const UI_TEXT =
   "UI file (advisory reminder, not a check): load the `coding` skill's web UI reference and the `visual-design` skill for UI rules and accessibility; take a browse screenshot after the change."
 const UNTIL_LOADED =
-  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output; add a test only when the `coding` skill part 3 allows it and a separate `test-writer` agent writes it; never weaken or skip a test; read `writing/references/pr-description.md` before any PR body."
+  "Until it loads: read the code and its callers first; make the smallest change and stay in scope; prove it by running the real path and show the output. Inject dependencies so they stay mockable even without tests (`coding` part 2). Use `testing` to reason, check manually and assess written tests. Inference is not a run. Apply `coding` part 3 to add, keep or prune tests. Only the independent `test-writer` can change tests. Builders must never write or edit a test file by any tool. Never mock the code under test; never weaken or skip a test; read `writing/references/pr-description.md` before any PR body."
 const CODING_TEXT = `Code change (advisory reminder; the \`coding\` skill owns the rules): load the \`coding\` skill first. ${UNTIL_LOADED}`
 // 91% of worker sessions never loaded `coding` (2026-11-20 to 12-04). A worker's tools are host-specific; tell it at once.
 const WORKER_TEXT = `You are a coding worker; your tools are only what this host gives this session. Before you read or edit code, load the \`coding\` skill now; it owns the coding rules. ${UNTIL_LOADED}`

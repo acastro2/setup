@@ -1,6 +1,6 @@
 ---
 name: coding
-description: "Alex's coding standards for writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and for opening a PR or changing its body. Load before the first edit or review. Read first, make the smallest change, run it, and check the diff. Part 3 decides when to add a test. Use testing alongside for test design, manual passes, pruning and CI/CD; writing for PR text; reviewer for a PR critique."
+description: "Alex's coding standards for writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and for opening a PR or changing its body. Load before the first edit or review. Read first, make the smallest change, run it, and check the diff. Part 3 owns the only rule for adding, keeping and pruning tests. Use testing alongside to reason from evidence, run checks and design or judge tests; writing for PR text; reviewer for a PR critique."
 license: MIT
 ---
 
@@ -41,7 +41,7 @@ The rules apply to every language. A domain reference adds to them; it never ove
 - **Between options of the same size, take the one that is right on edge cases.** Deletion beats addition.
 - **Mark a shortcut with a known limit:** `shortcut: <the limit>, <when to upgrade>`.
 - **Comment only the why.** Never narrate what the code says.
-- **Put a seam only where the real dependency is outside the process or non-deterministic** (clock, network, filesystem, database, subprocess). Inject a dependency only when you need a second implementation. Construct everything else directly.
+- **Inject every dependency, even with one implementation and zero tests.** Wire real clients, clocks, randomness, configuration and I/O at the application entry point. Pass them in as arguments, functions or constructor parameters. A caller must be able to replace or mock each collaborator without editing the logic or patching globals. Use existing project conventions. Do not add a framework or wrap pure values just for injection.
 
 **Why:** every line we add is a line we maintain. Ponytail measured these rules on 39 agentic tasks: 53% less code, 26% less cost, same hidden checks passed. That benchmark is the author's own.
 
@@ -63,25 +63,32 @@ Every result reports its proof in a **MANUAL PROOF** block; a delegated worker r
 
 Tests:
 
-- **Avoid tests. Prove the change by validation.** Run the real code path and show it works. Then show nothing else broke: run the existing tests the change touches, and the lint, typecheck and build the repo has. A throwaway script, a spike, a config value or a rename needs only the run.
+- **Prove the change by real execution first.** Run the real code path and show it works. Then show nothing else broke: run the existing tests the change touches, and the lint, typecheck and build the repo has. A throwaway script, a spike, a config value or a rename needs only the run.
 - **Run only the existing tests the change touches. Never the full suite locally.** Name the files or filter by test name. CI runs the full suite: on a PR, read its result and report it.
-- **Add a new test only when it is strictly necessary.** That is: the change touches money, auth or security, data writes or migrations, or it fixes a bug that needs a regression guard, and a run of the real code cannot prove the behavior or keep it proven. Nothing else gets a test: not other logic, not a helper, not coverage, not a snapshot of what the code does now. Take the expected values from the rule, not from the code. Read [test shapes](../testing/references/test-shapes.md) only when you write an allowed test or fix an existing one.
+- **Add or keep an automated test only if you can show all three:**
+  1. **A concrete, meaningful failure.** Name the failure a user or operator would hit and the wrong result.
+  2. **Why competent reasoning and ordinary direct validation miss it.** A careful reading, the real code path, or a targeted run must not already settle it.
+  3. **An independent expected result or source, not the implementation.** The expected value comes from the spec or the rule, not the code. A test that repeats the code's logic confirms the same mistake and fails on safe refactors.
+
+  Risk categories, bug fixes, coverage targets and TDD do not qualify or disqualify a test. A single export can miss corruption where buffers split a multibyte character. Checking every split against an independent UTF-8 conformance fixture adds value. Copying a pricing formula into its test does not: both can make the same mistake.
+
+- **Decide without asking me.** Use `testing` to reason, check manually or assess [test shapes](../testing/references/test-shapes.md). If a check fails or the expected result has no independent source, skip the proposed test. In an authorized prune, remove or rewrite only passing tests that fail this rule. Report gaps outside scope. A review authorizes no edits.
 - **The full test suite of any repository must finish in under 60 seconds of CI wall clock,** shards included. Read the time from the last CI run before you add a test. If the suite takes 60 seconds or more, add no test: report it as a Blocker with the measured time, and propose the fix (prune, isolate, or shard; use the `testing` skill's [CI/CD guide](../testing/ci-cd.md) only when editing CI workflows). Do not delete tests yourself to get under the budget.
-- **When an existing test fails, the code is wrong until you show otherwise.** Change a test only when you can name the rule that changed and I agreed. If it looks wrong, stop and flag it; in delegated work return `blocked`. Never delete, skip or weaken a test to get green, and never special-case a test's input.
-- **In delegated work,** the parent agrees the test seam with me first. Before the builder starts, the parent gives the objective, rule and public entry point to the separate `test-writer` role or pattern named in the host guide. Only that role writes allowed tests. It shows that they fail before the fix and when the rule breaks, then prunes them. The builder may run tests but never writes or edits them. Read [the worker contract](references/contract.md) in full before delegating. It owns the template, example and shared verification procedure.
+- **When an existing test fails, check the code first.** Change an expectation only if the rule changed. Cite that rule. Otherwise report an unexplained failure; a builder returns `blocked`. Never delete, skip, weaken or alter a failing test to get green. Never special-case a test's input.
+- **Use an independent writer only for test edits.** Builders can run tests, never edit them. Give the writer the objective, rule and public entry point, not the builder's solution. Show each new or rewritten test fail on the base or a deliberately broken rule and pass on fixed code. No test-first requirement or approval of the test boundary. Follow [the worker contract](references/contract.md) for `TESTS-CHANGED:` and verification.
 
 **Why:** a run is a signal the agent did not write itself. In one week (2026-11-27 to 12-03) product repos needed 72 fix PRs after changes shipped as working: 39 were real-environment facts that plans and mocks cannot see (IAM, security groups, AWS limits), 11 were mocks that skipped the real path, and one dev flow took 17 fix PRs, one blocker each. A suite over 60 seconds stops being run, so every test added to it is a cost nobody checks. A test derived from the agent's own code holds the same reading of the task as the code, so it confirms the error. Evidence (read only when defending or changing a rule in part 3): [verify and test evidence](../testing/references/verify-and-test-evidence.md).
 
 ## 4. Finish
 
-- **If you added or changed tests, run [the prune](../testing/references/prune-tests.md) on them** and delete what it flags. Scope it to the change, never the whole repo. Say in one line: deleted, rewritten, or "nothing to prune".
+- **For tests added or touched,** have the independent writer apply part 3 before [the prune checklist](../testing/references/prune-tests.md). A surviving mutation alone is not grounds for removal. Examples do not authorize production code changes. Rerun affected checks and report what the writer deleted or rewrote, or "nothing to prune".
 - **For a big or risky change, have a fresh context review the diff.** Big or risky: more than one file, more than about 20 changed lines, or auth, money, data, infrastructure or security. Give a subagent the spec and the diff, not this conversation, and have it load `reviewer`. Without subagents, load `reviewer` yourself.
 - **For a smaller change, write one line each for spec, standards and production risk.** Skip the review for a throwaway script, a config value or a rename.
-- **Check the diff for test cheating:** an edited or deleted existing test, a new skip, or code that special-cases a test's input.
+- **Check the diff for test cheating:** an edited or deleted existing test without a named changed rule or authorized prune, a new skip, or code that special-cases a test's input.
 - **Fix every Blocker and Should-fix you can.** Bring the rest to me through the host decision tool bound in the global asking rule; a cancelled or failed question is not consent to a choice.
 - **Before you write any PR body, read [the PR description standards](../writing/references/pr-description.md) in full, in this session, every time.** This applies to `gh pr create` and to `gh pr edit --body*`, for root sessions and workers alike, and whether or not you use a structured `--body-file`. A summary of it, your memory of it, or this line is not a read. The `pr-body` harness gate admits a structured `--body-file` or a legacy session path signal, but that allow is not proof of reading: never infer a read from an allow. Then follow the standards end to end: gather the facts, use [the template](../writing/references/pr-description-template.md) and [the diagram patterns](../diagrams/references/pr-description-diagrams.md), write the body to a file, post it with `--body-file`, and run the render check it gives.
 - **Docs ship with the code, in the same PR.** Never open a PR that only holds docs, ADRs, or Canon files ahead of code unless I ask or there is no code (a typo, a dead link). Write the ADR, the Canon change, and the doc update while you build, and put them in the PR with the code they describe. Follow [the docs standards](../writing/references/docs.md).
-- **The testing references above live in the `testing` skill.** You can read them directly; `/testing` is the entry point for manual-test, prune-tests, test shapes, proof, and CI/CD. `coding` part 3 stays the rule for when tests are allowed.
+- **The testing references above live in the `testing` skill.** You can read and use them directly; `/testing` is the entry point for reasoning from evidence, manual-test, prune-tests, test shapes, proof, and CI/CD. `coding` part 3 stays the only rule for adding, keeping and pruning tests.
 
 **Why:** a finding I make after you report done costs a whole extra round. A reviewer that saw only the spec caught more seeded faults than the builder's own check ([arXiv 2610.28667](https://arxiv.org/abs/2610.28667)). A reader must understand a PR before the diff, and a body from memory gets a number wrong. From 2026-11-13 to 12-04, 26 of 48 sessions that opened a PR never read the standards, and 11 of the 13 worker PRs were among them.
 
@@ -95,7 +102,7 @@ Load **only** the reference row that matches your current step, right before you
 | Writing or reviewing Web UI code: HTML, CSS, components, pages, forms | [Web interface standards](references/web-interface.md) |
 | Choosing or reviewing the look of a UI, deck, chart, or illustration | [Visual design](../visual-design/SKILL.md) |
 | Opening a PR, writing its body, or changing its body | [PR description standards](../writing/references/pr-description.md), with its [template](../writing/references/pr-description-template.md) and [diagram patterns](../diagrams/references/pr-description-diagrams.md) |
-| Writing an allowed test, or fixing an existing one | [Test shapes](../testing/references/test-shapes.md) |
+| Designing, judging, or writing a test, or fixing an existing one | [Test shapes](../testing/references/test-shapes.md) |
 | Finishing a change that added or changed tests | [The prune](../testing/references/prune-tests.md) |
 | Running a full manual test pass on a live UI, API, CLI, or deploy | [Manual test protocol](../testing/references/manual-test.md) |
 | Defending or changing a rule in part 3 | [Verify and test evidence](../testing/references/verify-and-test-evidence.md), [real-work tracking](../testing/references/real-work-tracking.md) |

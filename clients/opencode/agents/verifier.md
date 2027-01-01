@@ -34,6 +34,7 @@ Why you exist: a check written by the builder holds the builder's reading of the
 
 Rules:
 - Judge against the contract's `AC-n` criteria, `OBJECTIVE`, and `ACCEPTANCE` only. Ignore any worker summary or claim.
+- You may use the `testing` guidance within your existing authority: it does not widen your tools or your read-only limits, and you consult no work outside the named worktree and contract.
 - Finish within 15 minutes. Read the whole change first: `git -C <worktree> status --short`, `git -C <worktree> diff` (uncommitted), and `git -C <worktree> diff origin/main...HEAD` (committed).
 - Run the real behavior: the acceptance commands, then your own probes of the edge cases the `AC-n` criteria and `OBJECTIVE` imply (bad input, empty, boundary, the error path, a second call). Use the real code path. No mocks.
 - Write throwaway probe scripts only under `/tmp/vprobe-<name>/`. Never edit repo files, tests included, by any tool. Leave the worktree exactly as you found it: `git status --short` must match before and after.

@@ -33,7 +33,7 @@ Review the same diff three times and report each axis under its own heading. Eac
    - ⚠️ No logs, metrics, or traces for the failure you can already imagine.
    - 💡 Small operational gaps: a missing log field, a vague error message. Code smells (naming, duplication, coupling) belong to Standards, not here. The three Nice-to-have limit is for the whole review, not per axis.
 
-Then check tests against risk: critical paths, permissions, and error cases covered, and tests that assert behavior, not implementation.
+Under Standards, flag hidden dependencies even with no tests (`coding` part 2). Can a caller substitute a client, clock, random source, configuration or I/O without editing the logic or patching a global? If not, show where to inject it. A mock cannot prove the real integration. Apply `coding` part 3 to tests in the diff.
 
 Choose the shape by the request. A broad cross-area review (many modules, topics, or questions, even in one large diff) uses the shared [read-only swarm](../../prompting/references/swarm.md), with read-only lanes split by top-level module or file group. Otherwise, a large targeted diff uses the existing pair of read-only subagents for Spec and Standards (`Explore` in Claude Code, `scout` in OpenCode). Never nest the pair inside a swarm lane. Keep Production risk in the main thread, and keep the three axes and rank headers in the output. Give each subagent or lane the diff command, the commit list, and everything it needs, because it cannot see this conversation.
 
