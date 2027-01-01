@@ -44,6 +44,7 @@ jobs:
         run: ./dist/setup lang-check
 
       - name: kb binary root check
+        shell: bash
         run: ./dist/kb root --root /example | grep -x /example
 
       - name: Config audit
