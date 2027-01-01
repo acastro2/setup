@@ -19,6 +19,11 @@ flowchart LR
 
 | Path | Owns |
 | --- | --- |
+| `package.json` | Private root Bun package with the `build` script; no root dependencies, so `cli/bun.lock` and `harness/bun.lock` stay independent |
+| `mise.toml`, `mise.lock` | Bun 1.5.0 pin and locked downloads for macOS arm64 and Linux x64; `mise run build` runs the root build, and `mise run check` and `mise run test` run the tasks in `mise-tasks/` |
+| `apps/setup/main.ts` | Entry point for compiled `dist/setup` (bundles `cli/setup.ts`) |
+| `apps/kb/main.ts` | Entry point for compiled `dist/kb` (bundles the standalone `kb/src/cli.ts`) |
+| `scripts/build.ts` | Host-native Bun compile of `dist/setup` and `dist/kb` with ambient dotenv and bunfig autoload off; `dist/` is ignored |
 | `cli/setup.ts` | Unified Bun + TypeScript setup CLI (`sync`, `apply`, `doctor`, `leak-check`, `lang-check`) |
 | `cli/skill-scan.ts` | Offline `cisco-ai-skill-scanner==2.3.2` gate for `skills/`; fails only on new HIGH/CRITICAL findings absent from `scripts/skill-scan-baseline.txt` |
 | `cli/config-audit.ts` | Two-check agent-config audit for `clients/` and `profiles/`: hidden Unicode (CRITICAL) and unpinned `npx`/`bunx`/`uvx`/`pnpm dlx`/`bun x` MCP runners (HIGH); fails only on new findings absent from `scripts/config-audit-baseline.txt` |
@@ -30,6 +35,7 @@ flowchart LR
 | `docs/CONTRACT.md` | Unified contract, 5 invariants, profile and secrets model, migration phases |
 | `bootstrap/` | Host bootstrap scripts and package manifests; mise configs live in `bootstrap/home/` and `bootstrap/profiles/` (`vm.mise.toml` for the VM) |
 | `mise-tasks/` | File tasks behind `mise run check` and `mise run test`; CI calls the same scripts |
+| `dist/` | Ignored build output for the compiled `setup` and `kb` binaries; never committed or installed on a host |
 | `harness/` | Agent harness source and apply tooling |
 | `skills/` | Shared agent skills: local skills plus pristine `skills/_upstream/` submodules and `skills/upstream-steering/` overlays built into ignored `skills/.build/` by `scripts/skills_build.ts`, then linked one skill at a time into `~/.agents/skills` and `~/.claude/skills`; see the Skills section below |
 | `upstreams.json` | Manifest at the repo root mapping each upstream-backed skill to its submodule, path, and optional `exclude` globs and `into` subfolder; `.gitmodules` pins the submodule commits |
@@ -67,13 +73,27 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (leak check, language lock, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (root binary build, binary leak check, binary language lock, compiled `kb root`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
+
+## Build binaries
+
+`mise run build` (it runs `bun run build`) compiles host-native `dist/setup` and `dist/kb` from the entry points in `apps/setup/` and `apps/kb/`. The build uses the pinned Bun 1.5.0 in `mise.toml` and `mise.lock` (macOS arm64 and Linux x64). Both binaries disable ambient dotenv and bunfig autoloading, so a file in the working directory cannot change a built command.
+
+- Binaries are native to the host and embed the Bun runtime, so each binary is large. There is no cross-compile.
+- `dist/` is ignored build output. It is never committed and never installed on a host.
+- Rebuild after source or config changes. A failed build leaves the legacy entry points (`bin/setup-*`, `cli/setup.ts`, `kb/bin/kb`, `bun scripts/skills_build.ts`) usable.
+- Keep `setup` in `<checkout>/dist/`. A symlink works from another directory. Without `--repo`, `apply` stops before writing if it cannot identify the checkout. Compiled `apply` runs its bundled skill builder in the target checkout. Source `apply` still runs the target's `scripts/skills_build.ts`.
+- The `checks` CI job runs `bun run build` with the pinned `setup-bun` action, then runs `./dist/setup leak-check`, `./dist/setup lang-check`, and checks `./dist/kb root --root /example`. Local builds use the same root build through `mise run build`. Existing CI jobs, gates, and action pins stay in place.
 
 ## Quick commands
 
 | Goal | Command |
 | --- | --- |
+| Build compiled setup and kb commands | `mise run build` |
+| Scan tracked files for secret leaks with the binary | `./dist/setup leak-check [<repo-dir>]` |
+| Check the script language lock with the binary | `./dist/setup lang-check [<repo-dir>]` |
+| Print a kb vault root with the binary | `./dist/kb root --root /example` |
 | Check sync status without changes | `./bin/setup-sync --check [<repo-dir>...]` |
 | Fast-forward clean repos | `./bin/setup-sync [<repo-dir>...]` |
 | Apply named links for a profile | `./bin/setup-apply --profile work` |
@@ -91,7 +111,7 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Run root pre-commit | `pre-commit run --all-files` |
 | Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
 
-When `<repo-dir>` is omitted, `setup-sync`, `setup-apply`, `setup-doctor`, and `leak-check` default to the repo containing the script (following symlinks), or the current git repo for `leak-check`.
+`apply` and `doctor` take `--repo <dir>`. `sync` takes positional directories. All three default to the checkout containing the script or binary, following symlinks. `leak-check` and `lang-check` take a positional directory, then try the current Git repo and finally the tool's checkout if you omit it.
 
 ## What not to do
 
