@@ -38,6 +38,10 @@ export function guardNewSurface(env: Env): Out | null {
   const info = realResolve(absPath)
   if (!info) return null
 
+  // Skip git when no path suffix can match SURFACE_RE for any possible repo root.
+  const segs = info.resolvedPath.split(sep)
+  if (!segs.some((_, i) => SURFACE_RE.test(segs.slice(i).join("/")))) return null
+
   const top = git(["rev-parse", "--show-toplevel"], info.existingDir)
   if (!top.ok || !top.out) return null
 

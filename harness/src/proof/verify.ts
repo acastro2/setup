@@ -116,8 +116,10 @@ const ANSI = /\x1b\[[0-9;]*[a-zA-Z]/g
 export function classifyInfra(tailRaw: string): string | null {
   const tail = tailRaw.replace(ANSI, "")
   // A single command can report both a missing tool and a failed assertion.
-  if (/\b(?:AssertionError|AssertionFailedError|assertion failed)\b|^\s*(?:error:\s*)?expect\(.+\)\./im.test(tail))
-    return null
+  if (/\b(?:AssertionError|AssertionFailedError|assertion failed)\b/im.test(tail)) return null
+  if (/^\s*(?:(?:error:\s*)?expect\(.+\)\.|(?:E\s+|>\s+)?assert(?:\s|\())/im.test(tail)) return null
+  // pytest --tb=no can hide the assertion. A generic '1 fail' can also mean a missing import in Bun.
+  if (/^\s*FAILED\s+.+::|(?:^|\s)[1-9]\d* failed\b/m.test(tail)) return null
   let m =
     /(?:^|\n)(?:\/(?:usr\/)?bin\/)?(?:sh|dash):\s*(?:\d+:\s*)?([^\n:]+):\s*(?:not found|Too many levels of symbolic links)\b/.exec(
       tail,

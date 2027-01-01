@@ -128,7 +128,7 @@ function hasDraftPrCreate(P: ReturnType<typeof parse>): boolean {
   })
 }
 
-function findPushes(P: ReturnType<typeof parse>, cwd: string): Push[] {
+export function findPushes(P: ReturnType<typeof parse>, cwd: string): Push[] {
   const out: Push[] = []
   for (const [n, a] of P.commands.entries()) {
     const g = gitSubcmd(a, cdDir(P.dirs[n], cwd))
@@ -495,15 +495,18 @@ export function pushGate(
     }
 
     for (const { src, dst } of entries) {
+      const target = (dst === "HEAD" ? current : dst).replace(/^refs\/heads\//, "")
+      const draftPr = target && !MAIN.has(target) && hasDraftPrCreate(P)
+      const isHeadPush = src === "HEAD" || (current !== "" && src.replace(/^refs\/heads\//, "") === current)
+      if (!draftPr && isHeadPush && hasChainedCommit && chainedNonDoc)
+        return { ruleId: "push-gate" as const, message: MESSAGE }
+
       const sha = resolveCommit(push.cwd, src, headSha)
       if (!sha) return { ruleId: "push-gate" as const, message: MESSAGE }
-      const target = (dst === "HEAD" ? current : dst).replace(/^refs\/heads\//, "")
 
-      if (target && !MAIN.has(target) && hasDraftPrCreate(P)) continue
+      if (draftPr) continue
 
-      const isHeadPush = src === "HEAD" || (current !== "" && src.replace(/^refs\/heads\//, "") === current)
       if (isHeadPush && hasChainedCommit) {
-        if (chainedNonDoc) return { ruleId: "push-gate" as const, message: MESSAGE }
         if (chainedAllDoc) {
           if (
             (chainedAllExplicitPaths || stagedAreOnlyDocs(push.cwd)) &&

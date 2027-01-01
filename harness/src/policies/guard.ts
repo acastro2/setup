@@ -171,7 +171,7 @@ function decodeEscape(src: string, i: number): { ch: string; next: number } {
 
 // Tolerant JS lexer: skips comments and regex literals, decodes strings and template literals (with nested `${...}`).
 // Never throws on syntax errors or unclosed quotes/braces.
-function lex(src: string, start = 0, stopAtBrace = false): { tokens: Tok[]; next: number } {
+export function lex(src: string, start = 0, stopAtBrace = false): { tokens: Tok[]; next: number } {
   const tokens: Tok[] = []
   let i = start
   let braceDepth = 0
