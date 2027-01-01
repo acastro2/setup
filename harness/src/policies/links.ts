@@ -2,7 +2,7 @@
 // Tool rows keep only a resource kind and short digests: never raw targets, numbers, titles or URLs.
 import { createHash } from "node:crypto"
 import type { Database } from "bun:sqlite"
-import { parse, producerText } from "../shell/parse.ts"
+import { producerText } from "../shell/parse.ts"
 import {
   GH_API_VAL_FLAGS,
   GH_PR_REVIEW_VAL_FLAGS,
@@ -18,7 +18,7 @@ import {
   REST_PR_REVIEW_RE,
 } from "../shell/gh.ts"
 import type { HarnessEvent } from "../types.ts"
-import { commitWrites, gitHelp, gitOptions } from "./authorship.ts"
+import { commitWrites, gitHelp, gitOptions, parseActions } from "./authorship.ts"
 import { q1, type Env } from "./util.ts"
 
 export const LINKS_MSG =
@@ -583,7 +583,7 @@ function ghHints(rawArgs: string[], prCreates: Array<OutwardHint | null>): Outwa
 function shellHints(command: string, output: string | undefined, createdPr?: (url: string) => void): OutwardHint[] {
   let P
   try {
-    P = parse(command)
+    P = parseActions(command)
   } catch {
     return []
   }
@@ -812,7 +812,7 @@ const LEGACY_REAL_WORK_SHELL =
 const PR_WORK_SUBS = ["create", "merge"]
 const PR_CREATE_SUBS = ["create"]
 const DATA_PROGS = new Set(
-  "echo printf cat grep egrep fgrep rg ag sed awk gawk mawk nawk head tail less more diff sort wc tr cut ls find file stat bat jq yq tee man tldr which type whereis read test [ [[ true false sleep".split(
+  "echo printf print logger cat grep egrep fgrep rg ag sed awk gawk mawk nawk head tail less more diff sort wc tr cut ls find file stat bat jq yq tee man tldr which type whereis read test [ [[ true false sleep".split(
     " ",
   ),
 )
@@ -872,7 +872,7 @@ function tokensRealWork(tokens: string[], output?: string): boolean {
 export function shellRealWork(command: string, output?: string): boolean {
   let P
   try {
-    P = parse(command)
+    P = parseActions(command)
   } catch {
     return LEGACY_REAL_WORK_SHELL.test(command)
   }
@@ -901,7 +901,7 @@ export function shellRealWork(command: string, output?: string): boolean {
 
 export function shellCreatesPr(command: string | string[]): boolean {
   try {
-    const commands = typeof command === "string" ? parse(command).commands : [command]
+    const commands = typeof command === "string" ? parseActions(command).commands : [command]
     return commands.some((c) => progName(c) === "gh" && ghPrCommand(c.slice(1), PR_CREATE_SUBS))
   } catch {
     return false

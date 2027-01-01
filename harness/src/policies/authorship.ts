@@ -69,6 +69,34 @@ const COMMIT_VALUE_FLAGS = new Set([
 
 export const gitHelp = (arg: string): boolean => arg === "--help" || arg === "--help-all" || arg === "-h"
 
+// Guards inspect a heredoc if any shell occurs on its line. For action
+// evidence, isolate the command that reads it, including its downstream pipe.
+// Leave ambiguous headers (e.g. several bodies) to the conservative parser.
+export function parseActions(command: string) {
+  if (!command.includes("<<")) return parse(command)
+  const lines = command.split("\n")
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (!line.includes("<<")) continue
+    const tokens = [
+      ...line.matchAll(/\\.|'[^']*'|"(?:\\.|[^"\\])*"|<<<|<<-?[ \t]*(['"]?)([\w.-]+)\1|[<>]&|&>|&&|\|\||\|&|[;&|]/g),
+    ]
+    const docs = tokens.filter((m) => m[2])
+    if (docs.length !== 1) continue
+    const doc = docs[0]!
+    let end = i + 1
+    while (end < lines.length && lines[end]!.replace(/^\t+/, "") !== doc[2]) end++
+    if (end === lines.length) break
+    const before = tokens.findLast((t) => t.index < doc.index && /^(?:&&?|\|\|?|\|&|;)$/.test(t[0]))
+    const after = tokens.find((t) => t.index > doc.index && /^(?:&&?|\|\||;)$/.test(t[0]))
+    if (after) lines[end] += "\n" + line.slice(after.index + after[0].length)
+    const head = line.slice(0, after?.index)
+    lines[i] = before ? head.slice(0, before.index) + "\n" + head.slice(before.index + before[0].length) : head
+    i = end
+  }
+  return parse(lines.join("\n"))
+}
+
 // Git accepts unique long-option prefixes, including for flags that consume
 // the next word. Keep ambiguous prefixes unchanged rather than guessing.
 export function gitOptions(values: ReadonlySet<string>, switches: string): (name: string) => string {
@@ -134,7 +162,7 @@ export interface CommitAuthorship {
 // Extract target directories for real `git commit` invocations in a shell command.
 export function commitDirs(command: string, cwd: string): string[] {
   const dirs: string[] = []
-  const P = parse(command)
+  const P = parseActions(command)
   for (const [n, a] of P.commands.entries()) {
     if (a[0] !== "git") continue
     let dir = cdDir(P.dirs[n], cwd)
