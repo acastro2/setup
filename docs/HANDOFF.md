@@ -1,6 +1,17 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [2d03f23](https://github.com/acastro2/setup/commit/2d03f232c07d06d5a5a8b629cfd27e6936d9c120)
+Updated: 2027-01-01, HEAD [c55b4c8](https://github.com/acastro2/setup/commit/c55b4c82d3c7802eda41357471ad67517adc7663)
+
+## Remaining setup checks
+
+State: The [guide migration](https://github.com/acastro2/setup/commit/14a79115ed480205132e5660b68ec1c8121f1e46) passed 16 live runs across OpenCode and Claude Code. Both installed guides contain `Private terminal reports`. The [Claude verifier fix](https://github.com/acastro2/setup/commit/ccf78bd216117daba54e2f1511811f27a34a3a3a) shipped separately.
+
+The [completion repair](https://github.com/acastro2/setup/commit/2d03f232c07d06d5a5a8b629cfd27e6936d9c120) passed [CI](https://github.com/acastro2/setup/actions/runs/53096670141). On this Mac, `readlink ~/.local/state/harness/current` ended in `2d03f232c07d06d5a5a8b629cfd27e6936d9c120`. A fresh OpenCode run recorded the reply and URL once. The installed Claude hook blocked eight unfinished stops. The old chat still got a `stop-links` reminder after a wrap-up with three links.
+
+Next:
+1. Compare the old chat's stop record with a fresh run using Markdown links. Do not reload all locations. That cancels pending approvals.
+2. Check the separate Mac guard work with its owner. Do not change that worktree.
+3. Report which earlier requests shipped, what remains open and who owns each item. Check the installed skills against both guides.
 
 ## Private terminal reports
 
