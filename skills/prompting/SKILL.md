@@ -20,6 +20,7 @@ Derive each brief from the current prompt. Send each role only what it needs, ca
 - Builder: keep the existing [coding contract](../coding/references/contract.md), including the absolute skill path, allowed files, invariants and acceptance commands.
 - Blind verifier: only the objective, acceptance and worktree path. Never send the builder's answer.
 - Lanes: fan out only when the objective splits into parts that touch different files and share no interface. Write the lane table first: lane, files owned, interfaces that must not change, done-check. Each lane gets its own worktree, never the main checkout and never another lane's worktree, with its own ports and test database names from its lane number. Open no lane for work outside the objective. Merge lane branches into one objective branch, run the end-to-end check there, and open one PR; open more than one only when a part must ship on its own: a different repo, deploy, or owner.
+- Broad read-only evidence: a request to cover many distinct areas or questions uses the shared [read-only swarm protocol](references/swarm.md): 50 read-only lanes by default, `--lanes N`, and one `smart` synthesis. The `Lanes:` rule above stays for parallel build workers on disjoint files and worktrees. Only the eight skills that link to this protocol opt in; loading prompting does not start a swarm. Narrow requests and incidental loads keep the normal route.
 
 If no rule or user choice settles which skill or agent fits the task, use [Jev](../jev/SKILL.md) to choose among the options.
 

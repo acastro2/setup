@@ -76,6 +76,10 @@ code change and use `writing` only for words other people will see.
 Use the installed specialists. The build applies `skills/upstream-steering/<skill>/patch/`
 to every upstream-backed skill with local edits, including `cad`, `grilling`, Impeccable, Unslop, Archify and Anatomy. Calling the raw submodule skips those rules.
 
+### Shared read-only swarm
+
+`prompting` owns [the shared read-only swarm protocol](../skills/prompting/references/swarm.md) for broad requests that cover many distinct areas or questions. Eight skills opt in: `coding`, `testing`, `archeologist`, `reviewer`, `project-management`, `writing`, `visual-design`, and `video-generation`; loading `prompting` alone does not start a swarm. Defaults (Alex's choice, 2027-01-01): 50 read-only lanes total, `--lanes N` for a positive integer, at most 30 live at once, one root swarm for each objective, and one read-only `smart` synthesis. Each skill keeps its own rules, report shape, roles, and gates; narrow requests stay on that skill's normal route. Example: a 60-repo API caller map uses `--lanes 60` (30 live, 30 queued); a 20-repo map uses `--lanes 20`; a single-file lookup stays direct.
+
 ## Upstream provenance
 
 More skills here derive from public sources than the upstream dependencies above. This table records every confirmed one, verified by content comparison on 2026-11-12 and re-audited against each upstream on 2026-11-13 and 2026-12-15 (matching text and structure, not names alone). The Pin column is the upstream commit or release the submodule is checked out at; "checked" means compared on that date, "copied" means refreshed from it. Migrated skills live in submodules under `skills/_upstream/`; local text edits live only in `skills/upstream-steering/`, and the shared asking rule lives once in the client rule files, never in `skills/*/SKILL.md`.

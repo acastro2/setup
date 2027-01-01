@@ -35,7 +35,7 @@ Review the same diff three times and report each axis under its own heading. Eac
 
 Then check tests against risk: critical paths, permissions, and error cases covered, and tests that assert behavior, not implementation.
 
-For a large diff, run Spec and Standards as two read-only subagents in parallel (`Explore` in Claude Code, `scout` in OpenCode) and keep Production risk in the main thread. Give each subagent the diff command, the commit list, and everything it needs, because it cannot see this conversation.
+Choose the shape by the request. A broad cross-area review (many modules, topics, or questions, even in one large diff) uses the shared [read-only swarm](../../prompting/references/swarm.md), with read-only lanes split by top-level module or file group. Otherwise, a large targeted diff uses the existing pair of read-only subagents for Spec and Standards (`Explore` in Claude Code, `scout` in OpenCode). Never nest the pair inside a swarm lane. Keep Production risk in the main thread, and keep the three axes and rank headers in the output. Give each subagent or lane the diff command, the commit list, and everything it needs, because it cannot see this conversation.
 
 ## Verify before you assert
 

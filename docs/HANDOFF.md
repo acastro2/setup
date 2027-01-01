@@ -8,6 +8,12 @@ State: `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` hold the thre
 
 Next: after sync, check `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md` for `Private terminal reports`. Check the [harness wrap-up](../harness/HANDOFF.md) separately.
 
+## Shared skill swarms (2027-01-01)
+
+Eight skills now use [one read-only swarm](../skills/prompting/references/swarm.md) for broad work. Alex chose the research defaults. The parent keeps writes, approvals and final checks.
+
+Both clients resolved all eight links in a temporary home. A second setup apply made no changes. A two-scout review and one synthesis ran in OpenCode. A routing check planned 30 + 20 by default and 30 + 1 for `--lanes 31`. It did not launch 50 agents.
+
 ## Harness completion checks (2026-12-31)
 
 All five fixes are live on this Mac. They keep proof with the right task and retry lost PR notices.

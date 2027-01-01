@@ -23,6 +23,10 @@ The same `demo.json` serves both modes.
   of one shot with the first frame of the next. Check motion across the cut, not only the
   endpoints.
 
+## Broad evidence
+
+For requests to review many existing clips, references, or shots (for example, checking both sides of every cut across many clips), use the shared [read-only swarm protocol](../prompting/references/swarm.md): split lanes by shot or source clip, then one `smart` synthesis. No renders and no generation; the parent keeps one `demo.json` and does final capture, render, and QA. A narrow check (one shot or caption) stays direct.
+
 ## Write the shot list
 
 ```json

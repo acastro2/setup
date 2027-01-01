@@ -23,6 +23,7 @@ The rules apply to every language. A domain reference adds to them; it never ove
 - **Read the input and the code before you write.** The spec or ticket if there is one, `CONTEXT.md`, the ADRs in the area you change, the repo's `AGENTS.md`, and the code around the change.
 - **Start a build from a spec only when I say so.** Planning and questions are fine before that. If the work is more than a small change and has no spec, say so and offer a short one.
 - **Do not fix problems outside the slice.** Report them. If the slice is too big for one session, stop and say so.
+- **Broad read-only discovery:** a request to cover many distinct areas (for example, every caller and convention for an API across 20 repos, or a large repo-wide map) uses the shared [read-only swarm protocol](../prompting/references/swarm.md): split read-only lanes by module, service, or caller group, then one `smart` synthesis. Discovery only: no worktree, no edits. Implementation keeps its worktree lanes, and the parent keeps `test-writer` and `verifier`. A narrow lookup (one function, one file) stays direct.
 
 **Why:** a build from memory of the chat builds what you remember, not what I asked for. Scope creep is how a slice stops being demoable.
 

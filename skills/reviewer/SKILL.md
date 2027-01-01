@@ -43,6 +43,8 @@ Run these on every type, in this order. Each one is a place where Alex catches r
 | Message (chat, email, post) | The matching register in `../writing/SKILL.md`. Length against his real sizes is the most common miss. Forwarded exec email also gets the comms forwarding-safety rule. |
 | Plan, idea, decision | The core checks, then go straight to grill rounds (step 5). |
 
+**Broad evidence reviews.** A broad cross-area review (many distinct sections, modules, or documents, even in one large input) uses the shared [read-only swarm protocol](../prompting/references/swarm.md): split read-only lanes by area, document, or module, then one `smart` synthesis. Pin the target first, and keep the rank headers and output shape. In the code layer the swarm replaces the two scouts; keep Spec, Standards, and Production risk in the root thread. Never nest the two-scout pair inside a swarm lane. Otherwise, a large targeted diff keeps the existing two-scout pair, and a small diff, message, or doc stays direct.
+
 ## 4. Rank and write the findings
 
 - 🚨 **Blocker.** Do not ship, send, or merge. Wrong premise, wrong or unverified claim that a decision rests on, unsafe or leaks data, or it fails its own goal. A voice, tone, or style miss is never a Blocker: at most Should-fix. If you have more than about four Blockers, re-rank: some are Should-fix.

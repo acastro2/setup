@@ -40,6 +40,10 @@ For a new Persuade or Experience surface only (landing page, marketing site, por
 
 Never generate an image or video (including deck art), post, upload, publish, or share unless Alex asks for that exact action. A draft or a deck build is not permission.
 
+## Broad evidence
+
+For requests to cover many distinct surfaces, themes, or viewports (even in one large screen set), use the shared [read-only swarm protocol](../prompting/references/swarm.md): split lanes by surface, theme, or viewport, then one `smart` synthesis. Keep the product's components, brand, and typography first, and check accessibility in each supported theme. No image or video generation. A narrow visual task stays direct.
+
 ## Local guides
 
 Read only the guide or reference the task needs. For a standard dashboard, panel, alert, or form, `guide.md` holds the needed rules.

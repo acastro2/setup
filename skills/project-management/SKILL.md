@@ -72,6 +72,8 @@ Every source, its call, and its cursor: [intake.md](references/intake.md). Jira 
 rules live in [pm-board.md](references/pm-board.md), [pm-project-pass.md](references/pm-project-pass.md),
 [pm-wiki-pass.md](references/pm-wiki-pass.md), and [pm-team-board.md](references/pm-team-board.md).
 
+**Broad evidence for one job.** A request to cover many distinct areas inside the chosen job (for example, a weekly report across many sources or date slices) uses the shared [read-only swarm protocol](../prompting/references/swarm.md), with lanes split by source or date slice. It never adds a second job, overrides a guide's exclusion screen or no-lane rule, or moves a cursor. Scribe transcript privacy and its session-model rule stay; connectors and writes stay root-only; the parent job owns proof. A narrow lookup stays in that job's guide.
+
 ## Read-only stays separate from writes
 
 - **Read-only jobs:** Prep, every m365 lookup, "what do I owe" / "who am I waiting on", `scribe

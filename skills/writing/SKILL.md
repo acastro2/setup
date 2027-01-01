@@ -50,6 +50,8 @@ Pick the purpose from the task. Never ask Alex to choose a register, format, or 
 - **Documents.** Draft text in chat when Alex wants copy. For an editable document, follow the host's Docs or Pages connector instructions if available, including its required first step. If unavailable, say so and provide the draft without claiming a document was created. For a named format or destination, use the matching tool (`docx`, `pdf`, `google-workspace`) for the file. Creating a document does not authorize sharing it.
 - Read [the fingerprint](references/voice-fingerprint.md) only when calibrating or arguing about voice.
 
+**Broad evidence for shared text.** A request to cover many distinct sources or sections for shared text (for example, facts for a long guide) uses the shared [read-only swarm protocol](../prompting/references/swarm.md): split lanes by document section, source, or audience, then one `smart` synthesis. It covers shared text only, never private replies or notes. Keep one voice, one draft, and a final `voice_check.py` pass; lanes gather evidence and do not draft. A narrow request (one message, email, or page) stays direct.
+
 ## Before you hand over shared text
 
 Run `python3 scripts/voice_check.py <draft-file> --register <name>` from the `writing` skill directory (a file path, not pasted text) and fix every BLOCKER. Use docs for a doc, PR, or ticket, or the register the task needs. If the script is missing, run the voice core's "Is it Alex?" test instead. Cut words on every length warning. Do not narrate each score.
