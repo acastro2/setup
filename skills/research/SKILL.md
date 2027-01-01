@@ -85,16 +85,17 @@ Walk it in order. The first match wins. **Load ONLY the matched reference(s); sk
 
 Sometimes the user wants a written record, not an answer: "research X", "gather the docs facts",
 "write up how this API works". Then the deliverable is one Markdown file, with every claim traced
-to a source.
+to a source. This route is for public-source notes; the measured loop keeps its own local-only
+rules. For a broad multi-source job, follow [research-swarm.md](references/research-swarm.md),
+which owns its parent-only saving, Exa budget, and synthesis; do not repeat those steps here.
 
-1. **Dispatch a background subagent** so you keep working while it reads. Use `scout` here, `Task` in Claude Code, and `general` only when the reading must also change code. Read it yourself when the job is one page or one question: delegation costs more than it saves at that size.
-2. **Primary sources only.** Official docs, source code, specs, first-party APIs. Follow every claim back to the source that owns it, not to a secondary write-up of it. A blog post is a lead, never a citation.
-3. **Cite every claim** with a URL or a Context7 library ID, right next to the claim that depends on it.
-4. **Save it where the repo already keeps such notes**, and match that convention. If there is no convention, pick a sensible path and tell the user where it went. Notes for Alex's own knowledge base go to the Obsidian vault through `project-management` (lessons), not into the repo.
+1. **Dispatch background read-only scouts** so you keep working while they read. Use `scout` in OpenCode and the host's read-only role (such as `Explore` or a read-only `Task`) in Claude Code; never use a writing `general` worker. Split distinct sources across scouts. Read it yourself when the job is one page or one question: delegation costs more than it saves at that size.
+2. **Scouts return inline evidence and source gaps only.** Tell each scout the question, the sources to trust, and the citation format. Ask for quoted evidence with its URL or Context7 library ID, plus the claims it could not source. Read-only scouts never write report files or vault notes; do not ask them to.
+3. **Primary sources only.** Official docs, source code, specs, first-party APIs. Follow every claim back to the source that owns it, not to a secondary write-up of it. A blog post is a lead, never a citation.
+4. **Cite every claim** with a URL or a Context7 library ID, right next to the claim that depends on it.
+5. **The parent verifies the evidence and writes the authorized file**, where the repo already keeps such notes and matching that convention. If there is no convention, pick a sensible path and tell the user where it went. Notes for Alex's own knowledge base go to the Obsidian vault through `project-management` (lessons), not into the repo.
 
-Tell the subagent the question, which sources to trust, the exact file path, and the citation
-format. Ask it to report the path and the claims it could not source. Read the file before you
-hand it over: a subagent that fails to find a source will still write a confident sentence.
+Read the returned evidence before you hand the file over: a scout that fails to find a source will still return a confident sentence.
 
 The "agent" in this section is a harness subagent. An **Exa Agent** is a different thing: a paid,
 asynchronous Exa run that returns structured records.

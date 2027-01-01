@@ -36,11 +36,12 @@ async function isActive(ctx: any, id: string): Promise<boolean> {
 
 const WORK_PERSONAL_ALIASES = ["opus-personal", "sonnet-personal", "fable-personal", "haiku-personal"]
 
-// One editable work/home role map. Change a model here, not in prompts.
+// One editable work/home role map, keyed by the agent that gets the pin. Change a model here, not in prompts.
+// `manual` and `workhorse` both use the `general` pin; `strong` uses `blog_writer`. `babysitter` is a separate watch agent, never a lookup.
 export const ROLE_MAP = {
-  manual: { work: "cursor/claude-haiku-5-5#High", home: "opencode-go/muse-ember-1.1#high", agents: ["babysitter"] },
-  workhorse: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["general"] },
-  strong: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["blog_writer"] },
+  babysitter: { work: "cursor/claude-haiku-5-5#High", home: "opencode-go/muse-ember-1.1#high", agents: ["babysitter"] },
+  general: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["general"] },
+  blog_writer: { work: "cursor/gemini-4-neon#Medium", home: "opencode-go/deepseek-v4.1-flash#high", agents: ["blog_writer"] },
   smart: { work: "cursor/gemini-4-neon#High", home: "openai/gpt-6.3-astra#high", agents: ["smart"] },
   scout: { work: "cursor/gemini-helium#High", home: "opencode-go/muse-ember-1.1#high", agents: ["scout"] },
   verifier: { work: "cursor/claude-sonnet-5-5#Medium", home: "openai/gpt-6.3-astra#medium", agents: ["verifier"] },

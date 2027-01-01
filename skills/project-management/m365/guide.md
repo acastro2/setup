@@ -1,21 +1,29 @@
 # m365 — read-only Microsoft 365 CLI
 
 Reaches **your own** mailbox, calendar, Teams, and SharePoint through Microsoft Graph.
-It replaces nothing: where the Claude M365 connector exists, that connector is the better
-path because its tools are already wired into the agent. This is the path for hosts that
-do not have it.
+Routine intake and prep prefer this reader when it is healthy (`m365 --json doctor`); the
+[single M365 intake rule](../references/intake.md#m365-intake-m365-cli-first-ask-claude-fallback)
+owns availability, the one read-only fallback, per-surface gaps, wrong identity, and setup.
 
 **Read-only by construction.** There is no send, no write, no delete command. The token it
 holds may carry broader scopes than it uses, but nothing in this surface can reach them.
 
-## First, confirm it is installed
+## Explicit setup vs routine use
 
-Run `command -v m365`. If it is missing, set `SKILL_DIR` to the absolute base directory
-reported when the `project-management` skill loaded, then run the installer:
+Routine intake and prep never install `m365` and never ask Alex to log in: a missing
+binary or absent auth follows the intake fallback rule, and a failed surface is only a
+coverage gap (never a fallback trigger). Install and sign-in happen only when Alex
+explicitly asks to set up or fix `m365`:
+
+- Install: set `SKILL_DIR` to the absolute base directory reported when the
+  `project-management` skill loaded, then run:
 
 ```bash
 bash "$SKILL_DIR/m365/scripts/install.sh"
 ```
+
+- Sign in: ask Alex to run `m365 login`. It opens a browser and only he can sign in.
+  In routine intake and prep, do not prompt for this; follow the intake rule instead.
 
 ## Then check it before trusting it
 
@@ -25,13 +33,14 @@ m365 --json doctor
 
 Answer these in order:
 
-1. `auth` is `ok`, and `user` is you. If `auth` is `missing` or `no_token`, stop and ask
-   Alex to run `m365 login` — it opens a browser and cannot be done for him.
-2. Which surfaces say `ok`. A surface that says `fail: <code>` is unavailable **this run**;
-   report it as missing data, never as "no results".
+1. `auth` is `ok` and `user` is you. Absent auth follows the intake fallback rule; wrong
+   identity stops the read and is reported.
+2. Which surfaces say `ok`. A surface that says `fail: <code>` is a coverage gap **this
+   run**; keep using the healthy requested surfaces and never report the failed one as
+   "no results".
 3. Do not proceed on a partial `doctor` without saying which parts are down.
-4. Query only the healthy surfaces needed for the user's request. Describe findings after
-   reading the results; doctor only proves availability.
+4. Query only the requested window and the healthy surfaces needed for the user's request.
+   Describe findings after reading the results; doctor only proves availability.
 
 ## The commands
 

@@ -1,5 +1,5 @@
 ---
-description: Ask the real Claude Code CLI (Opus 5.5, high effort, on your Claude subscription) for a second opinion or analysis, or to fetch real data from the connectors only Claude Code has (Microsoft 365 email and calendar, and more). OpenCode has its own Atlassian, Slack, Datadog, and Exa tools, so do not send those here. Use when the user says to ask Claude, wants Claude's judgement, or needs something pulled from his connected accounts. Claude starts fresh, so include every fact it needs in the prompt.
+description: Ask the real Claude Code CLI (Opus 5.5, high effort, on your Claude subscription) when Alex asks for Claude, a second opinion or analysis. For Microsoft 365 use this relay only for the fallback allowed by project-management/references/intake.md or for Teams meeting transcripts. Use OpenCode's own Atlassian, Slack, Datadog and Exa tools instead of relaying those requests. Claude starts fresh, so include every fact it needs in the brief.
 mode: subagent
 model: "cursor/gemini-helium#High"
 permissions:

@@ -11,7 +11,7 @@ already cost a sweep.
   chat for both clients. Session start: CLI `~/.cursor/chats/*/<uuid>/meta.json` →
   `.createdAtMs`; IDE `composerHeaders.createdAt` in
   `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` (open with
-  `sqlite3 -readonly`). Select files by mtime newer than `watermark`, then keep only user
+  `sqlite3 -safe -readonly`). Select files by mtime newer than `watermark`, then keep only user
   turns whose `<timestamp>Weekday, Mon D, YYYY, H:MM AM (UTC-6)</timestamp>` tag is newer;
   parse it with its own offset, never as local time. The shape is NOT Claude Code's: a turn
   is `{"role":"user","message":{"content":[{"type":"text","text":...}]}}` with no `type`
@@ -20,30 +20,27 @@ already cost a sweep.
   agents) and any project folder or cwd that contains `slack-via-cursor`: that is the old Slack
   bridge (deleted 2026-11-13; its old chats stay on disk). Full mechanics: archeologist
   [Source H](../../archeologist/references/cursor.md).
-- **opencode (every sweep, since 2026-09-25)**: `~/.local/share/opencode/opencode.db`,
-  opened read-only (`sqlite3 -readonly`). Live data is in `session_v2` (one row per
-  session; `parent_id IS NULL` = main session, non-null = subagent) and
-  `session_message` (`session_id`, `type`, `time_created` epoch-ms, `data` JSON). Select
-  sessions that have `session_message.time_created` newer than `watermark`, not
-  `session_v2.time_created` alone, because sessions span days. User text lives in
-  `session_message.data` (a `user` row has `.text`). **Assistant text lives in
-  `session_part`**, not in `session_message`: select rows with `session_id = ?`,
-  `type = 'text'` and `time_created` newer than `watermark`, ordered by
-  `time_created, ordinal`, and read `data.text`. Drop `reasoning` and `tool` parts. On
-  2026-11-24 the assistant rows of `claude-agent` sessions had `content: []`, so a lane
-  that read only `session_message` saw Alex's side of 14 sessions and none of the replies. Skip subagent sessions unless
-  the parent points at them, and skip `*-smoke`/`cctest` scratch directories. Skip leftover
-  runner sessions whose directory sits under the retired `~/.gather` folder: mechanics, not work. The
-  legacy `session` table is stale (last row 2026-08); never use it as the cursor.
-  Verified 2026-09-25: 139 sessions (51 main) in one week, the second-largest store
-  after Claude Code, and the first opencode-free sweep missed all of it.
-  **Compute the cursor in code, never type it.** Convert `watermark` with
-  `datetime.fromisoformat(...).timestamp()*1000` in the same script that queries. On
-  2026-10-14 a hand-typed epoch in a lane brief was three days in the future, so the lane
-  saw zero messages until it caught the error itself. **Query order matters on this
-  2.7 GB file:** select from `session_message` by `time_created` first, then look up each
-  `session_v2` row by its exact `id`. A `LIKE` on `session_v2.id` joined to
-  `session_message` ran past the 120 s tool timeout twice (2026-10-14).
+- **opencode (every sweep, since 2026-09-25)**: the path, schema, and query mechanics are
+  canonical in the [archeologist's opencode store mechanics](../../archeologist/references/opencode.md);
+  load it before querying. Keep these project-management rules on top of it:
+  - **Cursor and timestamp:** follow B3. Include a session if either a user message
+    (`session_message.time_created`) or an assistant text part (`session_part.time_created`)
+    is newer than `watermark`. A reply can arrive after the last user turn. Start at the
+    first millisecond after the watermark and page or split busy windows until complete.
+    Never rely on `session_v2.time_created`. **Compute the cursor in code.** Convert
+    `watermark` with `datetime.fromisoformat(...).timestamp()*1000` in the same script
+    that queries. On 2026-10-14 a hand-typed epoch in a lane brief was three days in the
+    future, so the lane saw zero messages until it caught the error itself.
+  - **Subagent exclusions:** skip subagent sessions unless the parent points at them,
+    skip `*-smoke`/`cctest` scratch directories, and skip leftover runner sessions whose
+    directory sits under the retired `~/.gather` folder: mechanics, not work. Never use
+    the legacy `session` table as the cursor (stale; last row 2026-08).
+  - **Evidence:** verified 2026-09-25: 139 sessions (51 main) in one week, the
+    second-largest store after Claude Code, and the first opencode-free sweep missed all
+    of it. On 2026-11-24 the assistant rows of `claude-agent` sessions had `content: []`
+    in `session_message`, so a lane that read only that table saw Alex's side of 14
+    sessions and none of the replies. On 2026-10-14 a `LIKE` join on `session_v2.id` ran
+    past the 120 s tool timeout twice; use the canonical query order.
 - **Shell pitfall in the vault:** `grep` is aliased to `ugrep` in Alex's shell, and an
   `ls | grep` inside the vault hung until the tool timeout (2026-10-14). List or match
   vault files with Python (`glob`, `os.listdir`) instead.

@@ -6,19 +6,19 @@ Visual rules follow the [visual-design guide](../../visual-design/guide.md), and
 
 ## 1. Flow
 
-Web artifact publishing is mandatory on every real run. Configure the artifact store in gitignored `curated.json` under `config.artifacts` with `create_tool`, `update_tool`, `visibility_preview`, `visibility_publish`, `retention`, and `content_type`. Keep optional Outlook draft settings separate under `config.outlook` using `{"tenant": "..."}` (defaulting to `"organizations"`), so org URLs, tenant IDs, and provider tool names never enter this repo.
+Web artifact publishing follows [exact-action authorization](../SKILL.md#exact-action-authorization): upload (including a re-upload and a `private` preview), sharing, and the Outlook draft are independent; when the private upload is not authorized, hand Alex the local HTML file instead. Once authorized, publishing is mandatory on every real run: never skip an authorized upload. Configure the artifact store in gitignored `curated.json` under `config.artifacts` with `create_tool`, `update_tool`, `visibility_preview`, `visibility_publish`, `retention`, and `content_type`. Keep optional Outlook draft settings separate under `config.outlook` using `{"tenant": "..."}` (defaulting to `"organizations"`), so org URLs, tenant IDs, and provider tool names never enter this repo.
 
 ```mermaid
 flowchart LR
-  B[Live board CSV] --> S[Screen + approved review]
-  L[Ledger curated.json] --> S
-  R[Approved moves + summary] --> S
-  S --> J[Screened view.json]
-  J --> V["project-management/scripts/curator/render_view.py"]
-  V --> P[Private artifact upload + optional Outlook draft]
-  P --> G{Alex confirms share?}
-  G -->|yes| SH[Re-render without draft URL + update artifact visibility to shared]
-  G -->|no| K[Keep private artifact + local copy]
+  B[Screen board and ledger] --> V[Render approved view and local email]
+  V --> G{Which actions did Alex authorize?}
+  G -->|none| K[Keep local]
+  G -->|draft| O[Create unsent Outlook draft]
+  G -->|upload| P[Upload private artifact]
+  P -->|authorized update| R[Replace private copy without draft link]
+  R --> A{Verified private and safe to share?}
+  A -->|no| KP[Keep private]
+  A -->|yes and sharing authorized| S[Share verified version]
 ```
 
 ## 2. CLI invocation
@@ -66,7 +66,7 @@ Passing `--board` makes `rows` in `view.json` optional and reads rows from the C
 | `weekly_movement` | object[] | `{week, shipped, stage_moves}` |
 | `rows` | object[] | Board rows; optional when `--board` CSV is passed |
 
-Keep personal Outlook draft links out of `view.json`. Pass `--outlook-draft-url` or `--create-outlook-draft` on the CLI for the private review render only, and pass `--no-outlook-draft` or omit it on every shared re-render so a personal mailbox `ItemID` never leaks.
+Keep personal Outlook draft links out of `view.json`. Pass `--outlook-draft-url` or `--create-outlook-draft` on the CLI for the private review render only, and pass `--no-outlook-draft` or omit it on every shared re-render so a personal mailbox `ItemID` never leaks. A draft link never authorizes a private upload or re-upload.
 
 ## 4. Brand and theme rules
 
@@ -86,18 +86,19 @@ Python computes every count and chart inside `render_view.py` so there is zero L
 - **Themes, print, and Outlook action:** light and dark theme toggle, `prefers-reduced-motion` and high-contrast support, paper-white `@media print` styling, and a topbar `Open in Outlook` or `Copy for Outlook` pill button.
 - **Summary email via `--out-email` / `render_email`:** Outlook-safe 880px table layout with inline light styles, attribute-selector `[class~="ev-..."]` dark mode with `#050505` surfaces for Outlook for Mac, mobile cell stacking, 4-stat snapshot, `▲ WARN //` alerts, executive summary, stage moves, shipped outcomes, and a primary CTA to `artifact_url`.
 
-## 6. Mandatory artifact push and Outlook draft flow
+## 6. Artifact push and Outlook draft flow
 
-Publish the web view on every real run through the artifact provider configured in `config.artifacts` inside gitignored `curated.json`:
+Upload, share and draft follow [exact-action authorization](../SKILL.md#exact-action-authorization); each action is independent, and when the private upload is not authorized hand Alex the local HTML file instead. Once the upload is authorized, publish the web view through the artifact provider configured in `config.artifacts` inside gitignored `curated.json`:
 
-1. **Render local copy and push `private` for review.** Render `--out` and `--out-email`, upload the HTML artifact with `private` visibility, and capture the returned `artifact_url`.
-2. **Optional Outlook draft for Alex's review.** Re-render with `--artifact-url <url>` and `--create-outlook-draft` (or pass `--outlook-draft-url <url>`), then update the `private` artifact so Alex gets:
+1. **Render local copy.** Render `--out` and `--out-email`. Hand Alex the local HTML file for review. Only with the private upload authorized, upload the HTML artifact with `private` visibility and capture the returned `artifact_url`.
+2. **Optional Outlook draft for Alex's review.** Only with the draft authorized, create the draft with `--create-outlook-draft` (or pass `--outlook-draft-url <url>` on a local render); a draft-only local option needs no upload at all. Creating the draft never authorizes uploading or updating the private artifact to embed its link: that re-upload needs its own exact upload authorization; without it, leave the artifact untouched and hand Alex the draft link in chat. With an authorized artifact update, re-render with `--artifact-url <url>` and the draft link so the private artifact gives Alex:
    - The `private` web artifact URL to inspect in a browser.
    - A 0-paste `Open in Outlook` topbar link with `data-outlook-mode="direct"` that opens his pre-filled Graph draft straight in Outlook.
    - The companion `--out-email` file on disk.
-3. **Share only on Alex's explicit yes.** Ask Alex through the host decision tool before making the artifact shared. When he approves:
-   - Re-render `--out` with `--artifact-url <url>` and `--no-outlook-draft`, and **without** `--outlook-draft-url` or `--create-outlook-draft`, so a personal mailbox `ItemID` never leaks into a shared artifact.
-   - Update the artifact contents and switch visibility to `visibility_publish` in `config.artifacts`.
+3. **Prepare, verify, then share only on its own approval:**
+   - **Pre-widen render.** Before any visibility change, re-render `--out` with `--artifact-url <url>` and `--no-outlook-draft` (or `--shared`), and **without** `--outlook-draft-url` or `--create-outlook-draft`, so a personal mailbox `ItemID` never leaks into a shared artifact.
+   - **Replace private bytes only with exact authorization.** Upload that stripped render to the private artifact only when that exact re-upload is authorized; otherwise leave the private bytes untouched and stay private. Then verify the actual remote bytes are still `private` and contain no mailbox URL or `ItemID` before widening. If you cannot verify, stop and stay private.
+   - **Widen only on share approval.** Never share an old private version that exposes a draft link. Only after verification and the share authorization, update artifact visibility to `visibility_publish` in `config.artifacts`; if any check fails, keep it `private`.
    - On the shared artifact, `Copy for Outlook` runs in self-contained clipboard mode via `data-outlook-mode="clipboard"`. Clicking it copies the rich Outlook-safe HTML fragment and plain text to the clipboard, opens Outlook web compose with the subject pre-filled, and shows a confirmation toast prompting Cmd/Ctrl+V in Outlook with an inline `Open Outlook →` fallback link.
 
 ### Outlook draft helper (`Mail.ReadWrite`, draft-only)
@@ -113,4 +114,4 @@ Publish the web view on every real run through the artifact provider configured 
 - Never write unapproved stage moves or unreviewed edits into the view or email.
 - `render_view.py` validates `http`/`https` URL schemes including `artifact_url` and `outlook_draft_url`, allowed stages, and `YYYY-MM-DD` dates. It never embeds raw `facts` and escapes all HTML and embedded JSON. Exit code `2` means fix the input JSON; never edit the script to bypass validation.
 - Save local copies to `config.reports.view`, defaulting to `$(kb root)/Reports/Portfolio/<YYYY-Www>.html` resolved with `$(kb root)` (never a literal path), along with its companion `.email.html` file.
-- Hand Alex the direct `private` artifact link, plus the Outlook draft link if created, for review. Never switch visibility to shared or send email without his explicit yes.
+- Hand Alex the direct `private` artifact link (or local file) plus the Outlook draft link if created, for review. Follow [exact-action authorization](../SKILL.md#exact-action-authorization) for upload, share and draft; never send email (draft-only, `Mail.ReadWrite`, never `Mail.Send`).

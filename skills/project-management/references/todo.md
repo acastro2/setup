@@ -56,9 +56,28 @@ in Slack.
    `Desk — promises`, then `desk.py canvas-id <id>`. Every later run: `slack_read_canvas` for fresh section
    ids, then one `slack_update_canvas` call that deletes every body section and appends the new content.
    Never create a second canvas: the list lives in one place and never piles up.
-8. **Due DM, at most one a day.** `desk.py due --mark` lists open promises due today or overdue that were not
-   DMed today. If any: one `slack_send_message` to Alex's own DM (`channel_id` = his user id) with one line
-   each and the canvas link. Slack tools cannot edit or delete a message, so never send more than this one.
+8. **Due DM, at most one a day.** Run `desk.py due` (without `--mark`) to list open promises due today or
+   overdue that are unmarked for today. This listing changes nothing. **If the list is empty, skip
+   the DM: do not ask, send or mark.** A read-only query ("what do I owe", "who am I waiting on")
+   never goes past listing. All other Slack and Teams text from this job is for Alex to paste.
+   - **Check today's DM first.** Read today's messages in Alex's own DM (`slack_read_channel`, `channel_id`
+     = his user id) before sending. If a due DM already posted today, send nothing more and never resend,
+     even if `desk.py due` still lists the items. Skip to the mark check. If the read fails or is
+     incomplete, stop the DM step and report the gap.
+   - **Authorization.** Follow [exact-action authorization](../SKILL.md#exact-action-authorization).
+     If Alex has not already authorized this exact send, show the message and get his explicit yes.
+   - **Send once.** One `slack_send_message` to Alex's own DM with one line per item (include its ID)
+     and the canvas link. Slack
+     tools cannot edit or delete a message, so never send more than this one per day and never retry
+     blindly. On HTTP 429 or an ambiguous result, read the DM with `slack_read_channel` first: if it
+     posted, do not resend. Retry once only if you can confirm it did not post. Otherwise stop.
+   - **Mark only after it posted and only when the list matches.** `desk.py due --mark` records
+     `pinged_on` for ALL currently due unmarked items (it has no per-item mark) and sends nothing. After the
+     confirmed DM posted, run `desk.py due` again and compare the current item ids with the items in that
+     DM; run `desk.py due --mark` only when they match exactly. If the current list has any extra item the
+     DM did not carry, do not mark (it would mark unsent items); report the extras and leave them
+     unmarked. Never mark when sending was not authorized, no message posted, or an item was not in the
+     confirmed DM.
 9. **Set the cursors** for every source read in full. Report: coverage lines, promises added, closed, the
    Now count, the stale Waiting on count (`desk.py stale`), and every `Jev unsure` line.
 

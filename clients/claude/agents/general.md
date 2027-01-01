@@ -1,6 +1,6 @@
 ---
 name: general
-description: The one implementation worker. Give it a strict contract (objective, file allowlist, acceptance commands, stop conditions) and set model on the call (haiku cheap, sonnet strong). Returns one bounded proof bundle. Run 2-5 in parallel only when files do not overlap.
+description: The one implementation worker. Give it a strict contract (objective, file allowlist, acceptance commands, stop conditions) and set model on the call (haiku cheap, sonnet strong). Returns one bounded proof bundle. Follow the worker contract for parallel lane limits and spawn rules. Claude workers do not spawn.
 model: haiku
 effort: medium
 ---

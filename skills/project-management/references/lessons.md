@@ -40,8 +40,8 @@ Three frames govern it:
   `Bard/Ideas/` and a spec in `Bard/Specs/` change in place, but only when Alex asks (see
   [Ideas](lessons-ideas.md) → Editing an idea, and [Specs](lessons-specs.md) → Editing a spec).
 - Never INVENT provenance: no sha/PR/commit/date guessed. You MAY RETRIEVE real,
-  verified provenance (see STEP 2b: `gh` for a real PR/commit/issue, the Atlassian MCP
-  for a real Jira issue, Exa for a public doc) and cite it. If retrieval finds
+  verified provenance (see STEP 2b: `gh` for a real PR/commit/issue, the Atlassian
+  tools for a real Jira issue, Exa for a public doc) and cite it. If retrieval finds
   nothing → "not available". Retrieve, never fabricate.
 - Never emit a link to a note that does not already exist (a dead `[[link]]`
   silently creates a stray note). Link only to resolvable targets.
@@ -59,10 +59,20 @@ Auto-detect mode from the argument and vault state.
 One-time scaffolding. The controlled hub taxonomy cannot be invented from nothing,
 so it is derived from real work and ratified by Alex.
 
-1. Spawn the **archeologist** agent (read-only) to sweep every store over all history.
-   Its output contract is `../../archeologist/SKILL.md` → **Phase 5: Structured Output**,
-   and the sweep scope is its **Coverage** rule:
-   "Enumerate sessions, meetings, and comms across ALL stores. For each, return store,
+1. **The root coordinates one sweep of all permitted history.** Follow the archeologist's
+   [Root routing for broad sweeps](../../archeologist/SKILL.md#root-routing-for-broad-sweeps)
+   and the [read-only swarm protocol](../../prompting/references/swarm.md): the root
+   keeps one coverage ledger for eligible stores A–J. Lanes
+   check only their own scope, never spawn children, and never write report files; the
+   root owns connectors, the harness ledger, and the coverage ledger. Split lanes by store
+   or disjoint time slice so no two cover the same store-slice; disjoint time lanes in one
+   store are allowed, and no two lanes or the root repeat an identical request. Worker
+   briefs name only the lane's assigned stores and time slice, never a whole-store brief. A lone
+   archeologist or non-root worker returns a handoff naming the needed lanes, never the
+   whole sweep or a report file. Its output contract is the archeologist's **Phase 5:
+   Structured Output** ([SKILL.md](../../archeologist/SKILL.md)), and the sweep scope is
+   its **Coverage** rule:
+   "Enumerate sessions, meetings, and comms across the assigned scope. For each, return store,
    locator, session-start date, project/repo, and the durable topics worked on
    (decisions, lessons, patterns). Summary and references first. Group by topic area.
    I am building a topic taxonomy, not answering one question."
@@ -91,8 +101,9 @@ so it is derived from real work and ratified by Alex.
    because the quote rule (see **PROVENANCE**) needs VERBATIM content, and the
    archeologist returns a *summarized* briefing (distilling a distillation would break
    the quote rule).
-   - **Harness shipped lane (first, since 2026-12-04).** In the main thread (subagents such as
-     `explore` and the archeologist have no MCP tools), call `harness_query` with
+   - **Harness shipped lane (first, since 2026-12-04).** The root owns the harness ledger
+     and connectors: in the root thread (subagents and swarm lanes do not carry this tool),
+     call `harness_query` with
      `{"report": "shipped", "after_seq": <state shipped_seq, or 0>, "days": 90, "limit": 200}`.
      Each row is one `wrap_up`: `seq`, `time`, `session`, `tool` (`claude` or `opencode`),
      `repo`, `summary`, `shipped` (items with `link` or `no_link_reason`), `proof`, `open`, `later`.
@@ -108,20 +119,33 @@ so it is derived from real work and ratified by Alex.
        (M from the time-index scan below). Zero rows is normal and never a failure; an error from the
        tool is a missing store. Every session without a row is mined as below, and so is anything
        before 2026-12-04, when the first row was written.
-   - **Comms intake.** Comms come from project-management's intake ([intake.md](intake.md)): Slack and Jira
-     through native tools, Teams and mail through one `ask-claude` call; quote only text
-     returned verbatim by those reads.
-   - **Discover — one archeologist sweep, all stores.** Spawn the **archeologist** agent
-     (read-only) with the window `watermark` → now. It sweeps every store by its own
-     **Coverage** rule and answers with summary and references first (its **Phase 5**
-     contract). Treat its **summary as a lead, never as quotable text**; its
-     **references are the payload** the next step reads: store, locator, session-start.
-     This is the lane that reaches mail, Teams, Slack, calendar, tenant SharePoint, and
-     GitHub activity: stores the local indexes below cannot see. When project-management's intake already
-     covered a comms source in this run, do not fetch it again here. Pass the archeologist
-     the stores to sweep without them, and tell it to mark them "covered by project-management intake" (not
-     missing) in its coverage ledger. An unavailable store in the briefing is missing data,
-     not empty data: name it in the sweep report, never let it pass silently.
+   - **Comms intake.** Comms come from project-management's intake ([intake.md](intake.md)):
+     Slack and Jira through native tools, and all Microsoft 365 reads (including its
+     transcript exception) by intake's M365 rule. Quote only text returned verbatim by
+     those reads.
+   - **Discovery: the root coordinates one sweep of eligible stores.**
+     Follow the archeologist's [Root routing for broad sweeps](../../archeologist/SKILL.md#root-routing-for-broad-sweeps)
+     and the [read-only swarm protocol](../../prompting/references/swarm.md). The root
+     runs one scoped sweep with one coverage ledger, for the window `watermark` → now,
+     across stores A–J; each lane checks only its assigned scope, never spawns children,
+     and never writes a report file. Worker briefs name only that lane's assigned stores
+     and time slice, never a whole-store brief. The root owns connectors and the coverage
+     ledger. A lone worker returns a handoff naming the needed lanes instead of running
+     the whole sweep or writing a file. The sweep answers with summary and references
+     first (the archeologist's **Phase 5** contract). Treat its **summary as a lead,
+     never as quotable text**; its **references are the payload** the next step reads:
+     store, locator, session-start. This is the lane that reaches mail, Teams, Slack,
+     calendar, tenant SharePoint, and GitHub activity: stores the local indexes below
+     cannot see. No duplicated retrieval: split lanes by store or disjoint time slice so
+     no two query the same slice (disjoint time lanes in one store are allowed), never
+     repeat an identical request in another lane or the root, and when this run's intake
+     or shipped lane already covered a source, pass it to the archeologist as covered
+     (mark it "covered by project-management intake", not missing) and do not fetch it
+     again.
+     An unavailable or incomplete store in the briefing is missing data, not empty data:
+     give every store's state in the sweep report: `searched, N hits` (keep positive
+     counts, including G and J substore counts), `searched, 0 hits`,
+     `unavailable — <reason>`, or `not searched — <why>`.
 
      **Run it on every sweep, short windows included.** On 2026-10-14 two back-to-back
      sweeps of 30-40 minutes skipped it and searched Teams and mail directly. The re-run
@@ -129,10 +153,12 @@ so it is derived from real work and ratified by Alex.
      Alex in a SharePoint doc, and two chat commitments: none visible to a `recipient` search.
 
      **Demand the coverage ledger, and check it before you trust the briefing.** The
-     archeologist owes one line per store — what it ran and how many hits (its
-     **Coverage** rule). No ledger, or a store missing from it, means that lane was not
-     swept: send the agent back or sweep it yourself. "All stores reachable" is a
-     statement about the connection, not about the search.
+     archeologist owes one line per store, with G and J substores broken out: what it
+     ran, how many hits, and its state: `searched, N hits` (preserve positive counts),
+     `searched, 0 hits`, `unavailable — <reason>`, or `not searched — <why>`. No ledger,
+     or a store missing from it, means that lane was not swept: send the lane back or
+     run it from the root. "All stores reachable" is a statement about the connection,
+     not about the search.
 
      **A zero from a comms store is a coverage failure until proven otherwise.** Slack,
      Teams, mail and calendar are never silent across a working day. A window with no working
@@ -140,9 +166,11 @@ so it is derived from real work and ratified by Alex.
      Verified 2026-09-18: a sweep returned zero Teams items, the lane was accepted as quiet,
      and a production outage worked in a channel never reached the notes. If the
      ledger shows 0 for Slack, Teams or mail, run targeted Slack searches (archeologist
-     Source J) or `chat_message_search` / `outlook_email_search` queries directly on this
-     window before you accept it: active initiatives, people Alex works with,
-     and the systems that broke. Cheap, and the lane you cannot reconstruct later.
+     Source J) or the M365 intake path ([intake.md](intake.md)) inside this same window
+     and the sweep's original stores and requested surfaces before you accept it: active
+     initiatives, people Alex works with, and the systems that broke. Keep follow-up
+     checks inside scope. Include alternate terms in the original fallback brief. If a
+     second check is impossible, report the gap rather than calling the fallback twice.
 
      Comms mostly dies at the half-life filter (STEP 1) — expect to drop standups, 1:1s,
      and routine threads; what survives is usually a commitment ("I'll send X by
@@ -157,8 +185,8 @@ so it is derived from real work and ratified by Alex.
      daily sweeps that is the normal case. So for Cursor and Cortex, also take every session
      file whose mtime is newer than `watermark` (these are local, append-only files, not
      vault-synced, so mtime is safe here), then keep only the messages newer than
-     `watermark` (see the per-message pitfall below). opencode already selects by message
-     time; Claude Code's `history.jsonl` has one line per prompt, so it needs nothing extra.
+     `watermark` (see the per-message pitfall below). For OpenCode use B3 activity
+     times, including assistant text parts. Claude Code's `history.jsonl` indexes prompts.
      **Read [Session stores](lessons-session-stores.md) for each store's path, start
      field, and pitfalls** (Claude Code, Cursor, Cortex, opencode, scribe meeting notes). scribe
      notes use the `scribe_seen` set as their cursor, never `date` or mtime.
@@ -183,13 +211,15 @@ so it is derived from real work and ratified by Alex.
 4. Run the **Generation prompt** (below) over the raw material. Its STEP 1 keep/drop and
    STEP 4 hub pick are typed calls (Set K in **Typed gates**).
    **Parallel distill lanes (a busy window).** You may split the raw reading across
-   background agents, one store per lane, each staging notes in the scratchpad for you to
-   validate and copy (never straight into `Bard/`). Two rules from 2026-10-14: compute every
-   cursor in code and paste the value into the brief (a hand-typed epoch sent one lane
-   three days into the future), and require each lane's final report to list every
-   `Jev unsure (0.xx) → model: …` line. You cannot get that log afterwards: resuming three
-   finished lanes to ask for it failed on the API safety filter. The step 9 report needs
-   every line.
+   background agents by store or disjoint time slice. Lanes are read-only: they never
+   write or stage files (no scratchpad files, never into `Bard/`) and return their
+   distilled notes inline in the reply (path + full content + one-line report) for the
+   root to validate and write. Only the root writes notes, evidence, and state. Two rules
+   from 2026-10-14: compute every cursor in code and paste the value into the brief (a
+   hand-typed epoch sent one lane three days into the future), and require each lane's
+   final report to list every `Jev unsure (0.xx) → model: …` line. You cannot get that log
+   afterwards: resuming three finished lanes to ask for it failed on the API safety
+   filter. The step 9 report needs every line.
 5. Write the resulting notes into `Bard/` (respecting dedupe — update or skip,
    never duplicate; never touch hubs/existing notes).
 6. **Capture evidence files** — when a swept session or the sweep's file scan surfaces
@@ -209,6 +239,9 @@ so it is derived from real work and ratified by Alex.
    ```
 
    Pass `--shipped-seq` only when the shipped lane read rows; the script refuses a smaller value.
+   **Do not advance the watermark or `scribe_seen` over incomplete coverage:** if any requested
+   store or lane is incomplete, unavailable, or unverified, leave the cursors where they are,
+   skip `state.py record`, and report the gap.
 
    It sets `last_run` to now, adds the notes to `scribe_seen`, and refuses the two values
    that silently re-sweep: a watermark older than the stored one, and a rounded day
@@ -299,8 +332,8 @@ external context — but only retrieve, never fabricate.
   (`gh pr view`, `gh pr list`, `gh search prs`, `gh issue view`). Cite the real URL
   in `resource` + body. If `gh` can't confirm it exists, write "not available" —
   never guess a PR number or sha.
-- **Jira** — if the work ties to a Jira issue, call `getJiraIssue` (Atlassian MCP) in the
-  main thread; cite its key/URL. Don't invent ticket numbers.
+- **Jira:** if the work ties to a Jira issue, call `getJiraIssue` through the Atlassian
+  tools from the root thread; cite its key/URL. Don't invent ticket numbers.
 - **Exa** (`web_search_advanced_exa`) — for a PUBLIC concept/library/technique, you
   may research for accurate context and cite the source URL.
 

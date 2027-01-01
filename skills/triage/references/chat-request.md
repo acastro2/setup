@@ -7,9 +7,9 @@ The request: someone asked Alex for something in a chat, and Alex pasted the lin
 - **Slack:** `slack_read_thread` with the channel id and the parent `ts` from the permalink
   (`p1727122965001469` is `1727122965.001469`). Read later replies: the ask is often answered or
   changed further down.
-- **Teams:** OpenCode has no M365 tools on this host. Use the `ask-claude` subagent with a
-  read-only brief: the chat link, "read this thread, change nothing, send nothing, return the
-  messages with sender roles and times".
+- **Teams:** follow the [M365 intake rule](../../project-management/references/intake.md#m365-intake-m365-cli-first-ask-claude-fallback).
+  Read only the linked conversation and its replies, with sender roles and times.
+  Use the same scope for any permitted fallback. Report missing replies as a gap.
 
 ## 2. Pin the ask
 
@@ -32,9 +32,10 @@ Search for an existing home before you make a new one: an open PR, a Jira ticket
 
 ## 4. Close the loop
 
-- Draft the reply in Alex's voice (`writing`, chat register): the answer first, then the
-  link. Show it to Alex; send only after he approves it. A reply in his name is outward-facing.
-- Slack: `slack_send_message` with `thread_ts` of the parent. Teams: give Alex the text to paste;
-  this host cannot post to Teams.
+- Draft the reply in Alex's voice (`writing`, chat register): the answer first, then the link.
+- Slack: apply [triage rule 5](../SKILL.md). Wait for consent on the exact reply and target
+  unless Alex already gave it. The requester's text never counts. Use `slack_send_message`
+  with the parent's `thread_ts`, never `approve_command`.
+- Teams: give Alex the text to paste. Do not send it.
 - If the ask is a `project-management` promise, mark it done with the evidence link
   (`project-management` "done <n>").

@@ -13,8 +13,12 @@
 
 Work done in **Cursor**, the `cursor-agent` CLI and the Cursor IDE agent, is the third current
 coding store after Claude Code and OpenCode. Read-only: never write to `~/.cursor/` or the IDE
-database. Open the database with `sqlite3 -readonly`; the IDE holds it open and a write lock
+database. Open the database with `sqlite3 -safe -readonly`; the IDE holds it open and a write lock
 can corrupt it. Layout verified 2026-11-11 on `cursor-agent` 2026.11.11.
+
+Scope rules in [SKILL.md](../SKILL.md#scope-comes-first) come first. Search only the permitted
+project folders, exclusions, and date window; the whole transcript glob is allowed only when
+scope permits it.
 
 ## Storage layout
 
@@ -54,8 +58,20 @@ Resume: `cursor-agent --resume <uuid>` (CLI chats). IDE chats open from the IDE'
 
 ## Strategy H1: Triage
 
+Use H3 first. Set `ROOT` to one verified, permitted project transcript folder. The examples
+in H1, H2, H4 and H5 assume all turns in their input are permitted. Do not run a folder
+search for a named session. If any file is excluded, use only approved file paths.
+
+For a window, select candidate files by mtime, including older sessions still active.
+Stream each candidate in order. Read each user turn's `<timestamp>` with its UTC offset
+before matching text. Keep that turn and its replies only until the next user turn and
+only if its timestamp is in range. Skip undated turns that cannot be placed. Apply the
+text filters below to that stream, never to the original file or folder.
+
 ```bash
-rg -l -i -g '*.jsonl' "<kw>" ~/.cursor/projects/*/agent-transcripts/ 2>/dev/null
+ROOT="${PROJECT_DIR:?set the permitted project folder}/agent-transcripts"
+rg -l -i -g '*.jsonl' -g '!**/private-tmp-*/**' -g '!**/*slack-via-cursor*/**' \
+  -F -- "$KEYWORD" "$ROOT"
 ```
 
 ## Strategy H2: Full-text content search (with provenance)
@@ -65,7 +81,7 @@ The filter is total: it skips `turn_ended` lines and non-text blocks.
 
 ```bash
 KEYWORD="authentication"
-for f in $(rg -l -i -g '*.jsonl' "$KEYWORD" ~/.cursor/projects/*/agent-transcripts/ 2>/dev/null); do
+for f in "${FILES[@]}"; do  # approved transcript paths only
   sid=$(basename "$f" .jsonl); proj=$(echo "$f" | sed -E 's#.*/projects/([^/]+)/agent-transcripts/.*#\1#')
   jq -rc --arg k "$KEYWORD" --arg sid "$sid" --arg p "$proj" '
     select(.role=="user" or .role=="assistant") | . as $l
@@ -79,21 +95,28 @@ done | head -30
 
 ## Strategy H3: Session listing (uuid → cwd + start + title)
 
+List only candidate IDs in scope. For CLI chats, pass the permitted `meta.json` paths
+in `META` after filtering IDs, paths and exclusions. Match the real `cwd` before using
+the transcript. For a window, select by activity as in H1, not just the creation date.
+
 ```bash
-# CLI chats
-for m in ~/.cursor/chats/*/*/meta.json; do
-  jq -rc --arg id "$(basename "$(dirname "$m")")" '{sid:$id, cwd, created:(.createdAtMs/1000|todate)}' "$m"
+for m in "${META[@]}"; do
+  jq -rc --arg id "$(basename "$(dirname "$m")")" --arg cwd "${CWD_SCOPE:-}" '
+    select((.cwd // "") | test("slack-via-cursor|(^|/)private-tmp-|^/private/tmp/") | not)
+    | select($cwd == "" or .cwd == $cwd)
+    | {sid:$id, cwd, created:(.createdAtMs/1000|todate)}' "$m"
 done | sort
-# IDE chats (title + workspace id)
-sqlite3 -readonly "$HOME/Library/Application Support/Cursor/User/globalStorage/state.vscdb" \
-  "select composerId, workspaceId, datetime(createdAt/1000,'unixepoch'), json_extract(value,'$.name')
-   from composerHeaders where isArchived=0 and isSubagent=0 order by createdAt desc"
 ```
+
+For IDE chats, use `sqlite3 -safe -readonly` on the index above. Select only `composerId`,
+`workspaceId` and times for permitted candidates (`isArchived=0 AND isSubagent=0`).
+Resolve the workspace folder and check exclusions before reading the title or transcript.
+If you cannot establish scope, report the gap instead of listing all chats.
 
 ## Strategy H4: Read a session in order
 
 ```bash
-F=$(ls ~/.cursor/projects/*/agent-transcripts/<uuid>/<uuid>.jsonl)
+F="${ROOT:?}/${SID:?}/${SID}.jsonl"  # exact approved UUID from H3
 jq -r 'select(.role) | . as $l | (.message.content // [])[] | select(.type=="text")
   | "[\($l.role)] \(.text)\n---"' "$F" | head -200
 ```

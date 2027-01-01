@@ -14,7 +14,7 @@ This description has one section per area. Each section gives the reason for the
 
 ```mermaid
 flowchart LR
-  <one node per step, "<emoji> <step><br/><short detail>":::done|active|todo|blocked, the four classDef lines>
+  <one node per step; over about 10 steps, fold only completed steps into one 🟢 node and keep every table row (see [the PR diagram guide](../../diagrams/references/pr-description-diagrams.md#rollout-status-styled-updated-at-each-step)); "<emoji> <step><br/><short detail>":::done|active|todo|blocked, the four classDef lines>
 ```
 
 | Step | Status | What it looks like when it is done |

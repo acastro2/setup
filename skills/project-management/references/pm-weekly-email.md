@@ -65,7 +65,10 @@ draws no bar: a 2 px cell showed as an empty box in Outlook.
 
 ## Never paste an arbitrary web page into Outlook
 
-Outlook strips CSS classes and SVG. Send only HTML rendered by `render_email.py`:
+Outlook strips CSS classes and SVG. Use only HTML from `render_email.py`.
+Render locally first. Follow [exact-action authorization](../SKILL.md#exact-action-authorization)
+before opening any draft (`--draft` or `open_draft`), uploading or sharing. Never send
+the email, even to Alex.
 
 | Host / workflow | Command flags | What it does |
 | --- | --- | --- |
@@ -137,7 +140,6 @@ The card is 880 px. Under 600 px a head `@media` rule makes the card 100% wide a
 teal fill (`#2F7D6A`), not an outline, so the busiest bar still stands out. Why: the 2026-11-27
 Impeccable audit found ~7 px text on phones, no headings, and a hollow bar.
 
-Not verified: phones, and classic Outlook for Windows (it ignores all of this and
-recolors on its own). Check a new template by self-sending one copy and opening it in
-each reader; test what a client does with a swatch email of known colors before you
-change the design.
+Not verified: phones and classic Outlook for Windows. Check a new template locally.
+For reader colors, use an existing sample Alex provides. If none is available, report
+the gap. Only Alex can send a test copy.

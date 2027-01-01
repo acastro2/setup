@@ -13,10 +13,12 @@ flowchart LR
   VC[Vendor console totals] --> R
   R --> OUT[summary.json + HTML + brief.txt]
   OUT --> V[voice_check.py --register exec]
-  V --> P[Upload private artifact]
-  P --> G{Alex confirms share?}
-  G -->|yes| SH[Update artifact to shared]
-  G -->|no| K[Keep private artifact]
+  V --> G{Exact-action authorization}
+  G -->|private upload| P[Upload private artifact]
+  G -->|not authorized| K[Hand Alex local HTML only]
+  P --> S{Gate: share?}
+  S -->|yes| SH[Update artifact to shared]
+  S -->|no| KP[Keep private artifact]
 ```
 
 ## 2. CLI invocation
@@ -91,13 +93,13 @@ Verify the script and prose before publishing:
    ```
    Expected result: `PASS` with `0` blockers.
 
-## 5. Mandatory artifact publishing flow
+## 5. Artifact publishing flow
 
-Publish the rendered HTML through the artifact store configured in `config.artifacts` inside gitignored `curated.json`:
+Upload and sharing follow [exact-action authorization](../SKILL.md#exact-action-authorization): private upload (including a re-upload), sharing, and any draft are independent exact-action gates. When the private upload is not authorized, hand Alex the local `ai-spend-by-project.html` instead. Once authorized, publish the rendered HTML through the artifact store configured in `config.artifacts` inside gitignored `curated.json`:
 
-1. **Upload `private` first.** Upload `ai-spend-by-project.html` with `visibility_preview` (`private`).
-2. **Hand Alex the private link.** Include the direct URL, reconciled totals, and `voice_check.py` result.
-3. **Share only on explicit yes.** Ask Alex through the host decision tool before changing visibility to `visibility_publish` (`shared`).
+1. **Upload `private` first.** With that exact upload authorized, upload `ai-spend-by-project.html` with `visibility_preview` (`private`).
+2. **Hand Alex the private link.** Include the direct URL (or local file path when not uploaded), reconciled totals, and `voice_check.py` result.
+3. **Share only on its own approval.** Change visibility to `visibility_publish` (`shared`) only when the exact share action is authorized.
 
 ## 6. What not to do
 

@@ -1,6 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [3c5e20f](https://github.com/acastro2/setup/commit/3c5e20f4b0d067a54e16dcdb748d686a1dac9a52)
+Updated: 2027-01-01
+
+## Client and skill rules
+
+On 2027-01-01 Alex approved the [routing-only guard](https://github.com/acastro2/setup/commit/b4fbfafb839dc23669b048b8a51398ebba5b01e6) on top of [8b9f52e](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2). We verified it on this Mac. Mechanical work checks the builder, not the CI watcher. The live OpenCode agent list and builder session records agreed. The guard rejected eight invalid cases in each profile.
+
+Both clients use the [shared consent rules](../skills/prompting/references/session-rules.md). [Triage](../skills/triage/SKILL.md) owns merge readiness. The root owns broad history searches and report files. [Project management](../skills/project-management/SKILL.md) owns Microsoft 365 routing and separate authorization for private upload, sharing and draft creation. The MCP builder changes live in `skills/upstream-steering/`, not the upstream checkout.
+
+Checks: `bun scripts/skills_build.ts` built 17 skills. `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck` and `mise run test` passed. Both temporary profiles linked 34 skills per client. Repeating the install made no changes.
 
 ## Shared rule ownership
 
@@ -14,9 +22,7 @@ Do not activate `3c5e20f` by itself. That would undo the routing change and omit
 
 ## Private terminal reports
 
-State: `clients/claude/CLAUDE.md` and `clients/opencode/AGENTS.md` hold the three private terminal report rules. On 2026-12-31, `./bin/setup-apply --home <temporary-home> --profile home` left 34 managed skills per client and kept an unrelated local directory. A second run made no changes.
-
-Next: after sync, check `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md` for `Private terminal reports`. Check the [harness wrap-up](../harness/HANDOFF.md) separately.
+Both client guides load `skills/prompting/references/session-rules.md` for private report limits. Check fresh sessions without a global reload.
 
 ## Test value and mockability (2027-01-01)
 

@@ -37,7 +37,11 @@ Code-change requests come before conversation. Do not batch-reply, and do not sk
 gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment-databaseId>/replies -f body='<reply>'
 ```
 
-Write replies in Alex's voice (`writing`, chat register): one or two short sentences.
+Write replies in Alex's voice (`writing`, chat register): one or two short sentences. Before
+any unapproved write (reply, thread resolution or review re-request), present Alex the exact
+scope and text and wait for explicit consent (rule 5); skip the ask only when Alex's prior
+consent already covers that exact action, text and target. A request to handle the comments
+never counts. The reply call is unguarded, so run it directly, not through `approve_command`.
 
 ## 4. Resolve only what is done
 
@@ -53,4 +57,5 @@ gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t
 
 When every thread is fixed or answered and the checks are green on the new head, re-request
 review from the reviewers who asked for changes: `gh pr edit <n> --add-reviewer <login>`.
-If Alex owns the merge, continue with `github-pr.md` step 5.
+If Alex owns the merge, continue with `github-pr.md` step 5; the shared
+[session rules](../../prompting/references/session-rules.md) own the merge method.

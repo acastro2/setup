@@ -4,6 +4,9 @@ Reference for the **Typed gates** section of `SKILL.md`. Every block here is a c
 request body for the `ask_jev` tool. How to call Jev and read its answers, for every host:
 [`../../jev/SKILL.md`](../../jev/SKILL.md).
 
+Scope rules in [SKILL.md](../SKILL.md#scope-comes-first) come first. The gates never widen a
+named session or source, path, exclusions, date window, or lane scope.
+
 ## Why these are typed, not prose
 
 Three calls in this skill are typed judgments made in prose today: the question type
@@ -53,7 +56,7 @@ saying HIGH is not evidence that a file still exists.
 
 ```json
 {
-  "state": "<the user's question, the entities and dates in it, and any project or topic it maps to>",
+  "state": "<the user's question, the entities and dates in it, any project or topic it maps to, and the permitted scope and named limits>",
   "questions": {
     "question_type": {
       "type": "choice",
@@ -98,8 +101,8 @@ saying HIGH is not evidence that a file still exists.
 
 - **`ask_jev` is not a source.** An answer carries no evidence, cannot turn a 0-hit store
   into a hit, and never enters the coverage ledger as a store that was searched.
-- **The ledger reports what actually ran.** A suggested source set is not a search. A sweep
-  still covers all stores A–J.
+- **The ledger reports what actually ran.** A suggested source set is not a search. The root
+  sweep still covers all eligible stores A–J, and a lane stays in its assigned scope.
 - **The rubric owns confidence.** "HONEST CONFIDENCE: if you cannot verify, say so. Do not
   inflate" outranks any model's score.
 - **Unavailable Jev:** see [`../../jev/SKILL.md`](../../jev/SKILL.md).

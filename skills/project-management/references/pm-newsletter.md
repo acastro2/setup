@@ -4,19 +4,19 @@ Read this guide when running `project-management --newsletter`. This mode turns 
 
 ## 1. End-to-end flow
 
-The monthly newsletter is a one-pass digest built from the rolling changelog ([pm-changelog.md](pm-changelog.md)). It replaces the old item-by-item co-writing loop so Alex reviews one complete draft and approves once.
+The monthly newsletter is a one-pass digest built from the rolling changelog ([pm-changelog.md](pm-changelog.md)). It replaces the old item-by-item co-writing loop so Alex reviews one complete draft and approves each exact action under [exact-action authorization](../SKILL.md#exact-action-authorization).
 
 ```mermaid
 flowchart LR
-  C["render_changelog.py --digest-since"] --> P[Pick 1 headline + up to 4 shipped + tips]
-  P --> H[Hard gates + one batched ask_jev]
-  H --> D[Write full draft + link to changelog]
-  D --> N1[Render artifact + email]
-  N1 --> U[Upload private preview]
-  U --> A{One approval}
-  A -->|edits| D
-  A -->|yes| S[Share artifact + re-render email]
-  S --> O[Outlook draft + record in curated.json]
+  C[Screen changelog entries and score once] --> D[Render local preview and email]
+  D --> G{Which actions did Alex authorize?}
+  G -->|none| L[Keep local]
+  G -->|draft| O[Create unsent draft]
+  G -->|upload| U[Upload private preview]
+  U -->|authorized update| P[Replace private copy without draft link]
+  P --> V{Verified private and safe to share?}
+  V -->|no| K[Keep private]
+  V -->|yes and sharing authorized| S[Share verified version]
 ```
 
 ## 2. Config in `curated.json`
@@ -74,33 +74,34 @@ Pick a tight monthly cut from the scored digest:
 - **Tips & Demos / Coming Soon:** 1 to 2 concrete workflows or upcoming previews with real ETAs.
 - **Full changelog link:** add a link to `newsletter.changelog.artifact_url` in the intro or footer so readers can see every shipped change without bloating the email.
 
-## 4. One-pass draft and single approval
+## 4. One-pass draft and separate approvals
 
 Draft the full issue in one pass instead of negotiating item by item:
 
 1. Write all prose in [Alex's voice](../../writing/references/voice.md): short sentences, plain words, active voice, and zero hype words (see [Never use](../../writing/references/voice.md#never-use)). Lead every item with what a builder can now do, add one concrete proof point from evidence, and attach a try-it link.
 2. Check the voice before anyone sees it. Write the email text (intro, every title and summary) to a file and run `python3 ../writing/scripts/voice_check.py <file> --register comms` from the `project-management` skill root. Fix every blocker and every length warning, then re-run. Never upload a preview that fails.
-3. Save the issue JSON, render both `.artifact.html` and `.email.html` with `project-management/scripts/curator/render_newsletter.py`, and upload the **private** preview artifact first (section 5, steps 2 and 3).
-4. Ask Alex **ONCE** through the host decision tool with the private preview URL and a short summary of the picked items:
-   - Approve to share the artifact and create the Outlook draft (recommended).
-   - Request edits (list all changes in one reply).
-5. If Alex asks for edits, apply every change in one pass, re-screen all edited text against Step A, re-run the voice check, re-render, and re-upload the private preview before sharing.
+3. Save the issue JSON and render both `.artifact.html` and `.email.html` with `project-management/scripts/curator/render_newsletter.py`.
+4. **Private preview upload.** Follow [exact-action authorization](../SKILL.md#exact-action-authorization). Upload the **private** preview per section 5, step 3 only when that exact upload is covered; otherwise hand Alex the local `.artifact.html` to open. A private upload never approves sharing or the draft, and a re-upload takes the same authorization. Hand Alex the preview URL (or local file) with a short summary of the picked items.
+5. **Check requested actions separately.** Ask only for missing consent on the exact version and audience. Creating the unsent Outlook draft does not require an upload or sharing.
+6. If Alex asks for edits, apply every change in one pass, re-screen all edited text against Step A, re-run the voice check, re-render, and re-upload only when that exact upload is authorized; then get approval for any share or draft action not yet authorized.
 
 ## 5. Review gate and dual publishing
 
-Never publish an org-visible artifact or send an email without Alex's explicit yes. **Web artifact publishing is mandatory on every real run:** never skip uploading the artifact. Use the publisher configured in `config.artifacts` with tags from `config.newsletter.artifact_tags` in gitignored `curated.json`.
+Upload (including a re-upload and a `private` preview), sharing, and creating an Outlook draft each follow [exact-action authorization](../SKILL.md#exact-action-authorization). When the private upload is not authorized, hand Alex the local `.artifact.html` instead. Never send email; the Outlook draft is draft-only (`Mail.ReadWrite`, never `Mail.Send`). **The web artifact is part of every real run:** once Alex authorizes the private preview upload, upload it; never skip an authorized upload. Use the publisher configured in `config.artifacts` with tags from `config.newsletter.artifact_tags` in gitignored `curated.json`.
 
 1. **Re-screen every edit.** After Alex finishes editing, re-run the hard gates on every title, summary, code snippet, and URL. Confirm every URL starts with `http://` or `https://`.
 2. **Save the issue JSON** in `config.reports.newsletter` as `<issue>.json`, then render both files with [render_newsletter.py](../scripts/curator/render_newsletter.py).
-3. **Upload the web artifact privately first (mandatory).** Push the rendered `.artifact.html` using `config.artifacts.create_tool` with `config.artifacts.visibility_preview` (`private`), `config.artifacts.retention`, `config.artifacts.content_type`, and `config.newsletter.artifact_tags`. Hand Alex the private preview URL so he can inspect the live page.
-4. **Get explicit approval** on the final preview, covering brand, theme, wording, links, and visibility.
-5. **Share the artifact and re-render with the live URL:**
-   - Once Alex approves, update artifact visibility via `config.artifacts.update_tool` to `config.artifacts.visibility_publish` (for example `shared`).
-   - Re-run `render_newsletter.py` with `--artifact-url <returned-url> --shared` or `--no-outlook-draft`. This adds the top "Read full web edition" bar pointing to the live page in the email and strips any `outlook_draft_url` from the shared artifact.
-   - **Never pass `--outlook-draft-url` when publishing the shared artifact,** because a Graph `webLink` contains Alex's private mailbox `ItemID`. Pass `--shared` or `--no-outlook-draft` on the shared upload so any reader clicking `Copy for Outlook` gets the self-contained Copy-Rich-HTML plus Open Outlook Compose fallback.
-6. **Create the Outlook draft, never auto-send:** every rendered web artifact carries a topbar button (`Open in Outlook` for direct draft, `Copy for Outlook` for clipboard fallback, hidden in print):
-   - **Preferred (0 paste, Microsoft Graph draft-only):** run the `create` subcommand of [outlook_draft.py](../scripts/curator/outlook_draft.py) or pass `--create-outlook-draft` to `render_newsletter.py`. It requests only `Mail.ReadWrite` and `offline_access`, never `Mail.Send`, and writes only to `POST /v1.0/me/messages`. Run a one-time `outlook_draft.py login --device-code` on headless Linux VMs or `outlook_draft.py login` in a local browser to cache a `0600` refresh token. Pass `--outlook-draft-url <webLink>` only on a **private** preview artifact so clicking `Open in Outlook` jumps straight into that live draft; after sharing the artifact publicly or org-wide, hand Alex his direct Graph `webLink` in chat.
-   - **Shared artifact and offline fallback (no Graph login needed):** when `--outlook-draft-url` is omitted, clicking `Copy for Outlook` in the web artifact copies the embedded rich HTML email (`text/html` + `text/plain`) to the clipboard, opens Outlook Web compose with the prefilled subject, and shows a toast prompting `Cmd/Ctrl+V`. On macOS, `--draft` also remains available to open a local unsent draft via Outlook AppleScript. Sending always stays Alex's click.
+3. **Upload the web artifact privately first.** With that exact upload authorized, push the rendered `.artifact.html` using `config.artifacts.create_tool` with `config.artifacts.visibility_preview` (`private`), `config.artifacts.retention`, `config.artifacts.content_type`, and `config.newsletter.artifact_tags`. Hand Alex the private preview URL so he can inspect the live page.
+4. **Use the approvals from section 4.** Skip any step already done for this version. If only the draft is authorized, go directly to step 6.
+5. **Prepare, verify, then share only on its own approval:**
+   - **Pre-widen render.** Before any visibility change, re-run `render_newsletter.py` with `--artifact-url <returned-url> --shared` or `--no-outlook-draft`, and never `--create-outlook-draft`, `--draft`, or `--outlook-draft-url`. This adds the top "Read full web edition" bar and strips any `outlook_draft_url` (and its private mailbox `ItemID`) from the shared bytes.
+   - **Replace private bytes only with exact authorization.** Upload that stripped render to the private artifact only when that exact upload/re-upload action is authorized; otherwise leave the private bytes untouched and stay private. Then verify the actual remote bytes are still `private` and contain no mailbox URL or `ItemID` before any widening. If you cannot verify, stop and stay private.
+   - **Never share old private versions that expose draft links.** Only after verification and the separate sharing approval, update artifact visibility via `config.artifacts.update_tool` to `config.artifacts.visibility_publish` (for example `shared`). If any check fails, keep it `private`.
+   - **Never pass `--outlook-draft-url` when publishing the shared artifact,** because a Graph `webLink` contains Alex's private mailbox `ItemID`. On the shared upload, `Copy for Outlook` uses the self-contained Copy-Rich-HTML plus Open Outlook Compose fallback.
+6. **Create the Outlook draft only after its own explicit approval; never auto-send and never treat draft consent as upload or share consent.** Every rendered web artifact carries a topbar button (`Open in Outlook` for direct draft, `Copy for Outlook` for clipboard fallback, hidden in print):
+   - **Preferred (0 paste, Microsoft Graph draft-only):** run the `create` subcommand of [outlook_draft.py](../scripts/curator/outlook_draft.py) or pass `--create-outlook-draft` to `render_newsletter.py`. It requests only `Mail.ReadWrite` and `offline_access`, never `Mail.Send`, and writes only to `POST /v1.0/me/messages`. Run a one-time `outlook_draft.py login --device-code` on headless Linux VMs or `outlook_draft.py login` in a local browser to cache a `0600` refresh token. Embedding its link in the private artifact is a re-upload: do that only with exact upload authorization; otherwise hand Alex the direct Graph `webLink` in chat. Pass `--outlook-draft-url <webLink>` only on a **private** preview artifact so clicking `Open in Outlook` jumps straight into that live draft; after sharing the artifact publicly or org-wide, hand Alex his direct Graph `webLink` in chat.
+   - **Local draft-only option, even with no upload:** the rendered `.email.html` can be opened locally; on macOS, `--draft` opens a local unsent draft via Outlook AppleScript with no artifact upload. Sending always stays Alex's click.
+   - **Shared artifact and offline fallback (no Graph login needed):** when `--outlook-draft-url` is omitted, clicking `Copy for Outlook` in the web artifact copies the embedded rich HTML email (`text/html` + `text/plain`) to the clipboard, opens Outlook Web compose with the prefilled subject, and shows a toast prompting `Cmd/Ctrl+V`.
 7. **Record the issue in `curated.json`** under `newsletter.issues`:
 
 ```json
@@ -268,7 +269,7 @@ python3 project-management/scripts/curator/render_newsletter.py --input 2026-12.
 
 Exit codes: `0` on success, `2` on invalid JSON or validation error, and `1` if Graph draft creation or macOS `osascript` via `--draft` fails.
 
-## 8. Checks before you send
+## 8. Checks before Alex sends
 
 Each check below prevents a real miss from a past issue:
 
@@ -278,5 +279,5 @@ Each check below prevents a real miss from a past issue:
 4. **Test Copy for Outlook inside the Hub viewer.** Because the viewer runs in a sandboxed iframe without clipboard permission, the async clipboard call fails there and the `execCommand("copy")` fallback does the copy. Test it inside that frame, never on the bare file.
 5. **Check phone width.** Confirm long URLs in text wrap cleanly at 393 px so nothing gets cut off.
 6. **Wait for the new size after an upload.** Confirm the new size before announcing the page is live, because the artifact store can report the old size for up to a minute.
-7. **Paste the email into real Outlook, in light and dark mode.** Outlook dark mode recolors backgrounds but not images, so the email puts no icons on dark strips: an icon there shows as a white or dark square. The email is fluid up to 960 px, because a fixed 680 px column looks tiny in a wide compose pane.
-8. **Open Outlook on `outlook.cloud.microsoft`.** The compose link on `outlook.office.com` lands on a sign-in page when the session lives on the new domain.
+7. **Check an authorized Outlook draft in light and dark mode.** Without draft authorization, check the local render and report Outlook as unverified. Do not create a test draft. Outlook recolors backgrounds but not images, so keep icons off dark strips. Check the fluid email layout up to 960 px.
+8. **For an authorized draft, use `outlook.cloud.microsoft`.** The compose link on `outlook.office.com` lands on a sign-in page when the session lives on the new domain.

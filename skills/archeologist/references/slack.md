@@ -13,7 +13,8 @@
 
 Slack is where most day-to-day talk happens at Alex's current job: DMs, group DMs, channels,
 threads, canvases. Treat it like Source G (Microsoft 365): promoted into Tier 1 for any
-who-said, who-asked, or what-did-we-agree question, and searched on every sweep.
+who-said, who-asked, or what-did-we-agree question, and searched on every sweep where J is
+eligible.
 
 ## Access per host
 
@@ -76,8 +77,9 @@ Slack's own modifiers (https://slack.com/help/articles/202528808-Search-in-Slack
 - **`after:` and `before:` leave out the date you type.** For "since the watermark day", use
   `after:<the day before>`; for one day, use `on:`.
 - There is **no `to:` modifier** in Slack's list. Do not build a query on it.
-- Search hits are snippets. Read the whole thread before you quote or judge an ask: an answer
-  is often a reply further down.
+- Apply [scope](../SKILL.md#scope-comes-first) before matching. Read the whole thread
+  only when permitted. Otherwise use the authorized messages and note missing context.
+  Never widen the window to verify a zero or decide an ask.
 
 ## Coverage: break J down by substore
 

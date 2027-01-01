@@ -8,11 +8,9 @@ Output one screen so Alex can walk into the meeting ready in 30 seconds.
 1. **Pull the upcoming calendar event.**
    - Target is the person or meeting named after `/project-management prep [person | meeting]`, or the next upcoming 1:1 or
      exec meeting today when omitted.
-   - Check `command -v m365` and `m365 --json doctor`. When `calendar` is `ok`, run
+   - Read the calendar by [intake.md](intake.md)'s M365 rule. When `calendar` is `ok`, run
      `m365 --json request /me/calendarView --param startDateTime=<now ISO> --param endDateTime=<end-of-next-working-day ISO>`
      (do not use `m365 calendar search`, which drops recurring 1:1 instances).
-   - When `m365` is unavailable, fall back to one read-only `ask-claude` call over the Microsoft 365 calendar
-     for the same window.
    - Record the meeting title, start time, and attendee names.
 2. **Read open promises for that person or topic.**
    - Run `desk.py list --direction mine`, `desk.py list --direction waiting`, and `desk.py stale`.

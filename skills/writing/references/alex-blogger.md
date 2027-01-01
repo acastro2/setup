@@ -69,7 +69,7 @@ So what now: next step for the reader, link to the repo
 ```
 Hook: recognition of where the reader is, then the redirect
 Validate the struggle: "This is hard, and here's why"
-The insight from experience, with a real (anonymized) story
+The insight from a real story Alex supplied, anonymized
 Make it actionable: a short list the reader can do this quarter
 Encourage, then the mentoring CTA
 ```
@@ -82,7 +82,8 @@ Encourage, then the mentoring CTA
 - Code is realistic and runnable, language-tagged, with imports. Comments only where the why is not obvious.
 - Callouts: NOTE for context, TIP for the shortcut, WARNING for the trade-off that can bite. The WARNING is where the honesty lives.
 - Before and after comparisons: show the bad version first, then the better one and why.
-- Titles are specific and searchable: technology plus outcome. "Kafka Retries: Implementing Consumer Retry with Go", not "My Thoughts on Message Queues".
+- Use specific, searchable titles in plain words. For technical posts, name the technology and outcome: "Kafka Retries: Implementing Consumer Retry with Go". For mentoring posts, name the reader's situation or the practice. No technology, build or code sample is required for mentoring.
+- Never invent a personal story. If the story is missing, ask Alex for it.
 
 ## Teaching moves, verified
 
@@ -126,8 +127,8 @@ Keep: open source tools, general patterns, sanitized code, the problem shape. If
 - [ ] At least one real question in the first three paragraphs
 - [ ] At least one personal story with specific detail (sanitized)
 - [ ] At least one opinion that starts with "I think", "to me", or "in my honest opinion" and then says the thing
-- [ ] A journey: what was tried first and why it fell short
-- [ ] A WARNING or "when not to use this" with the honest trade-off
+- [ ] Technical: what was tried first, why it fell short and the trade-off in a WARNING or "when not to use this"
+- [ ] Mentoring: recognize the reader's situation, then show what Alex learned and what the reader can try
 - [ ] Mermaid diagram (technical) or a concrete practice list (mentor)
 - [ ] Exclamation marks and parentheses present; em dashes absent; never-use list clean
 - [ ] Paragraphs of 2 to 5 sentences (max 120 words, ~60 words typical), headers plain, title searchable
@@ -139,4 +140,4 @@ Keep: open source tools, general patterns, sanitized code, the problem shape. If
 1. Could a career coach who never shipped production code write this? Add platform grounding.
 2. Could a technical writer who never managed people write this? Add the mentoring experience.
 3. Could anyone on LinkedIn have posted this? Add something only Alex knows.
-4. Does it show the journey or only the destination? Add the failed attempts.
+4. Does it show how Alex learned the lesson? For technical posts, include the failed attempts. For mentoring, use the real experience behind the advice.

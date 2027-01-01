@@ -51,7 +51,7 @@ When `--log-failed` returns 404 or noise, read the job log:
 | Code failure | an assert, a compile or lint error in a changed file | fix it, or send it back to the author |
 | Stale committed file | "differs from a rebuild", "is stale. Run ... and commit" | rebuild it on the PR branch and push (below) |
 | Flake | a runner, network or timeout error; it passes on rerun | `gh run rerun <id> --failed`, once |
-| Rule about the whole repo | the same check fails on main, or the rule cannot apply to this repo | prove it first: `gh run list -R <repo> --branch main --workflow <check workflow> --limit 5`; red there too means not this PR. Then name it, merge with `--admin`, leave a follow-up |
+| Rule about the whole repo | the same check fails on main, or the rule cannot apply to this repo | prove it first: `gh run list -R <repo> --branch main --workflow <check workflow> --limit 5`; red there too means not this PR. Name it with a follow-up; `--admin` cannot bypass a failing or pending check |
 | Main moved | the fix is already on main | merge main into the branch |
 
 A check that passes on an old SHA does not count
@@ -89,18 +89,13 @@ touched none of the packed sources, the zip was stale on main: merge main first.
 
 ## 5. Merge
 
-Hand the checks on the new head to the CI watcher bound in the host guide. When they are
-green, merge through `approve_command`:
-
-```text
-gh pr merge <n> -R <owner/repo> --squash --admin
-```
-
-Use `--admin` only under SKILL.md rule 6. In Builder Tools repos (`bt-*`) Alex is admin and
-may bypass. If a ruleset blocks it, say so in one line and offer the command.
-
-The merge queue is the normal path where a repo has one; `--admin` skips it
+Hand the checks on the new head to the CI watcher bound in the host guide. Merge through
+`approve_command` only when the change is ready (rules 2 and 6). The shared
+[session rules](../../prompting/references/session-rules.md) own the merge method:
+Builder Tools explicit merge or admin-bypass requests and every other repo's normal path
+follow that rule. `--admin` skips the merge queue
 ([GitHub Docs](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request-with-a-merge-queue)).
+If a ruleset blocks `--admin`, say so in one line and offer the command.
 
 ## 6. After the merge
 
@@ -111,8 +106,8 @@ Remove your worktree (`git worktree remove`, never `--force`). Then follow
 
 - **`bt-guard` `deploy-caller` fails on a library repo.** The rule wants every `bt-*` repo to call
   an `app-deploy-*` workflow at `@app-v1`. A module library (for example `bt-tfm-library`)
-  deploys nothing, so the rule fails on every PR there. It is not caused by the PR; merge with
-  `--admin` and name the follow-up (an exemption).
+  deploys nothing, so the rule fails on every PR there. It is not caused by the PR; name the
+  follow-up (an exemption) and do not bypass the failing check.
 - **A build error that started after another PR.** Example: #2032 added `bt_authz` to
   artifact-provider, and `cedarpy` has no musl wheel, so the Alpine build failed (`linker cc
   not found`). #2044 fixed it with a build stage. Read `git log origin/main -- <path>` before you

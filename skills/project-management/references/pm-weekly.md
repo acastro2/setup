@@ -33,7 +33,7 @@ graph LR
    With `start_week` and `week_tag_until` set, the email subject reads
    `<team>: <Wnn> (<from> week <N>) Recap` until `week_tag_until`, then `<team>: <Wnn> Recap`.
 2. **Team inputs** (only with `team`). These come before the collector because the script
-   cannot call MCP tools.
+   cannot call host or connector tools.
    - **Jira.** Follow [pm-weekly-team-jira.md](pm-weekly-team-jira.md): count first, then
      even pages, so each page is saved to a file the script can read. A short page comes
      back inline, and a skipped page silently skews the bulk flags. Run the second query
@@ -70,10 +70,9 @@ graph LR
    `github_error`, or a search named in `github.truncated` (a full page, so PRs may be
    missing), is a gap to report, never an empty or complete week.
    Open the Bard note or PR behind any line before you claim more than its title says.
-   **Mail.** Search the window's mail from the manager for asks he is waiting on: the
-   Microsoft 365 connector where the host has one, else the `m365` CLI in `m365/guide.md`
-   (`m365 --json mail search "<query>" --sender <manager>`). A failed search is one gap line
-   in the chat summary, not silence.
+   **Mail.** Follow [intake.md](intake.md)'s M365 rule for the window's mail from the
+   manager and look for asks he is waiting on. A failed search is one gap line in the chat
+   summary, not silence.
 5. **Team facts** (`team`, only when config has `team`). Read them after Alex's own facts.
    - `prs.merged` and `prs.open` cover every author in `team.repos`; `mine: true` is Alex's
      own PR, which already sits in `github`, so do not list it twice. A draft is not "in review".
@@ -181,21 +180,10 @@ graph LR
     against each other. Fix the report file and render again until it is clean.
     Exit 2 names what is wrong: a `report:` or field error means fix the report file, a
     `facts:` error means run the collector again, never edit the script.
-11. **Email draft or web artifact.**
-    - **On the Mac:** render again with `--out` and `--draft`. It opens an Outlook draft via
-      AppleScript; Alex sends it.
-    - **Not at the Mac (Linux or browser preview):** drop `--draft` and upload
-      `<vault>/Reports/Weekly/<week>.artifact.html` as a web artifact (or open it in a browser).
-      The artifact wraps the same email card in an Ops Console viewer with a light/dark toggle
-      and a **Copy as email** button. Clicking **Copy as email** puts the Outlook-safe HTML and
-      plain-text fallback on the clipboard; in a normal tab it opens Outlook web compose, and
-      inside a sandboxed Hub iframe (`window.origin === "null"`) it skips `window.open` and
-      tells Alex to switch to Outlook and press Cmd/Ctrl+V.
-    **Never send the email** (Alex, 2026-11-13): no `send` command, no connector send or reply
-    tool, no recipient filled in for him. The run ends with the draft open or the artifact
-    ready for Alex to review; sending is always his click. Never paste an arbitrary web page
-    into Outlook; use `--draft` on the Mac or the artifact's **Copy as email** button. On the
-    Mac, you can also open `--out` as a draft with `render_email.open_draft(<path>, <subject>)`.
+11. **Email draft or web artifact.** Both follow [exact-action authorization](../SKILL.md#exact-action-authorization): creating the draft and uploading the artifact are independent; when an action is not authorized, hand Alex or open the local file instead.
+    - **On the Mac:** render again with `--out` and `--draft` only when that draft is authorized. It opens an Outlook draft via AppleScript; Alex sends it.
+    - **Linux or browser preview:** omit `--draft`. With upload authorization, upload `<vault>/Reports/Weekly/<week>.artifact.html` as `private` first. Otherwise use the local file. Verify the private copy and check separate share authorization before changing visibility. The viewer's **Copy as email** button copies the HTML and plain text. It opens compose in a normal tab. In a sandboxed Hub iframe it tells Alex to paste in Outlook instead.
+    **Never send the email** (Alex, 2026-11-13): no `send` command, no connector send or reply tool, no recipient filled in for him. The run ends with the draft open or the artifact ready for Alex to review; sending is always his click. Never paste an arbitrary web page into Outlook; use `--draft` on the Mac or the artifact's **Copy as email** button. On the Mac, you can also open `--out` as a draft with `render_email.open_draft(<path>, <subject>)`.
 
 ## Limits
 

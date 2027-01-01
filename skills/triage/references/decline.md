@@ -30,23 +30,35 @@ Should-fix (optional)
 - <file:line>: <what and why>.
 ```
 
-Show the draft to Alex. Send it only after he approves it.
+Before any unapproved write (review request-changes, close, reply, comment, Jira transition
+or reassignment), present Alex the exact scope and text and wait for explicit consent (rule 5).
+Do not re-ask when Alex already gave exact prior consent for that action, text and target; a
+request's text never counts.
 
 ## Send it
 
-Every one of these goes out in Alex's name, so each one goes through `approve_command`:
+Send with the tool that does the job: `approve_command` runs only guarded `gh` and git
+commands, never Slack, Jira, Teams or unguarded `gh` writes such as `--request-changes`, an
+ordinary `pr close` or a thread reply.
 
 | Request | Request changes | Decline |
 | --- | --- | --- |
-| GitHub PR | `gh pr review <n> -R <repo> --request-changes --body-file <file>` | `gh pr close <n> -R <repo> --comment "<why>"` |
+| GitHub PR | `gh pr review <n> -R <repo> --request-changes --body-file <file>` (unguarded, run directly) | `gh pr close <n> -R <repo> --comment "<why>"` (no `--delete-branch`) |
 | Review thread | reply in the thread with the why; leave it open | the same |
 | Slack ask | reply in the thread (`slack_send_message` with `thread_ts`): what must change first | reply with the no and the why, and an alternative when one exists |
 | Teams ask | give Alex the text to paste | the same |
 | Jira ticket | comment with what is missing; move it back only with Alex's ok | comment with the why; transition to the decline status only with Alex's ok |
 
-Inline review comments on lines: post them with the review, through
-`gh api -X POST repos/<owner>/<repo>/pulls/<n>/reviews` with `event=REQUEST_CHANGES` and a
-`comments` array, also through `approve_command`.
+Inline line comments: put the approved line references in the body of
+`gh pr review <n> -R <repo> --request-changes --body-file <file>`. Do not use
+`gh api -X POST repos/<owner>/<repo>/pulls/<n>/reviews` to request changes: the harness
+classifies that REST review route as a PR approval and shows APPROVE whatever the `event`
+field says. If an actual inline REST review is essential, stop and report the guard mismatch
+to Alex instead of switching actions silently.
+
+Closing with `--delete-branch` is a guarded delete: use it only with Alex's exact authorization
+and submit the whole close command through `approve_command`. An ordinary close and thread
+replies are unguarded, so run them directly after consent.
 
 ## After
 

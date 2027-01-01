@@ -9,7 +9,7 @@ Alex's one-tap approvals, and prove it with a direct read of the running thing.
 flowchart LR
   M[Merge] --> D[Dev apply and deploy]
   D --> T[Manual test on dev]
-  T -->|SHIP| G[Prod gate: approve newest run]
+  T -->|SHIP or noted skip| G[Prod gate: approve newest run]
   T -->|not SHIP| S[Stop: fix and re-test, or ask]
   G --> P[Prod apply or release]
   P --> V[Read the running thing]
@@ -20,8 +20,9 @@ flowchart LR
 3. **Manual test on dev.** Run the `manual-test` mode of the `testing` skill
    ([manual-test protocol](../../testing/references/manual-test.md)) against dev, scoped to the behavior this change
    touches: the API call, the CLI command, the UI flow, or the job it changes. Collect only,
-   then the verdict-first report. Only `SHIP` continues. For a change with no live behavior
-   on dev (a lock file, a doc), say so in one line and skip it; never skip it for code.
+   then the verdict-first report. Only `SHIP` continues. The one exception is a change that is
+   not code and has no live behavior on dev (a lock file, a doc): note that in one line in the
+   report and skip it; code never skips.
 4. Approve gates through `approve_command`:
    `gh api -X POST repos/<owner/repo>/actions/runs/<run>/pending_deployments -F environment_ids[]=<env-id> -f state=approved -f comment=<why>`.
    Get the id from `.../actions/runs/<run>/pending_deployments`.

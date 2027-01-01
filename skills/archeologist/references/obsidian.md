@@ -1,8 +1,7 @@
 # SOURCE D: Knowledge vault (HIGH PRIORITY)
 
-Personal knowledge base. Search it alongside Claude Code transcripts and Cortex (Tier 1).
-This file is also the setup guide: follow **Retrofit** to build the same vault, and every
-command below works on it.
+Personal knowledge base (Tier 1). Follow [scope first](../SKILL.md#scope-comes-first).
+The retrofit section is for an explicit setup request, never for a lookup.
 
 ## Vault root
 
@@ -14,7 +13,9 @@ VAULT="$(kb root)"
 else its default. `project-management` (lessons and promises) and its scribe job resolve the root the same way.
 Never hard-code the path.
 
-Before you read any vault file, run `kb pull` to bring remote changes into the local copy.
+Use a current working copy. The parent handles any authorized `kb pull` once, before
+delegating. A read-only lane never syncs. If freshness cannot be established within
+scope, return the gap to the parent instead of pulling or reading a stale copy.
 The R2 bucket is the source of truth; the local folder is a working copy. `kb pull` exits 0
 on success, 2 when a file changed both locally and remotely (the conflict paths are shown;
 the local file was NOT overwritten and nothing was overwritten remotely), and 1 on an error
@@ -25,8 +26,8 @@ is read-only, so it never runs `kb push`, and this skill never starts a project-
 job to change it.
 
 **No local working copy.** On a host without the working copy (a cloud agent), do not
-search a local path: search the bucket with AI Search (see docs/specs/knowledge-base.md),
-not the local path.
+search a local path. The root may use AI Search only if authorized and if it can
+enforce the same scope. Otherwise record the store as unavailable.
 
 ## Layout
 
@@ -91,27 +92,29 @@ because the sandbox kills `swift <file>` scripts. Measured: 13 slides in 3.5 sec
 | Question | Search first | Then |
 | --- | --- | --- |
 | Decision, fix, lesson | `Bard/` | `Evidence/`, then the zones |
-| Meeting, who said, when | `Scribe/Meetings/Transcripts/` | Microsoft 365 (`claude_ai_Microsoft_365` connector or the `m365` CLI reader in `project-management`) |
+| Meeting, who said, when | `Scribe/Meetings/Transcripts/` | [Source G](microsoft-365.md) if permitted |
 | Formal document, proposal, ADR | `Evidence/` | `Bard/` for the reasoning behind it |
-| Anything else | The whole vault | |
+| Other questions | Permitted vault paths | |
 
 Search `Scribe/` before Microsoft 365: it is local, already cleaned, and covers calls that
 Teams never transcribed.
 
 ## Strategy D1: Triage (find matching notes)
+Set `TARGET` to an allowed file or a folder whose contents are in scope. For a
+window, preselect dated notes. Keep `credentials/` and `secrets/` out even when
+passing explicit paths. Never search `Hermes/` unless the question names it as above.
+
 ```bash
 PRE=(--pre ~/.agents/skills/archeologist/scripts/office2txt --pre-glob '*.{docx,pptx,xlsx,pdf}')
-SKIP=(-g '!**/credentials/**' -g '!**/secrets/**')
-rg -l -i "${PRE[@]}" "${SKIP[@]}" "<kw>" "$VAULT" 2>/dev/null
+SKIP=(-g '!**/credentials/**' -g '!**/secrets/**' -g '!**/Hermes/**')
+rg -l -i "${PRE[@]}" "${SKIP[@]}" -F -- "${KEYWORD:?}" "${TARGET:?}"
 ```
 
-`SKIP` keeps credential folders out of results, so a briefing never quotes a secret. To
-search one folder, put it after `$VAULT`, for example `"$VAULT/Bard"`.
+For a permitted topic folder, set `TARGET` to that folder alone, for example `"$VAULT/Bard"`.
 
 ## Strategy D2: Context search (show surrounding lines)
 ```bash
-KEYWORD="..."
-rg -i -C3 "${PRE[@]}" "${SKIP[@]}" "$KEYWORD" "$VAULT" 2>/dev/null | head -80
+rg -i -C3 "${PRE[@]}" "${SKIP[@]}" -F -- "${KEYWORD:?}" "${TARGET:?}" | head -80
 ```
 
 ## Strategy D3: Read one Office or PDF file in full

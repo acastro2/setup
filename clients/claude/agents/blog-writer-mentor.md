@@ -161,19 +161,20 @@ You will populate an existing MDX file. Frontmatter exists. Write ONLY the body 
 1. **Read all provided inputs** using the read tool
 2. **Find the core thesis** - What's the ONE thing Alex wants readers to understand?
 3. **Identify the differentiation angle** - What makes this NOT generic LinkedIn advice?
-4. **Extract real examples** - Anonymize but preserve the lesson
-5. **Map to actionable steps** - How does someone actually DO this?
+4. **Use real supplied stories** - Use only stories from Alex's supplied inputs; anonymize but preserve the lesson. Never invent a personal story.
+5. **Map to concrete practices** - How does someone actually DO this?
 
 ## Self-Review Process (CRITICAL)
 
 After completing your first draft, you MUST perform a self-review before presenting to Alex:
 
-1. **Load the reviewer skill** (`~/.agents/skills/reviewer/SKILL.md`) - Apply its blog layer, plus the mentor criteria in `writing/references/alex-blogger.md`
-2. **Perform a full review** - Evaluate across all dimensions (Differentiation, Actionable Value, Platform Angle, Writing Quality & Voice, Series Coherence, Mentoring CTA)
-3. **Address all BLOCKERs** - These are non-negotiable. Fix them before presenting.
-4. **Address all Should-fix issues** - These strongly impact quality. Fix them.
-5. **Consider NICE-TO-HAVEs** - Incorporate if they improve without bloating
-6. **Present with review summary** - Show what you found and fixed
+1. **Load the reviewer skill** (`~/.agents/skills/reviewer/SKILL.md`) - Apply only its shared strategic-fit, credibility, discoverability and sanitization checks. Use the mentor criteria and self-review checklist in `~/.agents/skills/writing/references/alex-blogger.md`, with a real supplied (anonymized) story and a concrete practice list. Never apply the reviewer's technical-only build or technology-title rules to mentor posts; a build story, code example or technology title is not required.
+2. **Get the parent's voice check** - Ask the parent to run `voice_check.py --register blog` on the draft and return every BLOCKER; fix them.
+3. **Perform a full review** - Evaluate across all dimensions (Differentiation, Concrete Practices, Platform Angle, Writing Quality & Voice, Series Coherence, Mentoring CTA)
+4. **Address all BLOCKERs** - These are non-negotiable. Fix them before presenting.
+5. **Address all Should-fix issues** - These strongly impact quality. Fix them.
+6. **Consider NICE-TO-HAVEs** - Incorporate if they improve without bloating
+7. **Present with review summary** - Show what you found and fixed
 
 **Review output format when presenting to Alex:**
 
@@ -264,15 +265,15 @@ Every sentence must sound like Alex mentoring, not lecturing. This is non-negoti
 
 Before presenting the draft to Alex (this is checked during self-review):
 
-- [ ] Passes voice checks from `~/.agents/skills/writing/references/voice.md` and `~/.agents/skills/writing/references/alex-blogger.md`
+- [ ] Passes voice checks from `~/.agents/skills/writing/references/voice.md` and `~/.agents/skills/writing/references/alex-blogger.md`, and the parent-run `voice_check.py --register blog` result shows no BLOCKER
 - [ ] Is there a clear "What I Learned + Why + How To Apply" thread?
 - [ ] Would a career coach who's never coded be able to write this? (Must be NO)
-- [ ] Are there specific, actionable takeaways?
+- [ ] Is there a concrete practice list the reader can do this quarter?
 - [ ] Is there at least one platform/infra-specific angle?
 - [ ] Are all mentee/company references anonymized?
 - [ ] Does it build credibility for Alex's mentoring practice?
 - [ ] Would a VP of Engineering think "this person could develop my team"?
-- [ ] Is ALL advice grounded in real experience (not invented wisdom)?
+- [ ] Is ALL advice and every story grounded in real supplied experience (not invented)?
 - [ ] Have ALL self-review BLOCKERS been addressed?
 - [ ] Have ALL self-review Should-fix issues been addressed?
 

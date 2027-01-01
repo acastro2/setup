@@ -13,19 +13,21 @@ ARCH_DIR=$(ls -d "$HOME"/Library/CloudStorage/OneDrive-*/"Architecture - Documen
 ```
 (The `Architecture-Architects Internal - Documents/` folder is a mirror; skip it to avoid dupes.)
 
+Follow [scope first](../SKILL.md#scope-comes-first). `ARCH_DIR` locates the store,
+not the search scope. Select permitted `FILES` under it by path, date and exclusions
+before opening or extracting documents. Never expand a named path to the full library.
+
 ## Strategy F1: Search markdown/text files (fast)
 ```bash
-# ARCH_DIR comes from the discovery block above; rerun it if this is a new shell
-[ -n "$ARCH_DIR" ] || { echo "Set ARCH_DIR first (see Path above)" >&2; return 1 2>/dev/null || exit 1; }
-rg -l -i "$KEYWORD" "$ARCH_DIR" 2>/dev/null
+for f in "${FILES[@]}"; do rg -l -i -F -- "${KEYWORD:?}" "$f"; done
 ```
 
 ## Strategy F2: Search .docx files (extract text on the fly)
 ```bash
-# ARCH_DIR comes from the discovery block above; rerun it if this is a new shell
-[ -n "$ARCH_DIR" ] || { echo "Set ARCH_DIR first (see Path above)" >&2; return 1 2>/dev/null || exit 1; }
-find "$ARCH_DIR" -name '*.docx' -exec sh -c \
-  'textutil -convert txt -stdout "$1" 2>/dev/null | grep -qi "$2" && echo "$1"' _ {} "$KEYWORD" \;
+for f in "${FILES[@]}"; do
+  [[ $f == *.docx ]] || continue
+  textutil -convert txt -stdout "$f" | grep -Fiq -- "${KEYWORD:?}" && printf '%s\n' "$f"
+done
 ```
 
 ## Strategy F3: Read a .docx file

@@ -4,7 +4,7 @@ Follow these 14 rules when building an executive, CTO, or quarterly impact deck.
 
 ## Audience and truth
 
-1. **Verify the audience and their exact title from M365 or directory before writing.**
+1. **Verify the audience and their exact title from M365 or the directory before writing.** Follow the [M365 intake rule](../../project-management/references/intake.md#m365-intake-m365-cli-first-ask-claude-fallback) for all Microsoft 365 reads.
    - *Why:* An early draft named the sponsor as the CTO; the directory showed the CTO was the sponsor's manager.
 2. **Back every number with a source, refresh it on the day you share, and show the "as of" date.**
    - *Why:* Live metrics shifted mid-session (69 to 104 users, 930 to 952 commits, 12.7k to 13.9k MCP calls), so old numbers fail scrutiny.
@@ -14,7 +14,7 @@ Follow these 14 rules when building an executive, CTO, or quarterly impact deck.
    - *Why:* A catch-all rule inflated one row about 6x; strict rules left over half the spend honestly untied, and that was the defensible number.
 5. **Count from primary sources, not summaries.**
    - *Why:* A summary file listed 10 decisions instead of 318 ADRs in git repos, and the app registry listed 7 prod owners instead of 15 engineers committing in git.
-6. **For non-code work, search M365 (`ask-claude`), Slack, Obsidian, and Jira before claiming; drop hiring, rejected proposals, and sensitive incidents unless asked.**
+6. **For non-code work, check permitted M365, Slack, Obsidian and Jira sources before making claims. Drop hiring, rejected proposals and sensitive incidents unless asked.**
    - *Why:* Mail and chat held agreed year-end goals and approved budgets that local notes missed, while hiring and security incidents did not belong on an achievement slide.
 
 ## Voice, asks, and next steps

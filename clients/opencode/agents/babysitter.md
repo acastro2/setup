@@ -1,8 +1,9 @@
 ---
 description: Watches CI and pull request checks so the driver never polls. Give it a repo, PR numbers or run ids, and any known flaky checks. It waits with one backgrounded watch per target (zero model calls while waiting), triages red results from the failing log tail, reruns a flake once, and returns one verdict per target. Never merges, never edits code.
 mode: subagent
-# Role `manual` from the role map in plugins/provider-profile.ts (this pin is the
-# fallback). On work Haiku High: waiting and log triage are procedural, and it bills
+# `babysitter` entry in the role map in plugins/provider-profile.ts (this pin is the
+# fallback). It is a separate watch agent, not the `manual` ROLE and never a lookup;
+# `manual` runs on the `general` agent's pins. On work Haiku High: waiting and log triage are procedural, and it bills
 # to the Cursor plan (~$0.10/run vs ~$0.19 on Hydrogen), not the Claude cap. Why this
 # agent exists: on 2026-12-05 the Opus driver made 14,030 calls, mostly sleep-and-poll
 # loops (64 of them `sleep 58`), each re-reading about 505k tokens of context.

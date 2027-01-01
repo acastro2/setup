@@ -1,20 +1,21 @@
 # Rolling engineering changelog (`--changelog`)
 
-Read this guide when running `project-management --changelog` or the changelog step inside `project-management --daily`. Alex ships daily, so a live changelog page at one shared URL collects new entries in batches with one approval instead of waiting for a monthly newsletter.
+Use this guide for `project-management --changelog` and the changelog step in `--daily`. Review entries in one batch. Approving the content does not authorize a change to the shared page.
 
 ## 1. End-to-end flow
 
 ```mermaid
 flowchart LR
-  G[Gather shipped evidence] --> H[Hard gates]
-  H --> J[One batched ask_jev call]
-  J --> D[Draft builder-facing entries]
-  D --> A{One approval via host decision tool}
+  G[Screen and score shipped work] --> D[Draft builder-facing entries]
+  D --> A{Content approved?}
   A -->|drop or edit| D
-  A -->|yes| W[Append changelog.json + render HTML]
-  W --> U[Create or update shared artifact in place]
-  U --> V[Verify live page + move cursor]
-  V --> S[Build Slack message for Alex]
+  A -->|yes| W[Render a local copy with approved entries]
+  W --> P{Private upload authorized?}
+  P -->|no| L[Keep local preview]
+  P -->|yes| T[Upload private preview]
+  T -->|verified and sharing authorized| U[Publish verified version]
+  U --> V[Verify live page and move cursor]
+  V --> S[Prepare Slack and Teams text for Alex]
 ```
 
 ## 2. Config and ledger keys
@@ -28,7 +29,7 @@ Keep org names, vault paths, and artifact IDs in gitignored `curated.json`.
 | `config.newsletter` | `curated.json` | Publication `name`, `brand`, `feedback_url`, `slack_channel`, and `artifact_tags` | Shared with `--newsletter` |
 | `newsletter.slack_channel` | `curated.json` | Slack channel name Alex pastes changelog updates into (never sent automatically) | `"#dev-tools"` |
 | `newsletter.changelog.last_run` | `curated.json` | ISO 8601 timestamp with offset for the last verified run | `"2026-12-01T09:00:00-06:00"` |
-| `newsletter.changelog.artifact_id` | `curated.json` | Existing shared artifact ID updated in place on every run | `"art_12345"` |
+| `newsletter.changelog.artifact_id` | `curated.json` | Shared artifact ID for authorized updates | `"art_12345"` |
 | `newsletter.changelog.artifact_url` | `curated.json` | Stable shared URL linked from the monthly newsletter | `"https://hub.acme.test/_a/art_12345"` |
 
 ## 3. Procedure
@@ -43,16 +44,16 @@ Keep org names, vault paths, and artifact IDs in gitignored `curated.json`.
    bun visual-design/scenes/scripts/build.mjs icons.js --icons --out <issue-dir>
    ```
    This writes `<issue-dir>/icons.json` and `<issue-dir>/scene.css` only when the 72 px audit has zero problems. Reference both files in top-level `icons` (`{"file": "icons.json", "css": "scene.css"}`) and set each entry's `icon` to its scene id. `render_changelog.py` parses every icon SVG against a strict element and attribute allowlist and re-serializes the tree, because denylists miss HTML injection and exotic SVG payloads.
-6. **Check voice and ask Alex ONCE through the host decision tool.** Before showing the batch to Alex, write the entry text and Slack message to a file and run `python3 ../../writing/scripts/voice_check.py <file> --register comms` (from the skills root: `writing/scripts/voice_check.py`). Fix every blocker and every length warning, and never hand over output that fails. Show the full batch with each proposed entry (`date`, `kind`, `tag`, `rank`, `icon`, `title`, `summary`, `url`, `ui_url`, `sources`). Offer three options: keep all (recommended), edit entries, or drop selected entries. If Alex edits any text, re-screen every edited field against Step 2 and re-run `voice_check.py` before writing. Never publish without Alex's explicit yes.
-7. **Append and render.** Append approved entries to `changelog.json` at `config.reports.changelog` (resolve `$(kb root)` the same way project-management lessons does). Set top-level `updated` to today (`YYYY-MM-DD`). Render the standalone HTML page with `project-management/scripts/curator/render_changelog.py`.
-8. **Publish to the same URL in place.**
-   - **First run** (no `newsletter.changelog.artifact_id`): upload with `config.artifacts.create_tool` using `config.artifacts.visibility_publish`, `config.artifacts.retention`, `config.artifacts.content_type`, and `config.newsletter.artifact_tags`. Store the returned ID and URL in `newsletter.changelog.artifact_id` and `newsletter.changelog.artifact_url`.
-   - **Later runs:** update `newsletter.changelog.artifact_id` in place so the shared URL never changes. Upload the file from disk with the CLI, not as inline base64 through an MCP call: the page with icons is about 77 KB (100 KB as base64), which costs context twice and timed out once.
+6. **Review the batch once.** Run `python3 ../writing/scripts/voice_check.py <file> --register comms` from the skill root on the entry text and Slack message. Fix every blocker and length warning. Show each entry (`date`, `kind`, `tag`, `rank`, `icon`, `title`, `summary`, `url`, `ui_url`, `sources`). Use the host decision tool for outstanding choices only: keep, edit or drop entries, and separately authorize the exact upload and sharing with the named audience. Re-screen edits against step 2 and check voice again. Never infer publication consent from "keep all".
+7. **Render a local preview.** Copy `changelog.json` from `config.reports.changelog`, append the approved entries to the copy and set `updated` to today (`YYYY-MM-DD`). Render it with `project-management/scripts/curator/render_changelog.py`. Save the copy as the rolling store only after step 9 verifies publication. Otherwise a preview could hide unpublished entries from the next run.
+8. **Publish only with [exact-action authorization](../SKILL.md#exact-action-authorization).** Without private upload authorization, keep the local preview. With it, use `config.artifacts.create_tool` with `visibility_preview` (`private`), the configured retention, content type and newsletter tags. Check the private visibility, file hash, clean scan, ready preview and layout before publishing (step 9). Without proof or the separate permission to share that version with the audience, stay private. Never advance the cursor on a preview.
+   - **First run** (no `newsletter.changelog.artifact_id`): change the verified preview's visibility to `config.artifacts.visibility_publish`. Record its ID and URL only after step 9 verifies the live page.
+   - **Later runs:** only with permission to update the shared page and share this version, update `newsletter.changelog.artifact_id` in place with the identical verified file. Keep the stable URL. Upload from disk rather than sending the page as inline base64:
      ```bash
      bt --url https://<hub-host> artifact update <artifact_id> --content-file changelog.html --content-type text/html
      ```
      `--url` goes before `artifact`; without it `bt` stops with `no hub URL`.
-9. **Verify live and move the cursor.** Read the artifact back and check three things: its `sha256` equals `sha256sum` of your local render, `revision` went up by one, and `scan_status` is `clean` with `preview_status` `ready` (both start `pending`; read again after a minute). Look at the page too: screenshot it with Playwright in light and dark at 1280 and 393 px (`colorScheme`, `reducedMotion: "reduce"`) and check the icons read, the `"Try these first"` panel leads, and nothing scrolls sideways. When no browser is connected, the screenshots of the same local render are the visual proof; say so. Only after verification, set `newsletter.changelog.last_run` to `window_to` (the time evidence reads started, never the time the run ended, so changes landing mid-run are not missed).
+9. **Verify live and move the cursor.** Read the artifact back. Verify the intended visibility, `sha256` against the local render, `scan_status: clean` and `preview_status: ready`. For a content update check that `revision` rose by one. Check light and dark screenshots at 1280 and 393 px for readable icons, `"Try these first"` at the top and no sideways scroll. If a browser is unavailable, label local screenshots as local proof only. Once the shared version verifies, save the rolling store and set `newsletter.changelog.last_run` to `window_to` (when evidence reads started) so mid-run changes are not missed.
 10. **Build both paste-ready messages (Slack and Teams).** After the live page verifies, run `project-management/scripts/curator/render_changelog.py` for the batch window with both `--out-slack` and `--out-teams` (`--slack-kind daily` or `--slack-kind weekly`; both default to `--slack-style list`, which writes up to 5 ranked-first emoji bullets with links, hooks, `slack_ask`, and the `Full list:` URL; pass `--slack-style sentence` only if Alex asks for a one-liner; `--page-url` set to `newsletter.changelog.artifact_url`). Save both outputs next to the daily report note (`$(kb root)/Reports/Daily/<YYYY-MM-DD>.slack.md` and `.teams.txt`). Why two: Slack renders `[title](url)` Markdown links and backticks on paste, whereas Teams prints literal brackets and breaks URLs, so `--out-teams` emits `•` bullets with bare URLs on the next line and no backticks. Run `voice_check.py --register comms` on the saved Slack message and fix any blocker or length warning. Print **both** messages in your reply (Slack in a fenced `markdown` block, Teams in a fenced `text` block) so Alex can paste into `config.newsletter.slack_channel` and Teams. Never send them automatically.
 
 ## 4. Schema (`changelog.json`)

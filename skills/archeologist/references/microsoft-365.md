@@ -1,36 +1,23 @@
 # SOURCE G: Microsoft 365 (SECONDARY; PRIMARY for comms/meetings)
 
 Teams chats, tenant SharePoint search, Outlook mail + calendar. Human-coordination evidence:
-agreements in chat, meeting timing, doc sharing, email threads. READ-ONLY on both paths.
+agreements in chat, meeting timing, doc sharing, email threads. READ-ONLY.
 
-Two ways in, and the host decides which:
+## Routing and availability
 
-| Host | Path |
-|---|---|
-| Claude Code | the `claude_ai_Microsoft_365` MCP connector |
-| OpenCode, plain shell | the **`m365` CLI** reader in `project-management` (`project-management/m365/guide.md`); read-only lookups only, never a project-management write |
+`project-management`'s [M365 intake rule](../../project-management/references/intake.md) is
+the sole routing rule for every M365 read here. Never relay a failed surface.
+Routine reads never install `m365` and never ask Alex to log in or run `m365 login`. Read
+only the requested surfaces and window; report a failed or unavailable surface as a coverage
+gap (`unavailable — <reason>`, or `NO DATA in G (<reason>)` where the report uses that form),
+never as no results. Teams meeting transcripts stay on the intake rule's `ask-claude` path.
+On a broad sweep the root owns the connector-backed read; a scoped lane returns a blocked G
+read to the root. Never start a project-management write, script, or vault sync.
 
-## Availability check (do this first, cheaply)
+The tool names below are a read-only reference only; routing and fallback follow the intake
+rule.
 
-**Claude:** the connector's tools are usually DEFERRED — a direct call fails with
-InputValidationError until the schema is loaded. Load what you need via ToolSearch
-(`select:mcp__claude_ai_Microsoft_365__chat_message_search,...`). If ToolSearch finds
-nothing, try the CLI below.
-
-**Any host:** check the CLI before using it, and read the result rather than assuming:
-
-```bash
-command -v m365 && m365 --json doctor
-```
-
-`doctor` reports `auth` plus one line per surface. A surface that says `fail:<code>` is
-unavailable **this run**.
-
-If neither path is available, report `NO DATA in G (connector absent, m365 CLI <reason>)`
-and move on. Never treat unavailability as "no results". If `doctor` says `no_token`, say so
-and ask Alexandre to run `m365 login` — it needs a browser and cannot be done for him.
-
-## Tool map — same job, two hosts
+## Read-only tool map
 
 | Job | Claude connector | CLI |
 |---|---|---|
@@ -45,7 +32,8 @@ and ask Alexandre to run `m365 login` — it needs a browser and cannot be done 
 | meetings by subject/date | `outlook_calendar_search` | `m365 calendar search --after D --before D` |
 
 The CLI's full surface is in `project-management/m365/references/cli-reference.md`. Its outputs are
-trimmed, not Graph pass-throughs; use `m365 request GET <path>` for a field a verb drops.
+trimmed, not Graph pass-throughs; use `m365 --json request <path>` for a field a verb drops.
+The method is fixed to GET. Do not pass a method argument.
 
 ## What to pull
 
