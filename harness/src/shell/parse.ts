@@ -28,6 +28,7 @@ export interface Code {
 }
 
 export interface Parsed {
+  actionsOnly?: true // post-execution evidence only; never set on guard parses
   commands: string[][] // simple commands, wrappers unwrapped, program basenamed
   inlineCmds: boolean[] // true when the parallel command came from inline interpreter code (out.nest > 0)
   programs: string[] // every program seen, wrappers included (sudo, env, bash...)
@@ -1035,6 +1036,8 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   let tilde = 0 // 1: word started with unquoted "~", 2: with unquoted "~/"
   let pending: Redirect = null
   const heredocs: string[] = []
+  const readers = out.actionsOnly ? new Map<number, { prog: string; dirs: Dirs }>() : null
+  let segHeredoc: number | undefined
   let docs: string[] = [] // heredoc bodies and here-strings of the current line
   let lineProg = out.programs.length
   let lineCmd = out.commands.length
@@ -1043,7 +1046,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   const parens: Dirs[] = []
   let i = 0
   // What feeds the current command's stdin, for a shell or interpreter that reads its program from there.
-  type Src = { cmd: string[] | null; doc: boolean } // the segment before a `|`; doc: it carried a heredoc, scanned elsewhere
+  type Src = { cmd: string[] | null; doc: boolean; heredoc?: number } // the segment before a `|`
   let segIn: string | null = null // target of `< file`
   let segDoc = false // the current segment has a heredoc or here-string
   let segHere: string[] = [] // here-strings (`<<< text`) of the current segment
@@ -1066,10 +1069,14 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     if (kind === "out") addRedirect(w)
     else if (kind === "dup") {
       if (!/^(\d+|-)$/.test(w)) addRedirect(w)
-    } else if (kind === "heredoc") heredocs.push(w)
-    else if (kind === "here") segHere.push(w)
-    else if (kind === "in") segIn = w
-    else if (kind === null) {
+    } else if (kind === "heredoc") {
+      segHeredoc = heredocs.length
+      heredocs.push(w)
+    } else if (kind === "here" || kind === "in") {
+      segHeredoc = undefined
+      if (kind === "here") segHere.push(w)
+      else segIn = w
+    } else if (kind === null) {
       const afterC = seg[seg.length - 1] === "-C"
       seg.push(w)
       segTilde.push((tw === 2 || (tw === 1 && w === "~")) && afterC)
@@ -1278,6 +1285,16 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     }
     segHere = []
     lastSeg = { cmd: last, doc: segDoc }
+    // A shell on the same line is not evidence it ran this body. Keep the
+    // reader with its own input, including a pipeline such as `cat <<A | sh`.
+    if (readers && last) {
+      const doc = segDoc ? segHeredoc : segIn === null ? pipeSrc?.heredoc : undefined
+      if (doc !== undefined) {
+        if (readsProgramFromStdin(last)) readers.set(doc, { prog: last[0], dirs: out.cwd })
+        else if (last[0] === "cat" || last[0] === "tee") lastSeg.heredoc = doc
+      }
+    }
+    segHeredoc = undefined
     segIn = null
     segDoc = false
     segProcs = []
@@ -1288,7 +1305,16 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   // Text a shell reads from stdin runs as commands. Only when a shell program is on the line.
   // An interpreter with no script argument reads its program from stdin: the body is its inline code.
   const flushDocs = () => {
-    if (docs.length) {
+    if (readers) {
+      const dirs = out.cwd
+      for (const [i, reader] of readers) {
+        if (docs[i] === undefined) continue
+        out.cwd = reader.dirs
+        feed(docs[i], SHELLS.has(reader.prog) ? null : reader.prog)
+      }
+      out.cwd = dirs
+      readers.clear()
+    } else if (docs.length) {
       const interp = out.commands.slice(lineCmd).find((c) => INTERP_CODE.test(c[0]) && interpReadsStdin(c))
       // A body read by an interpreter is its code (below), not shell text, even when a shell runs later on the same line.
       if (!interp && out.programs.slice(lineProg).some((p) => SHELLS.has(p)))
@@ -1883,6 +1909,8 @@ function unwrap(a: string[], out: Parsed, depth: number): string[] | null | type
     case "timeout":
       return inner(skipOpts(rest, set("-s", "-k", "--signal", "--kill-after")) + 1)
   }
+  // Message arguments stay data, including `env logger -- gh pr create`.
+  if (out.actionsOnly && (p === "logger" || p === "print")) return null
   // Any other prefix program (ionice, flock, taskset, strace, script -c, watch ...): a later word we know is the inner command.
   if (!isKnown(p) && !DATA_ARGS.has(p) && !/\.(?:sh|py|js|ts|mjs|rb|pl)$/.test(p)) {
     const g = genericInner(a)
@@ -2034,6 +2062,21 @@ export function parse(line: string): Parsed {
   const key = `${process.env.HOME ?? ""}\0${src}`
   const cached = parseCache.get(key)
   if (cached) return cached
+  const out = parseLine(src, false)
+  if (parseCache.size >= PARSE_CACHE_MAX) {
+    const oldest = parseCache.keys().next().value
+    if (oldest !== undefined) parseCache.delete(oldest)
+  }
+  parseCache.set(key, out)
+  return out
+}
+
+// Post-execution interpretations must never read or populate the guard cache.
+export function parseActions(line: string): Parsed {
+  return parseLine(line, true)
+}
+
+function parseLine(src: string, actionsOnly: boolean): Parsed {
   const out: Parsed = {
     commands: [],
     inlineCmds: [],
@@ -2055,17 +2098,13 @@ export function parse(line: string): Parsed {
     aliases: new Map(),
     funcs: new Map(),
   }
+  if (actionsOnly) out.actionsOnly = true
   try {
     // ${IFS} and $IFS are whitespace in practice: `rm${IFS}-rf${IFS}/x` is `rm -rf /x`.
     scan(src.replace(/\$\{IFS\}|\$IFS(?![A-Za-z0-9_])/g, " "), out, 0)
   } catch {
     // keep what we have
   }
-  if (parseCache.size >= PARSE_CACHE_MAX) {
-    const oldest = parseCache.keys().next().value
-    if (oldest !== undefined) parseCache.delete(oldest)
-  }
-  parseCache.set(key, out)
   return out
 }
 

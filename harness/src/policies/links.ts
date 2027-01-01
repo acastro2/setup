@@ -2,7 +2,7 @@
 // Tool rows keep only a resource kind and short digests: never raw targets, numbers, titles or URLs.
 import { createHash } from "node:crypto"
 import type { Database } from "bun:sqlite"
-import { producerText } from "../shell/parse.ts"
+import { parseActions, producerText } from "../shell/parse.ts"
 import {
   GH_API_VAL_FLAGS,
   GH_PR_REVIEW_VAL_FLAGS,
@@ -18,7 +18,7 @@ import {
   REST_PR_REVIEW_RE,
 } from "../shell/gh.ts"
 import type { HarnessEvent } from "../types.ts"
-import { commitWrites, gitHelp, gitOptions, parseActions } from "./authorship.ts"
+import { commitWrites, gitHelp, gitOptions } from "./authorship.ts"
 import { q1, type Env } from "./util.ts"
 
 export const LINKS_MSG =
