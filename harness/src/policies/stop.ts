@@ -141,17 +141,49 @@ const WRAPUP_NUDGE_MSG =
 
 type StopFinishKind = "wrapup" | "announced" | "wait_own" | "ask_go" | "self_do" | "goal_gap"
 
-function stopFinishesThisTurn(db: Database, session: string, turn: number): number {
+function stopFinishesSince(db: Database, session: string, turn: number, afterSeq: number): number {
   return (
     q1<{ n: number }>(
       db,
       `select count(*) as n from journal
-       where session_id = ? and turn = ? and event = 'stop.sendback'
+       where session_id = ? and turn = ? and seq > ? and event = 'stop.sendback'
          and (rule_id = 'stop-finish' or coalesce(data_json, '') like '%"stop-finish"%')`,
       session,
       turn,
+      afterSeq,
     )?.n ?? 0
   )
+}
+
+function stopFinishesThisTurn(db: Database, session: string, turn: number): number {
+  return stopFinishesSince(db, session, turn, 0)
+}
+
+// The seq of the last progress in this turn: tool activity, a new prompt, an answered question,
+// a delivered wake, or a refusal. Progress restarts a stop-finish allowance.
+function finishProgressSeq(db: Database, session: string, turn: number): number {
+  const turnStart =
+    q1<{ s: number | null }>(db, "select min(seq) as s from journal where session_id = ? and turn = ?", session, turn)
+      ?.s ?? 0
+  return (
+    q1<{ s: number | null }>(
+      db,
+      `select max(seq) as s from journal
+       where session_id = ? and seq >= ?
+         and ((event like 'tool.%' and turn = ?)
+           or event in ('prompt', 'question.answered', 'wake.delivered', 'wrapup.refused'))`,
+      session,
+      turnStart,
+      turn,
+    )?.s ?? 0
+  )
+}
+
+// After a live-proof refusal, real work gets SENDBACK_CAP consecutive stop-finish sendbacks
+// without progress before the stop is allowed with advice instead of sent back again.
+function finishBoundByLiveRefusal(db: Database, session: string, turn: number): boolean {
+  if (latestRefusal(db, session, turn)?.kind !== "outcome") return false
+  return stopFinishesSince(db, session, turn, finishProgressSeq(db, session, turn)) >= SENDBACK_CAP
 }
 
 function refusalKind(d: Record<string, unknown>): "docs" | "verifier" | "outcome" | null {
@@ -230,11 +262,13 @@ function finishReminder(
     c.data.wrapup_nudge = true
     data.wrapup_nudge = true
   }
+  const bound = opts.real && finishBoundByLiveRefusal(c.env.db, c.env.ev.session, c.env.turn)
+  if (bound) data.finish_bound = true
   const check: Check = {
     id: "stop-finish",
     message,
     ...(Object.keys(data).length ? { data } : {}),
-    ...(opts.advise ? { advise: true } : {}),
+    ...(opts.advise || bound ? { advise: true } : {}),
   }
   if (opts.real) check.uncapped = true
   return check
