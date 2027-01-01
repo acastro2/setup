@@ -1,13 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [a91b76f](https://github.com/acastro2/setup/commit/a91b76f7f915a54f2d3bf235978e936995e11083)
-
-## Harness guidance and guard checks
-
-State: The rebase onto `3736d95` kept the same harness tree as `5bf8ede`. The v2 guard passed at 3.399 ms p95 and kept all 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. The goal context test failed once, then passed alone, in the 310 targeted checks and in the full guard.
-
-Next:
-1. Verify after the rebase, request approval and check the installed harness.
+Updated: 2027-01-01, HEAD [3c47a86](https://github.com/acastro2/setup/commit/3c47a86237ff592f547c1c7f847ac628d16d7850)
 
 ## Private terminal reports
 
