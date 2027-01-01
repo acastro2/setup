@@ -1,5 +1,6 @@
 .secrets/
 node_modules/
+/dist/
 *.bak
 *.harness-bak*
 .DS_Store

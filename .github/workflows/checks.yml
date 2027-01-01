@@ -34,11 +34,17 @@ jobs:
         with:
           bun-version: 1.5.0
 
+      - name: Build setup and kb binaries
+        run: bun run build
+
       - name: Leak check
-        run: ./mise-tasks/check leak-check
+        run: ./dist/setup leak-check
 
       - name: Language lock check
-        run: ./mise-tasks/check lang-check
+        run: ./dist/setup lang-check
+
+      - name: kb binary root check
+        run: ./dist/kb root --root /example | grep -x /example
 
       - name: Config audit
         run: ./mise-tasks/check config-audit

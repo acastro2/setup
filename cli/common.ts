@@ -11,8 +11,35 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+export const SKILLS_BUILD_CHILD_COMMAND = "__skills_build";
+
+export function isCompiledBinary(): boolean {
+  return import.meta.dir.includes("$bunfs");
+}
+
+function isSetupCheckout(dir: string): boolean {
+  return (
+    isRegularFile(path.join(dir, "upstreams.json")) &&
+    isDir(path.join(dir, "skills")) &&
+    isRegularFile(path.join(dir, "scripts/skills_build.ts"))
+  );
+}
+
 export function defaultRepoRoot(): string {
-  return realpathSync(path.resolve(import.meta.dir, ".."));
+  if (!isCompiledBinary()) {
+    return realpathSync(path.resolve(import.meta.dir, ".."));
+  }
+  // A compiled binary runs from Bun's virtual filesystem, so import.meta.dir is not on disk.
+  // Only a checkout build at <repo>/dist/<command> resolves; a copied binary fails clearly.
+  const executable = realpathSync(process.execPath);
+  const binDir = path.dirname(executable);
+  const candidate = path.dirname(binDir);
+  if (path.basename(binDir) !== "dist" || !isSetupCheckout(candidate)) {
+    throw new Error(
+      `cannot resolve the setup checkout from ${process.execPath}; use a build at <checkout>/dist/setup or pass --repo <dir>`,
+    );
+  }
+  return candidate;
 }
 
 export function stripTrailingSlash(p: string): string {

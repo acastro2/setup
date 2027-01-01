@@ -14,6 +14,7 @@ import { migrateClaudeSettings } from "./claude-settings";
 import {
   defaultRepoRoot,
   existsOrSymlink,
+  isCompiledBinary,
   isDir,
   isRealDir,
   isRegularFile,
@@ -24,6 +25,7 @@ import {
   resolveDir,
   resolveProfileAuto,
   runGit,
+  SKILLS_BUILD_CHILD_COMMAND,
 } from "./common";
 
 const OPENCODE_ITEMS = [
@@ -104,7 +106,12 @@ export function runApply(args: string[]): number {
   }
 
   if (!repoDir) {
-    repoDir = defaultRepoRoot();
+    try {
+      repoDir = defaultRepoRoot();
+    } catch (err) {
+      process.stderr.write(`ERROR: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 1;
+    }
   } else {
     if (!isDir(repoDir)) {
       process.stderr.write(`ERROR: repo directory not found: ${repoDir}\n`);
@@ -282,7 +289,10 @@ export function runApply(args: string[]): number {
 
     const buildScript = path.join(repoDir, "scripts/skills_build.ts");
     if (!dryRun && existsSync(buildScript)) {
-      const build = Bun.spawnSync([process.execPath, buildScript], {
+      // A compiled binary dispatches its bundled builder as an internal child with cwd at the
+      // target checkout. Source runs the target script itself, preserving its exit status.
+      const args = isCompiledBinary() ? [SKILLS_BUILD_CHILD_COMMAND] : [buildScript];
+      const build = Bun.spawnSync([process.execPath, ...args], {
         cwd: repoDir,
         stdout: "pipe",
         stderr: "pipe",
