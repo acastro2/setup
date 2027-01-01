@@ -305,7 +305,7 @@ function gitBuild(args: string[]): { sub: string; rest: string[] } | null {
 }
 
 const PUSH_LONG_VALUE = VALUE("--push-option --receive-pack --exec --repo --recurse-submodules")
-const pushOption = gitOptions(PUSH_LONG_VALUE, "--delete --porcelain --prune --progress --no-delete")
+const pushOption = gitOptions(PUSH_LONG_VALUE, "--delete --porcelain --prune --progress --no-delete --quiet --verbose")
 const PUSH_SHORT_VALUE = VALUE("o")
 
 function boolValue(raw: string): boolean | null {
@@ -315,9 +315,10 @@ function boolValue(raw: string): boolean | null {
   return null
 }
 
-function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: string | null; pos: string[] } {
+function gitPushFlags(rest: string[]) {
   let dry = false
   let help = false
+  let quiet = false
   let repoOpt: string | null = null
   const pos: string[] = []
   for (let i = 0; i < rest.length; i++) {
@@ -338,6 +339,8 @@ function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: s
       const base = negated ? `--${name.slice(5)}` : name
       if (base === "--dry-run") dry = !negated && (val === undefined || boolValue(val) === true)
       else if (gitHelp(base)) help = !negated && (val === undefined || boolValue(val) === true)
+      else if (base === "--quiet") quiet = !negated
+      else if (base === "--verbose") quiet = false
       else if (name === "--repo") {
         repoOpt = val !== undefined ? val || null : (rest[++i] ?? null)
       } else if (PUSH_LONG_VALUE.has(name) && val === undefined) i++
@@ -352,21 +355,23 @@ function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: s
       }
       if (ch === "n") dry = true
       if (ch === "h") help = true
+      if (ch === "q" || ch === "v") quiet = ch === "q"
     }
   }
-  return { dry, help, repoOpt, pos }
+  return { dry, help, quiet, repoOpt, pos }
 }
 
-function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): OutwardHint[] {
-  const g = gitBuild(args)
-  if (!g || g.sub !== "push") return []
-  const { dry, help, repoOpt, pos } = gitPushFlags(g.rest)
-  if (dry || help) return []
+// A local push is real work but has no outward URL. A quiet push cannot
+// inherit another command's output (including a dry run's up-to-date line).
+type PushEvidence = { work: boolean; hints: OutwardHint[] }
+function pushEvidence(flags: ReturnType<typeof gitPushFlags>, output: string | undefined, refs: Ref[]): PushEvidence {
+  const { dry, help, quiet, repoOpt, pos } = flags
+  if (dry || help) return { work: false, hints: [] }
+  if (quiet) output = undefined
   const remote = repoOpt ?? pos[0] ?? null
   const spec = repoOpt ? pos : pos.slice(1)
-  if (remote && localRemote(remote)) return []
   const explicit = remote ? repoFromRemote(remote) : null
-  let repo = explicit ?? refs.find((r) => r.provider === "github" && r.repo)?.repo ?? null
+  let repo = explicit ?? (quiet ? null : (refs.find((r) => r.provider === "github" && r.repo)?.repo ?? null))
   const specEntries = spec.map((r) => {
     const clean = r.replace(/^\+/, "")
     const i = clean.lastIndexOf(":")
@@ -379,7 +384,8 @@ function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): 
   const only =
     specEntries.length && specEntries.every((e) => e.branch) ? new Set(specEntries.map((e) => e.branch!)) : null
   // A remote can have several push URLs. Each "To" line scopes only the following ref updates.
-  let local = false
+  let local = !!remote && localRemote(remote)
+  let localUpdate = false
   let unchanged = false
   const pushed = (output ?? "").split(/\r?\n/).flatMap((line) => {
     const t = line.trim()
@@ -393,15 +399,21 @@ function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): 
       unchanged = true
       return []
     }
-    if (local || /^(?:remote|error|fatal):/i.test(t)) return []
+    if (/^(?:remote|error|fatal):/i.test(t)) return []
     const branch = /\s->\s+(?:refs\/heads\/)?(\S+)/.exec(t)?.[1]
     if (!branch || (only && !only.has(branch))) return []
+    if (local) {
+      localUpdate = true
+      return []
+    }
     const reported = /\b[0-9a-f]{4,40}\.{2,3}([0-9a-f]{4,40})\b/i.exec(t)?.[1]
     const source = specEntries.find((e) => e.branch === branch)?.sha
     const sha = source && (!reported || source.startsWith(reported.toLowerCase())) ? source : reported
     return [{ repo, branch, sha }]
   })
-  if (!pushed.length && (local || unchanged)) return []
+  if ((remote && localRemote(remote)) || (!pushed.length && (local || unchanged))) {
+    return { work: localUpdate || !unchanged, hints: [] }
+  }
   const branches = pushed.length
     ? pushed
     : (specEntries.length ? specEntries : [{ branch: null, sha: null }]).map(({ branch, sha }) => ({
@@ -409,7 +421,7 @@ function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): 
         branch,
         sha,
       }))
-  return branches.map(({ repo: r, branch, sha }) =>
+  const hints = branches.map(({ repo: r, branch, sha }) =>
     compactHint({
       k: "push",
       ...(r ? { r: repoHash(r) } : {}),
@@ -419,6 +431,37 @@ function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): 
       ...(!r && remote ? { m: H(`remote:${remote}`) } : {}),
     }),
   )
+  return { work: true, hints }
+}
+
+// A shell call has one output stream. Never attribute another command's
+// no-op or local result to a push when its report cannot be identified.
+function pushResults(commands: string[][], output: string | undefined, refs: Ref[]): Map<string[], PushEvidence> {
+  const results = new Map<string[], PushEvidence>()
+  const pushes = commands.flatMap((c) => {
+    const g = progName(c) === "git" ? gitBuild(c.slice(1)) : null
+    return g?.sub === "push" ? [{ c, flags: gitPushFlags(g.rest) }] : []
+  })
+  if (!pushes.length) return results
+  const reporting = pushes.filter(({ flags }) => !flags.quiet && !flags.help)
+  if (commands.length > pushes.length && output) {
+    const printed = commands.filter((c) => DATA_PROGS.has(progName(c))).map((c) => c.slice(1).join(" "))
+    if (printed.length)
+      output = output
+        .split(/\r?\n/)
+        .filter((line) => !printed.some((s) => s.includes(line.trim())))
+        .join("\n")
+  }
+  const sections = output
+    ?.split(/(?=^(?:To\s+\S+|Everything up-to-date))/m)
+    .filter((s) => /^(?:To\s+|Everything up-to-date)/.test(s))
+  let index = 0
+  for (const { c, flags } of pushes) {
+    const part = reporting.length <= 1 ? output : sections?.length === reporting.length ? sections[index] : undefined
+    if (!flags.quiet && !flags.help) index++
+    results.set(c, pushEvidence(flags, part, refs))
+  }
+  return results
 }
 
 function splitGhGlobal(raw: string[]): { repo: string | null; args: string[] } {
@@ -540,16 +583,12 @@ function shellHints(command: string, output: string | undefined, createdPr?: (ur
   if (!P.commands.some((c) => /^(git|gh)$/.test((c[0] ?? "").split("/").pop() ?? ""))) return out
   const refs = outputRefs(output)
   const creates = new Set<OutwardHint>()
-  const pushes = P.commands.filter((c) => c[0]?.split("/").pop() === "git" && gitBuild(c.slice(1))?.sub === "push")
-  // A dry run prints the same "To" and ref lines as a real push. Pair output in
-  // command order only when unambiguous; one push can itself have many URLs.
-  const sections = pushes.length > 1 ? output?.split(/(?=^To\s+\S+)/m).filter((s) => s.startsWith("To ")) : null
-  let pushIndex = 0
+  const pushes = pushResults(P.commands, output, refs)
   for (const c of P.commands) {
     const prog = (c[0] ?? "").split("/").pop()
-    if (prog === "git" && pushes.includes(c)) {
-      const part = sections?.length === pushes.length ? sections[pushIndex++] : output
-      out.push(...gitPushHints(c.slice(1), part, refs))
+    const push = pushes.get(c)
+    if (push) {
+      out.push(...push.hints)
     } else if (prog === "gh") {
       const hints = ghHints(c.slice(1))
       if (hints[0] && shellCreatesPr(c)) creates.add(hints[0])
@@ -799,7 +838,7 @@ function runnerRealWork(prog: string, args: string[], output: string | undefined
   if (prog === "gh") return ghPrCommand(args, PR_WORK_SUBS)
   if (prog !== "git") return false
   const g = gitBuild(args)
-  if (g?.sub === "push") return gitPushHints(args, output, []).length > 0
+  if (g?.sub === "push") return pushEvidence(gitPushFlags(g.rest), output, []).work
   if (g?.sub === "commit") return commitWrites(g.rest)
   return false
 }
@@ -822,8 +861,14 @@ export function shellRealWork(command: string, output?: string): boolean {
     return LEGACY_REAL_WORK_SHELL.test(command)
   }
   try {
+    const pushes = pushResults(P.commands, output, [])
     for (const c of P.commands) {
       const prog = progName(c)
+      const push = pushes.get(c)
+      if (push) {
+        if (push.work) return true
+        continue
+      }
       if (REAL_WORK_RUNNERS.has(prog)) {
         if (runnerRealWork(prog, c.slice(1), output)) return true
       } else if (!DATA_PROGS.has(prog) && tokensRealWork(c.slice(1), output)) {
