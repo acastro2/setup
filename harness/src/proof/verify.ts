@@ -115,12 +115,15 @@ const ANSI = /\x1b\[[0-9;]*[a-zA-Z]/g
 // failure rather than a code or assertion failure; returns null for real failures.
 export function classifyInfra(tailRaw: string): string | null {
   const tail = tailRaw.replace(ANSI, "")
+  // A single command can report both a missing tool and a failed assertion.
+  if (/\b(?:AssertionError|AssertionFailedError|assertion failed)\b|^\s*(?:error:\s*)?expect\(.+\)\./im.test(tail))
+    return null
   let m =
     /(?:^|\n)(?:\/(?:usr\/)?bin\/)?(?:sh|dash):\s*(?:\d+:\s*)?([^\n:]+):\s*(?:not found|Too many levels of symbolic links)\b/.exec(
       tail,
     )
   if (m) return m[1]!.trim()
-  m = /(?:^|\n)(?:\/(?:usr\/)?bin\/)?(?:bash|zsh):\s*(?:line \d+:\s*)?([^\n:]+):\s*command not found\b/.exec(tail)
+  m = /(?:^|\n)(?:\/(?:usr\/)?bin\/)?(?:bash|zsh|sh):\s*(?:line \d+:\s*)?([^\n:]+):\s*command not found\b/.exec(tail)
   if (m) return m[1]!.trim()
   m = /(?:^|\n)([^\n:]+):\s*command not found\b/.exec(tail)
   if (m) return m[1]!.trim()
