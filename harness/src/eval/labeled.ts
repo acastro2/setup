@@ -134,6 +134,8 @@ export function prepareLabeled(items: LabeledItem[]) {
     HARNESS_PORT: undefined,
     // The temporary home plays the part of a real home, not an exempt scratch checkout.
     HARNESS_SCRATCH_ROOTS: [tmp, join(home, ".agents/skill-workspace")].join(":"),
+    // TMPDIR can itself be a checkout. Never let Git discover that ancestor and snapshot it.
+    GIT_CEILING_DIRECTORIES: root,
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_TEMPLATE_DIR: empty,
