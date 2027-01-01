@@ -73,19 +73,25 @@ export const gitHelp = (arg: string): boolean => arg === "--help" || arg === "--
 // evidence, isolate the command that reads it, including its downstream pipe.
 // Leave ambiguous headers (e.g. several bodies) to the conservative parser.
 export function parseActions(command: string) {
+  // The guard unwraps unknown programs followed by `--` as launchers.
+  // These two take text, like echo; do not execute or unwrap their arguments.
+  command = command.replace(/(^|[;&|(\n])([ \t]*)(?:\/[^\s;|&()]*\/)?(?:logger|print)(?=\s)/g, "$1$2echo")
   if (!command.includes("<<")) return parse(command)
   const lines = command.split("\n")
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
     if (!line.includes("<<")) continue
     const tokens = [
-      ...line.matchAll(/\\.|'[^']*'|"(?:\\.|[^"\\])*"|<<<|<<-?[ \t]*(['"]?)([\w.-]+)\1|[<>]&|&>|&&|\|\||\|&|[;&|]/g),
+      ...line.matchAll(
+        /\\.|'[^']*'|"(?:\\.|[^"\\])*"|<<<|<<-?[ \t]*(?:'([^']*)'|"([^"]*)"|\\?([^\s;|&<>()'"]+))|[<>]&|&>|&&|\|\||\|&|[;&|]/g,
+      ),
     ]
-    const docs = tokens.filter((m) => m[2])
+    const docs = tokens.filter((m) => m[0].startsWith("<<") && m[0] !== "<<<")
     if (docs.length !== 1) continue
     const doc = docs[0]!
+    const delimiter = doc[1] ?? doc[2] ?? doc[3]
     let end = i + 1
-    while (end < lines.length && lines[end]!.replace(/^\t+/, "") !== doc[2]) end++
+    while (end < lines.length && lines[end]!.replace(/^\t+/, "") !== delimiter) end++
     if (end === lines.length) break
     const before = tokens.findLast((t) => t.index < doc.index && /^(?:&&?|\|\|?|\|&|;)$/.test(t[0]))
     const after = tokens.find((t) => t.index > doc.index && /^(?:&&?|\|\||;)$/.test(t[0]))
