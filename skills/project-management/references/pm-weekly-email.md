@@ -14,8 +14,7 @@ facts-<week>.json ──────────┘     assets/weekly/ │
 
 ## The report file
 
-The same content as the markdown report, as JSON, plus the diagram rows. The fixture
-`tests/weekly/fixtures/email/report.json` is a full example.
+The same content as the markdown report, as JSON, plus the diagram rows.
 
 | Field | Shape | Limit |
 | --- | --- | --- |
@@ -101,7 +100,7 @@ existing `--out` file with `render_email.open_draft(<path>, <subject>)`.
 rules): Chamberlain signal `#00539B` (dark `#5CA2F0`), fixed status colours with a symbol and a word,
 mono (JetBrains Mono, then Consolas) for headings, labels and numbers, sans (Inter, then Aptos or
 Segoe UI) for prose. Fonts are named, never loaded. It is cut into named blocks, and keeps two
-changes the swatch tests forced (both pinned by `tests/weekly/test_email.py`):
+changes the swatch tests forced:
 
 1. Card and panel are `#050505` in dark, not transparent.
 2. Rules inside `@media (prefers-color-scheme: dark)` use `[class~="bt-x"]`, not `.bt-x`.

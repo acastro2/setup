@@ -49,7 +49,6 @@ Every command reads only user-owned config files and never sources them.
 | `vm/link.sh` | Linux guest side: validation, transport, share state, control master, units |
 | `vm/den-link-transport.service` | systemd user unit for the SSM transport only |
 | `vm/den-link.service` | systemd user unit for the SSH control master and expiry loop |
-| `vm/link.test.sh` | Allowlist guard, run with `bash vm/link.test.sh` |
 | `docs/den/link.md` | This guide |
 | `~/.config/den/link.env` | User-only target config, mode 600, parsed, never sourced |
 | `~/.config/den/services.conf` | User-only named allowlist, mode 600, parsed, never sourced |
@@ -452,19 +451,18 @@ What not to do:
 - Do not add `ssm:StartSession` for a document other than the port-forwarding document.
 - Do not edit `authorized_keys` or sshd from a share request; use the approved host connection for provisioning only.
 - Do not run `den link up` expecting it to start a stopped EC2 or Lima VM.
-- Do not edit `vm/link.test.sh` to accept a new rule without changing this guide and `vm/link.sh` together.
+- Do not change an allowlist rule in `vm/link.sh` without changing this guide together.
 
 ## Verification
 
 ```sh
-bash vm/link.test.sh
 shellcheck lib/link.sh vm/link.sh
 bash -n lib/link.sh
 bash -n vm/link.sh
 git diff --check
 ```
 
-Expected: `PASS link config check (20 cases)` and exit 0 from every command.
+Expected: exit 0 from every command.
 A live duplex check needs a disposable Linux localhost or EC2 target with the
 restricted endpoint above. Without live AWS, prove config validation and the
 local SSH loopback path with a disposable Linux host.

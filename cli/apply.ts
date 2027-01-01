@@ -44,7 +44,6 @@ const OPENCODE_ITEMS = [
   "plugin-extras",
   "rex-opencode-tab-label",
   "scripts",
-  "tests",
 ];
 
 const CLAUDE_ITEMS = ["CLAUDE.md", "agents", "commands", "hooks"];
@@ -258,6 +257,17 @@ export function runApply(args: string[]): number {
         if (!dryRun) unlinkSync(stale);
         logChange(`UNLINK: ${stale} (removed Herdr entry)`);
       }
+    }
+
+    const removedTests = path.join(srcRoot, "tests");
+    const staleTests = path.join(dstRoot, "tests");
+    if (
+      isSymlink(staleTests) &&
+      path.resolve(path.dirname(staleTests), readlinkSync(staleTests)) === removedTests &&
+      !existsOrSymlink(removedTests)
+    ) {
+      if (!dryRun) unlinkSync(staleTests);
+      logChange(`UNLINK: ${staleTests} (removed tests entry)`);
     }
 
     const pluginsSrc = path.join(srcRoot, "plugins");

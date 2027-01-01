@@ -40,7 +40,7 @@ When `configRepo` contains an executable `bin/setup-sync`:
 | `LOCKED` | skipped (`reason: "locked"`) | No | No |
 | `ERROR` or unmatched | `error` | Yes | Yes |
 
-Legacy fallback: if `--config-repo` points to a repo without `bin/setup-sync`, `config-freshness.ts` falls back to its direct git check (kept for legacy tests).
+Legacy fallback: if `--config-repo` points to a repo without `bin/setup-sync`, `config-freshness.ts` falls back to its direct git check (kept for legacy checkouts).
 
 ## Commands
 
@@ -95,20 +95,13 @@ After `UPDATED`, the report and synthetic notice state that loaded config is NOT
 The plugin sends at most one synthetic notice per session per status signature for notable states (`updated`, `behind-dirty`, `diverged`, `error`, plus legacy states).
 The prompt hook only schedules a background check and returns immediately. Child sessions (`parentID`) are skipped.
 
-## Code, tests, and verification
+## Code and verification
 
 - Plugin: `clients/opencode/plugins/config-freshness.ts`
 - Checker CLI and library: `clients/opencode/scripts/config-freshness.ts`
 - Single-writer sync script: `bin/setup-sync`
-- Core tests: `clients/opencode/tests/config-freshness.test.ts`
-- Plugin tests: `clients/opencode/tests/config-freshness-plugin.test.ts`
 
-Verify after changes:
-
-```sh
-bun test clients/opencode/tests/config-freshness.test.ts
-bun test clients/opencode/tests/config-freshness-plugin.test.ts
-```
+After a change, reload OpenCode and run `/freshness status`. It prints the cached status and does not run `bin/setup-sync`.
 
 ## What not to do
 

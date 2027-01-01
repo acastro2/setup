@@ -57,7 +57,7 @@ Keep org names, vault paths, and artifact IDs in gitignored `curated.json`.
 
 ## 4. Schema (`changelog.json`)
 
-Validated by `project-management/scripts/curator/render_changelog.py` (tests in `tests/curator/test_render_changelog.py`). Any schema error exits with code `2` and writes no file.
+Validated by `project-management/scripts/curator/render_changelog.py`. Any schema error exits with code `2` and writes no file.
 
 ```json
 {

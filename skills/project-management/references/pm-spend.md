@@ -85,12 +85,7 @@ These rules hold on every run (decided 2026-12-07 during reviewer hardening):
 
 Verify the script and prose before publishing:
 
-1. Run unit tests (`tests/curator/test_render_spend.py`):
-   ```bash
-   python3 -m unittest discover -s ~/.agents/skills/project-management/tests/curator -p 'test_render_spend.py'
-   ```
-   Expected result: exit `0`, all tests pass.
-2. Check executive voice on the generated `brief.txt`:
+1. Check executive voice on the generated `brief.txt`:
    ```bash
    python3 ~/.agents/skills/writing/scripts/voice_check.py /tmp/opencode/spend-out/brief.txt --register exec
    ```

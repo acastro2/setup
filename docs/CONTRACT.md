@@ -155,7 +155,8 @@ bun cli/config-audit.ts
 bash -n bin/* scripts/*.sh bootstrap/bootstrap.sh bootstrap/lib/*.sh bootstrap/lib/phases/*.sh bootstrap/vm/*.sh
 shellcheck bin/* scripts/*.sh
 mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online
-(cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check && bun test)
+(cd harness && bun install --frozen-lockfile && bun check && bun lint && bun fmt --check)
+mise run test
 ./scripts/check.sh
 bun cli/skill-scan.ts
 ```
@@ -168,8 +169,9 @@ Expected results:
 - `shellcheck bin/* scripts/*.sh` exits `0` with no warnings.
 - `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` prints no findings and exits `0`.
 - `bun cli/skill-scan.ts` prints `OK: no new HIGH/CRITICAL skill findings` and exits `0`.
-- `harness` job exits `0` (`bun check`, `bun lint`, `bun fmt --check`, `bun test`).
-- `skills` job prints `PASS:` and exits `0`.
+- `mise run test` runs `harness/tests/setup.test.ts` through `mise-tasks/test` with `SETUP_TEST_SCOPE=repo` and exits `0`.
+- `harness` job exits `0` (`bun check`, `bun lint`, `bun fmt --check`, `../mise-tasks/test` once).
+- `skills` job prints `PASS:` and exits `0` (skills build and skillcheck rules only).
 
 CI (`.github/workflows/checks.yml`) runs these checks across 4 parallel jobs (`checks`, `harness`, `skills`, `skill-scan`), with all actions pinned to 40-char commit SHAs, `step-security/harden-runner` (`egress-policy: audit`) as the first step of every job, `persist-credentials: false` on checkout, and SHA-256 verification for the `gitleaks` 8.30.1 download. `.github/CODEOWNERS` covers `/.github/`, `/harness/`, `/scripts/`, `/skills/`, and `/bootstrap/` (2026-12-21, Alex), and `.github/dependabot.yml` checks `github-actions` weekly with a 7-day cooldown.
 

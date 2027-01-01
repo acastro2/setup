@@ -1,18 +1,14 @@
 # Accessibility verification status
 
+**Archive (2027-01-01):** the test files named in this report were removed in the repo-wide switch to one happy-path test. The results below are historical evidence, and the commands can no longer be run.
+
 **Decision, 2026-09-09: drop AX writes.** Keep Apple Events and scoped AX inspection; use manual input for unreachable controls. Both the CLI and native write methods reject AX writes with `AX_WRITES_DISABLED`. There is no override flag. The live write runner is retired and the focus experiment was removed.
 
 Two Exa research passes found no reproducible, version-applicable fix within the agreed constraints. This does not prove all browser AX actions fail. No further write experiments or ADO journey are planned. Historical ADO success does not validate this helper.
 
 ## What has run?
 
-The offline suite currently passes 44 tests with no failures:
-
-```bash
-python3 -m unittest discover -s "$SKILL/tests" -p 'test_*.py' -v
-```
-
-This includes 13 Apple Events tests, 27 AX tests using a controllable boundary or real CoreFoundation text conversion, and 4 loopback fixture/retired-runner tests. The text-ID regression runs the real JXA resolver against a model; it is not a general rule about AppleScript numeric comparisons. The temporary fixture listeners and threads stopped after both normal and failure paths. Those 44 checks do not control a browser. No production API was called and no ADO repository file was changed for this work.
+The offline suite passed 44 tests with no failures. This includes 13 Apple Events tests, 27 AX tests using a controllable boundary or real CoreFoundation text conversion, and 4 loopback fixture/retired-runner tests. The text-ID regression runs the real JXA resolver against a model; it is not a general rule about AppleScript numeric comparisons. The temporary fixture listeners and threads stopped after both normal and failure paths. Those 44 checks do not control a browser. No production API was called and no ADO repository file was changed for this work.
 
 After Alex confirmed owner coordination and approved disposable windows on 2026-09-09, live Edge 152.0.4191.53 exposed the cross-origin controls, including name-only and description-only buttons, advertised actions, disabled state, and duplicate labels. The first four runs dispatched no AX writes. The foreground guard stopped two attempts; a later read-only check found Teams in front. This is not proof of controlled takeover timing or business success.
 
@@ -43,7 +39,7 @@ Later diagnostics (runs 6-10) did not establish a fix. Run 9 observed the fixtur
 | Visible but uncommitted input | Model separates AXValue from business state; fixture server rejects empty reason | Native controlled-input behavior and ADO saved-field/revision readback |
 | Cleanup | Servers stopped; three live failure paths closed owned tabs, two foreground failures left tabs for the user | Manual closure of the remaining tab; successful journey cleanup |
 
-These are contract checks, not an end-to-end pass. Model-only write and receipt tests remain as historical regression evidence. New checks prove that the CLI, native write methods, and retired live runner refuse writes even with approval flags. `tests/live_ax_check.py` no longer starts a browser or servers.
+These are contract checks, not an end-to-end pass. The removed checks proved that the CLI, native write methods, and retired live runner refuse writes even with approval flags.
 
 ## What did the ADO evidence establish?
 

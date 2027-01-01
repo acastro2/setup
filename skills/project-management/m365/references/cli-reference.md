@@ -79,11 +79,7 @@ Proven live 2026-09-17 with real data, not fixtures:
 - `teams chats` / `teams search` — chats listed, message search returned hits
 - `sharepoint search` — tenant-wide site and document search
 
-Unit tests cover the two boundaries — network and token cache — in `scripts/tests.py`:
-
-```bash
-cd scripts && python3 -m unittest tests
-```
+Re-run the live checks above after a change.
 
 ## Known gaps
 

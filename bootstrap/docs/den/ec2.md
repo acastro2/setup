@@ -311,8 +311,7 @@ equal `DEN_EC2_NAME` (default `den-ec2`), and the AZ must be in
 `DEN_AWS_REGION`. `den vm replace ec2` also passes `--expected-instance-id`
 with the instance it verified on the Mac, so a stale `link.env` in Lima cannot
 point the replacement at another instance. `link.env` must be a regular file
-with mode 0600. `bash vm/ec2-replace.test.sh` proves these rules with a stub
-`aws`.
+with mode 0600.
 
 What the replacement does and why:
 
@@ -436,7 +435,7 @@ file every 10 seconds: no ssh call, no log line and no state file is written.
 | --- | --- |
 | `code .` from EC2 | EC2 writes an absolute path to `~/.local/state/vm-open/requests`; the Mac validates it, limits the rate, logs it, and opens VS Code Remote-SSH with `vscode-remote://ssh-remote+den-ec2<path>` |
 | Paired browser | Local forward tunnel: `ssh -N -L 127.0.0.1:19988:127.0.0.1:19988 den-ec2` with `ControlMaster=no` makes the Mac browser reach the EC2 browse relay on loopback 19988. When the marker is enabled, `vm-up.sh` stops a local `browse serve` listener so the forward can bind, and `ensure_relay` does not restart it. `--provision` installs `browse-relay.service` on EC2; pair the browser on EC2 once, and its state persists on the persistent home volume. Den does not copy the Mac relay token or any raw credential to EC2 |
-| Dev server ports | `vm/ec2-port-mirror.sh` (started by the EC2 bridge loop) keeps one `rex forward new -L 127.0.0.1:<port>:127.0.0.1:<port>` per open EC2 TCP port in `1024-9999` on `127.0.0.1` or `0.0.0.0`. When it attaches, it first reads each terminal's current ports (`rex block ls --all -q`, then `rex block call -b ID ports`), because Rex sends no event for ports that were already open. Then it follows `rex -S den-ec2 events --json --all` for `terminal.ports_changed` and `block_closed`. It drops a forward only on a complete scan (`status` `ok`) or a closed block, never on a `partial` scan, which can miss ports. It skips `19988` and any port already held on the Mac; no polling. `bash vm/ec2-port-mirror.test.sh` proves these rules with a stub `rex`. High ports or unusual ports need an explicit `ssh -fN -L` forward. |
+| Dev server ports | `vm/ec2-port-mirror.sh` (started by the EC2 bridge loop) keeps one `rex forward new -L 127.0.0.1:<port>:127.0.0.1:<port>` per open EC2 TCP port in `1024-9999` on `127.0.0.1` or `0.0.0.0`. When it attaches, it first reads each terminal's current ports (`rex block ls --all -q`, then `rex block call -b ID ports`), because Rex sends no event for ports that were already open. Then it follows `rex -S den-ec2 events --json --all` for `terminal.ports_changed` and `block_closed`. It drops a forward only on a complete scan (`status` `ok`) or a closed block, never on a `partial` scan, which can miss ports. It skips `19988` and any port already held on the Mac; no polling. High ports or unusual ports need an explicit `ssh -fN -L` forward. |
 | Rex SSH | Rex connects with `ssh://den-ec2`. `--provision` tries `rex server install ssh://den-ec2 --label ec2 --yes`; if the CLI is absent, add the remote host by hand |
 
 The den owns `~/.local/bin/code` on the EC2. `vm-up` repairs it on each bridge
@@ -500,12 +499,10 @@ sudo /usr/local/lib/den/ec2-idle.sh check
 ```
 
 It prints host identity, activity with detail, boot state, effective and
-recorded `last_busy`, and the decision. Rule entry point used by the test
-contract:
+recorded `last_busy`, and the decision. Rule entry point:
 
 ```sh
 bash vm/ec2-idle.sh decide NOW LAST_BUSY ACTIVITY   # prints stop or keep
-bash vm/ec2-idle.test.sh                             # six rules, isolated
 ```
 
 Disable idle stop on the instance:
@@ -532,10 +529,9 @@ sudo rm -f /etc/den-ec2/idle-stop-enabled
 
 ## Verify
 
-Isolated checks (no AWS, no live host, no power commands):
+Static checks (no AWS, no live host, no power commands):
 
 ```sh
-bash vm/ec2-idle.test.sh
 bash -n lib/ec2.sh lib/vm.sh vm/ec2*.sh vm/vm-up.sh
 git diff --check
 ```
@@ -568,4 +564,3 @@ sudo /usr/local/lib/den/ec2-idle.sh check
 | `vm/ec2-idle.sh` | Decision rule, precise activity detection, boot reset, identity guard, dry check, guarded poweroff |
 | `vm/den-ec2-idle.service` | systemd oneshot running `/usr/local/lib/den/ec2-idle.sh run` |
 | `vm/den-ec2-idle.timer` | 5-minute timer on EC2 |
-| `vm/ec2-idle.test.sh` | Isolated contract test for `decide` |

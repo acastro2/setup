@@ -44,7 +44,7 @@ flowchart LR
 | `docs/HANDOFF.md` | Skills handoff moved from the old standalone skills repo |
 | `REVIEW.md` | Pull request review rules for skills changes |
 | `LICENSE.skills` | Apache License 2.0 for `skills/` and the moved skill tools listed in `docs/skills.md#license`; it does not license the rest of this repo |
-| `clients/opencode/` | Named OpenCode config files, plugins, scripts, docs, evals, and tests linked into `~/.config/opencode` |
+| `clients/opencode/` | Named OpenCode config files, plugins, scripts, docs, and evals linked into `~/.config/opencode` |
 | `clients/claude/` | Named Claude config files linked into `~/.claude` |
 | `profiles/work/` | Non-secret work config (applied on work hosts, skipped on home Mac) |
 | `kb/` | Public personal knowledge base templates and notes |
@@ -73,7 +73,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (root binary build, binary leak check, binary language lock, compiled `kb root`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, test), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck and every offline suite, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (root binary build, binary leak check, binary language lock, compiled `kb root`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, and `../mise-tasks/test` once), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Build binaries
@@ -85,6 +85,15 @@ See `docs/CONTRACT.md` for the full contract and schema.
 - Rebuild after source or config changes. A failed build leaves the legacy entry points (`bin/setup-*`, `cli/setup.ts`, `kb/bin/kb`, `bun scripts/skills_build.ts`) usable.
 - Keep `setup` in `<checkout>/dist/`. A symlink works from another directory. Without `--repo`, `apply` stops before writing if it cannot identify the checkout. Compiled `apply` runs its bundled skill builder in the target checkout. Source `apply` still runs the target's `scripts/skills_build.ts`.
 - The `checks` CI job runs `bun run build` with the pinned `setup-bun` action, then runs `./dist/setup leak-check`, `./dist/setup lang-check`, and checks `./dist/kb root --root /example`. Local builds use the same root build through `mise run build`. Existing CI jobs, gates, and action pins stay in place.
+
+## Tests
+
+This repo keeps one happy-path test, `harness/tests/setup.test.ts`, and no other test suite.
+
+- Full repo path: run `mise run test`. It runs `mise-tasks/test`, which sets `SETUP_TEST_SCOPE=repo` and runs the test through isolated harness requests, compiled `setup apply` to an isolated temporary home, client and skill links, and `kb import` of `Evidence`. CI's `harness` job runs it once.
+- Harness-only path: run `bun test` in `harness/`. With `SETUP_TEST_SCOPE` unset, it runs only the isolated harness requests step, because the installed harness archive contains only `harness/`.
+
+The test is one success path. It does not check failure or safety cases. `scripts/check.sh` retains only the skills build and skillcheck rules.
 
 ## Quick commands
 
@@ -103,7 +112,7 @@ See `docs/CONTRACT.md` for the full contract and schema.
 | Audit agent config for hidden Unicode and unpinned MCP runners | `bun cli/config-audit.ts [<repo-dir>]` |
 | Scan skills for new HIGH/CRITICAL findings | `bun cli/skill-scan.ts` |
 | Run the fast local checks | `mise run check` |
-| Run the harness tests | `mise run test` |
+| Run the one happy-path setup test | `mise run test` |
 | Check macOS defaults drift | `mise bootstrap macos defaults status` |
 | Audit GitHub Actions workflows | `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` |
 | Build upstream-backed skills | `bun scripts/skills_build.ts` |

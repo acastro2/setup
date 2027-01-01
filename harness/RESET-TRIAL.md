@@ -55,4 +55,4 @@ from journal j where j.event = 'reset.trial.assigned' group by arm;"
 
 Stop: set `HARNESS_RESET_TRIAL=off` in the environment that starts the OpenCode service. Off stops new assignments and requests. Existing journal rows and the activation time stay, so a restart does not extend the 30 days and the report still reads.
 
-Verify: `cd harness && bun test tests/inject-compaction.test.ts tests/opencode-guard.test.ts tests/self-eval-evidence.test.ts && bunx tsc --noEmit -p .`
+Verify: `cd harness && bunx tsc --noEmit -p .`.

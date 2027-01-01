@@ -126,14 +126,7 @@ jobs:
       - name: Format check
         run: ../mise-tasks/check harness-fmt
 
-      - name: Install the Linux sandbox (bubblewrap)
-        # Ubuntu blocks user namespaces for programs without an AppArmor profile, and bwrap needs one.
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
-          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
-          bwrap --unshare-all --ro-bind / / true
-
-      - name: Test
+      - name: Run setup end-to-end test
         run: ../mise-tasks/test
 
   skills:

@@ -42,7 +42,7 @@ lib/core.sh           config, phase registry, runner, needs, state (see "Core").
 lib/secrets.sh        den.json load/render/purge (see "Secrets").
 lib/registry.sh       managed install registry (moved as is from bootstrap.sh).
 lib/phases/<NN>-<name>.sh   one file per phase; NN sets run order.
-vm/                   lima-dev.yaml, vm-up.sh, guest-heal.sh, guest-provision.sh, burn.sh, burn.test.sh, README.md (VM lane).
+vm/                   lima-dev.yaml, vm-up.sh, guest-heal.sh, guest-provision.sh, burn.sh, README.md (VM lane).
 config.env            public config (committed). Toggles live here.
 profiles/<name>.env   profile overrides sourced after config.env (personal, work).
 profiles/<name>.Brewfile  Mac Brewfile fragment for the active profile.
@@ -605,8 +605,7 @@ SSH agent and opens no public ports.
   poweroff. It never starts anything, never kills a session and has no
   poweroff path outside the opted-in target. Dry check:
   `/usr/local/lib/den/ec2-idle.sh check`. Rule entry:
-  `bash vm/ec2-idle.sh decide NOW LAST_BUSY ACTIVITY`; test:
-  `bash vm/ec2-idle.test.sh`. Parity limits and setup: `docs/den/ec2.md`.
+  `bash vm/ec2-idle.sh decide NOW LAST_BUSY ACTIVITY`. Parity limits and setup: `docs/den/ec2.md`.
 
 ## Exit codes
 

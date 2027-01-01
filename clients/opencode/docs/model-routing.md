@@ -63,7 +63,7 @@ The plugin applies the map after config pins in both profiles, so the map wins a
 ### How to change, check, and exceptions
 
 - **Change a role:** edit one entry in `ROLE_MAP` in `plugins/provider-profile.ts` (`work`, `home`, `agents`), and keep the agent frontmatter pin in sync as the fallback pin. Change nothing in skills or prompts.
-- **Check a role:** run `bun test clients/opencode/tests/provider-profile.test.ts`, then `opencode --standalone debug agents` for work and `OPENCODE_PROFILE=home opencode --standalone debug agents` for home. `GET /api/agent` returns the effective model for each agent. A single startup listing or frontmatter pin alone is not proof: config plugins and `ROLE_MAP` can rewrite the agent model at runtime. Prove the model the session used from its session row (see Verify).
+- **Check a role:** run `opencode --standalone debug agents` for work and `OPENCODE_PROFILE=home opencode --standalone debug agents` for home. `GET /api/agent` returns the effective model for each agent. A single startup listing or frontmatter pin alone is not proof: config plugins and `ROLE_MAP` can rewrite the agent model at runtime. Prove the model the session used from its session row (see Verify).
 - **Work catalog spelling and 1m-only exception:** the plugin resolves a role ref on the same provider only: exact or same-family model id (for example `gemini-4-neon` to `gemini-4-neon-1m`) and catalog variant casing. If the matched model has no effort variants, the effort is dropped, as with work accounts that list only `cursor/gemini-4-neon-1m`. A missing catalog model leaves the ref unchanged; the plugin never substitutes another provider. For an explicit override on that catalog, pass `cursor/gemini-4-neon-1m` without an effort suffix, only when Alex requests that specific model and variant.
 - **Selected model unchanged:** the plugin never changes the model the user picks in `/models`; it only rewrites a Neon default when the catalog lists only `gemini-4-neon-1m`, as before.
 - **Verifier, smart, and test gates unchanged:** `verifier` uses only the configured verifier role model (`cursor/claude-sonnet-5-5#Medium` on work, `openai/gpt-6.3-astra#medium` at home); `smart` uses only the configured smart role; `test-writer` and `advisor` keep their pins. Child workers keep the cheap-only `spawn-lane` cap below.
@@ -142,9 +142,6 @@ Cursor models draw on the flat-rate Cursor plan instead of billing Opus tokens. 
 Run these commands to check loaded agent pins and prove which model a session used. A startup listing or agent frontmatter alone is not proof: config plugins and `ROLE_MAP` can rewrite the agent model at runtime, so read the session row for proof.
 
 ```sh
-# Role map regression test
-bun test clients/opencode/tests/provider-profile.test.ts
-
 # Check loaded agent models and permissions (work and home)
 opencode --standalone debug agents
 OPENCODE_PROFILE=home opencode --standalone debug agents

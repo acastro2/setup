@@ -1,6 +1,6 @@
 files: |
   (?x)^(
-    skills/|scripts/(check\.sh|link_claude_skills\.(sh|ts)|run_triggers\.(py|ts)|skills_build\.ts|tests/test_(skillcheck|validate_skill_graph)\.py|upstream_audit\.(py|ts)|validate_skill_graph\.(py|ts)|skillcheck/[^/]+\.(py|ts))$|
+    skills/|scripts/(check\.sh|link_claude_skills\.(sh|ts)|run_triggers\.(py|ts)|skills_build\.ts|upstream_audit\.(py|ts)|validate_skill_graph\.(py|ts)|skillcheck/[^/]+\.(py|ts))$|
     upstreams\.json$|\.pre-commit-config\.yaml$|
     docs/(specs/|postmortems/|skills(-maintenance)?\.md$|HANDOFF\.md$)|
     (AGENTS|README|REVIEW)\.md$|LICENSE\.skills$|\.gitignore$
@@ -15,8 +15,6 @@ repos:
         args: [--assume-in-merge]
       - id: check-yaml
       - id: detect-private-key
-        # the screen-cmd tests feed fake key headers to prove the gate refuses them
-        exclude: ^skills/research/tests/test_screen_cmd\.sh$
       - id: end-of-file-fixer
         # steering patches stay byte-identical; a formatter would corrupt patch context lines
         exclude: ^skills/upstream-steering/[^/]+/patch/[^/]+\.patch$

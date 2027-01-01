@@ -178,16 +178,8 @@ hardened harness release is idempotent. Missing confirmation fails closed. The l
 den sessions move ses_abc123 ec2   # Lima -> EC2
 den sessions move ses_abc123 lima  # EC2 -> Lima
 den help sessions
-bash vm/transfer.test.sh
 shellcheck lib/transfer.sh lib/cli.sh bin/den
 git diff --check
-```
-
-Verify the worktree helper directly:
-
-```sh
-bash vm/transfer.test.sh
-# expect: PASS transfer handoff contract (roundtrip state, existing destination, corrupt and truncated bundles)
 ```
 
 Verify the move reports the mapping and keeps no pending state on success:
@@ -207,5 +199,3 @@ ls ~/.local/state/den/transfers/
   rollback/recovery.
 - `lib/cli.sh`: `sessions move` dispatch.
 - `bin/den`: `sessions` help text.
-- `vm/transfer.test.sh`: roundtrip, existing destination, corrupt and truncated
-  bundle regression guard.

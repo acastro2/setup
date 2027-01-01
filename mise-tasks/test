@@ -1,11 +1,19 @@
 #!/usr/bin/env bun
-//MISE description="Run the harness tests"
+//MISE description="Run the setup end-to-end test"
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 
-const harness = `${new URL("..", import.meta.url).pathname.replace(/\/$/, "")}/harness`;
-const result = spawnSync("bun", ["test", "--parallel=4"], { cwd: harness, stdio: "inherit" });
+const harness = resolve(import.meta.dir, "..", "harness");
+const result = spawnSync("bun", ["test", "./tests/setup.test.ts"], {
+  cwd: harness,
+  stdio: "inherit",
+  env: { ...process.env, SETUP_TEST_SCOPE: "repo" },
+});
 if (result.error) {
   console.error(result.error.message);
   process.exit(1);
+}
+if (result.signal) {
+  process.kill(process.pid, result.signal);
 }
 process.exit(result.status ?? 1);

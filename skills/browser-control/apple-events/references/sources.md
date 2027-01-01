@@ -32,9 +32,11 @@ Exa Contents retrieved the WWDC19 passages. Its Chromium fetch timed out, so the
 
 ## What do the checks prove?
 
-`tests/test_browser_ae.py` checks exact codes, dictionary mismatches, URL restrictions, private non-overwriting target files, invalid inputs, and separate error categories. Error-category tests use real JXA but synthetic errors; they do not trigger TCC denial or change browser settings.
+**Archive (2027-01-01):** the test files named in this section were removed in the repo-wide switch to one happy-path test. The results below are historical.
 
-`tests/live_check.py` exercises the real Python CLI, `osascript`, browser Apple Events, and local renderer. It tests a same-URL decoy while another tab/window is selected, field edits and click results, same-URL reload detection, stale process bindings, missing targets, reply limits, native commands, and cleanup. It also supplies stale selection snapshots with changed PID or launch time and checks that both bind and new-tab reject them without side effects. These tests do not restart the user's browser. No server is started.
+`tests/test_browser_ae.py` checked exact codes, dictionary mismatches, URL restrictions, private non-overwriting target files, invalid inputs, and separate error categories. Error-category tests use real JXA but synthetic errors; they do not trigger TCC denial or change browser settings.
+
+`tests/live_check.py` exercised the real Python CLI, `osascript`, browser Apple Events, and local renderer. It tested a same-URL decoy while another tab/window is selected, field edits and click results, same-URL reload detection, stale process bindings, missing targets, reply limits, native commands, and cleanup. It also supplied stale selection snapshots with changed PID or launch time and checked that both bind and new-tab reject them without side effects. These tests did not restart the user's browser. No server was started.
 
 Edge rejected the generic native tab move into a tab collection with `Handler only handles single objects`. A separate manual check followed the user's report that the source tab had been dragged. The write reached the original source tab, but its reported window ID had not changed. The cross-window assertion therefore failed; this is not proof of successful cross-window drag recovery. Both test tabs were closed. Stable-ID resolution across windows is implemented, but real cross-window drag recovery remains unverified.
 

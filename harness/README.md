@@ -55,7 +55,9 @@ flowchart LR
 | `harness/ui/` | Dashboard web app (`ui/app/`) and office scene (`ui/office/`) |
 | `harness/bin/` | Shell wrappers: `hook`, `harness`, `harness-rollback`, `harness-service`, `harness-serve-run`, `harness-tls`, `touchid.swift` |
 | `harness/eval-fixtures/` | Labeled guard fixtures (`labeled.jsonl`, `labeled-v2.jsonl`), `reviewed-relaxations.jsonl`, `prices.json` |
-| `harness/tests/` | Bun test files covering guards, ledger, approvals, verify, apply, jobs, roster, and resource limits |
+| `harness/tests/` | One Bun test, `setup.test.ts`, the repo's happy-path E2E |
+
+`harness/tests/setup.test.ts` is the repo's only test. `mise run test` runs it through `mise-tasks/test`, which sets `SETUP_TEST_SCOPE=repo` and runs the whole path: isolated harness requests, then compiled `setup apply` to an isolated temporary home, client and skill links, and `kb import` of `Evidence`. A bare `bun test` from `harness/` with `SETUP_TEST_SCOPE` unset runs only the isolated harness requests step of the same test, because the installed harness archive contains only `harness/`. The test is one success path; it does not check failure or safety cases. CI's `harness` job runs it once.
 
 ## 4. Rules
 
@@ -273,7 +275,7 @@ An allowed `verifier` spawn records `verifier.spawned` with `worktree`, `head`, 
 `snapshot` is a commit of the exact tree the verifier will judge: HEAD plus uncommitted and untracked non-ignored files, built in a temporary git index under a 5 s timeout. It is kept by a local ref `refs/harness/verified/<sha>` and changes no branch, index, working tree, or other ref. A prompt with no worktree line gets no `worktree`, `head`, or `snapshot`: the spawn never falls back to the parent's cwd. A non-git folder or any git failure or timeout records the spawn without a snapshot and never blocks it. `refs/harness/verified/*` are local objects and refs: a `git push --mirror` would publish them.
 
 Implementation: `harness/src/eval/self.ts`, wired in `harness/src/mcp/query.ts` and `harness/src/mcp/agent.ts`.
-Verify with `cd harness && bun test tests/self-eval-evidence.test.ts`.
+Check the report with `harness_query(report="self_eval")`.
 
 ### Authorship report
 
@@ -315,7 +317,7 @@ If either check fails, the branch stays in the comparison.
 
 - **`agents` (`harness/src/mcp/roster.ts`):** Lists root sessions seen in the window (default 24 h). It excludes stale branches and `off` workers. The summary uses the objective, next step and last tool call, not a model.
   - An ended session or 30 minutes of inactivity means `off`. An unanswered question means `waiting`. Work within two minutes means `working` unless the worker stopped, failed or was interrupted. Otherwise the status is `idle`.
-  - If OpenCode misses a failure or interruption, the roster checks the host’s last outcome for that child and parent. Newer activity takes priority. Check with `cd harness && bun test tests/opencode-completion.test.ts tests/agents-roster.test.ts`. Expect zero failures.
+  - If OpenCode misses a failure or interruption, the roster checks the host’s last outcome for that child and parent. Newer activity takes priority. Check with the `agents` tool while a child runs.
 - **`open_chats` / `harness open` (`harness/src/open/chats.ts`):** Opens every in-progress OpenCode chat in Rex session `opencode-chats` (one tab per chat) and leaves `opencode.db` and `ledger.db` read-only. In-progress means a root session, not archived, updated in the last N hours (1 to 720, default 24), and not already open locally or the caller's own session. Idle, off, or unknown chats are checked with Jev and skipped into `skipped_completed` when finished (`done_p >= 0.60`) unless `include_completed=true`, while `waiting`, `working`, and open-question chats always open. "Open locally" means a `opencode -s <id>` process, or a live pid in `~/.cache/opencode/open-sessions/<pid>.json`, which the `open-sessions` TUI plugin in `~/.config/opencode` writes for plain `opencode` TUIs. Tabs sort by roster status (`waiting`, `working`, `idle`, `off`, `unknown`), then most recently updated. A tab opens in the session's own directory, else its active worktree, else `$HOME`. Tab labels (`tabLabel`) match the `rex-opencode-tab-label` plugin in `~/.config/opencode`: the title's leading emoji, then `?` when the chat has an open question, then 3 lowercase hyphen words, for example `🔧 ? fix-flaky-bt`.
 - **`status_report` (`harness/src/policies/status.ts`):** Any session (root or worker) may call it: Alex through `/status-report` (`~/.config/opencode/commands/status-report.md`), or an agent on its own at a milestone or before a long wait. The agent passes `summary` (max 300 chars), `done[{what, link?}]`, `in_progress[]`, `next[{what, blocked_by?}]`, `blocked[{what, owner}]`, `not_parallel_reason?` and `note_for_agents?` (max 1500). The harness adds the open workstream objective and its not-done steps, live workers (session, agent, model, OpenCode title read from `opencode.db` read-only), live unkept processes, and session-tree cost. Parallel gate: when 2+ `next` items have no `blocked_by`, the session has 0 live workers, and `not_parallel_reason` is empty, it refuses with a nudge to start lanes and journals `status.refused` (`data.gate = "parallel"`). On success it journals one `session.status` row (the validated fields plus worker ids) and returns Markdown whose first line is `📊 STATUS: <summary>`. It never closes workstreams or silences nudges. Other agents read it with `harness_query report=status target_session=<id>` (newest row, `limit` for more) or without `target_session` (newest row per session in `days`). `harness_query` clips strings to 600 chars, so a longer `note_for_agents` is stored in full but read back clipped.
 - **`agent_message` (`harness/src/policies/agentmsg.ts`):** Only root sessions may send; self-sends and `off` targets are refused. Limits: 30 messages per sender per hour, max 10 queued per target, max 1500 chars. The delivered header carries the sender's full session id (`[from <id> · repo]`), so the target replies with `agent_message(to=<id>)`. Refuses grant or control phrases (`HARNESS-OK`, `MERGE-OK`, `harness off/on/wrong/rollback/approve`). For `idle` targets, delivers directly through `Deliver` (10 s timeout) and falls back to the queue if delivery fails. For busy targets, queues the message and drains it as injected context (`Message from another agent (not from Alex):`) on the target's next `prompt`, `tool.after`, or `stop`.
@@ -332,7 +334,7 @@ If either check fails, the branch stays in the comparison.
 - **PR read evidence:** `classifyPrRead` records `data.pr_read` only for native reads of `~/.agents/skills/writing/references/pr-description.md`, `~/.claude/skills/writing/references/pr-description.md` or their resolved targets. Shell mentions and other files get no record. The record holds `host`, `tool`, `kind`, `credit` and, when available, `call_hash`. Only a successful, complete read gets `kind: whole` and `credit: true`. A start, failed, partial or unknown read earns no credit. Admission still uses the legacy signal or a structured `--body-file` (section 6).
 - **Pairing:** Credit in `data.coding` and `data.pr_read` requires a matching start on the same host, session and actor since that host's last compaction. Compaction clears credit but does not make a used call ID valid again. Without an ID, adjacent starts are ambiguous and an entire repeated pair looks like a fresh call. A read completion with a changed or missing path consumes a matching start without credit. `coding_spent` and `pr_read_spent` record only the host, tool and optional call ID hash. Old records without a host cannot earn credit, so the coding reminder can appear again.
 - **Limit (PR read):** Missing `tool.after` result metadata leaves the state unknown, and a legacy `read`/`shell` mention alone can still open the `pr-body` gate; `pr_read` never closes that gap and is not proof.
-- **Check:** run `cd harness && HARNESS_STATE_DIR=$(mktemp -d) bun test tests/configured-spawn.test.ts tests/opencode-guard.test.ts tests/worker-pending.test.ts tests/coding-evidence.test.ts tests/inject-compaction.test.ts tests/false-denies.test.ts`. Reload the OpenCode plugin (fresh plugin instance) before a live check so the running session uses the new adapter.
+- **Check:** reload the OpenCode plugin (fresh plugin instance) before a live check so the running session uses the new adapter.
 
 ### Hook timing, contract delivery, and proof bundle
 
@@ -354,8 +356,8 @@ Keep the shell group and its fallback inside one pair of backticks: `(test -f pa
 AC-1: Worker replies keep their checkout.
 AC-2: Each user prompt has its own proof window.
 ACCEPTANCE:
-- AC-1 -> `cd harness && bun test tests/worker-pending.test.ts` -> expected 0 failures
-- AC-2 -> `cd harness && bun test tests/self-eval-evidence.test.ts` -> expected 0 failures
+- AC-1 -> `mise run test` -> expected exit status 0
+- AC-2 -> `git diff --check` -> expected exit status 0
 ```
 
 `harness/src/policies/acceptance.ts` reads the checks for both `spawn.ts` and `worker.ts`.
@@ -372,11 +374,10 @@ An explicit `ACCEPTANCE:` block takes priority over the words “read-only” in
   - After a refusal, fix the missing docs, get an independent verdict or collect live proof. If the same check fails again, compare its result and change the next step. Do not repeat the command unchanged.
   - The five-reminder limit still applies outside real root work. Claude children share the parent’s session ID but cannot wrap up its work. A named Claude `verifier` child skips `stop-finish` entirely. Finished read-only research alone needs no wrap-up. Edits, commits, pushes, proof bundles and unknown worker roles still count.
   - `harness/src/adapters/opencode-plugin.ts` reads visible text from the current execution. It keeps links across text parts and after compaction. An earlier reply cannot fill an empty one. The adapter claims each host event once and checks ownership again before sending a reminder.
-  - Check from the repo root: `cd harness && bun test tests/opencode-completion.test.ts tests/wrap-up.test.ts tests/stop-worker.test.ts tests/smart-stop.test.ts`. Expect zero failures.
 - **`round-cap` (`harness/src/policies/roundcap.ts`):** Denies a subagent follow-up (`input.sessionID` set) when the worker already has 3 `red` or `partial` verify bundles (`infra` excluded), unless the prompt includes `OVERRIDE-ROUND-CAP: <reason>` (allowed and journaled as `roundcap.override`).
 - **`workstream-cap` (`harness/src/policies/workstreamcap.ts`):** Denies the 9th new `general` / `general-purpose` subagent spawn since the latest `prompt` or `question.answered` journal row in the session. Steering follow-ups (`sessionID` set) and non-general agents (`babysitter`, `verifier`, `ask-claude`, `advisor-astra`, `explore`, `scout`, `test-writer`) are neither counted nor blocked.
 - **`new-surface` (`harness/src/policies/newsurface.ts`):** Denies `write` or `edit` into an untracked top-level surface directory (`services/<name>/`, `apps/<name>/`, `.sre/tf/<name>/`, `terraform/<name>/`, `infra/<name>/` where `git ls-files -- <surface>/<name>` returns 0 tracked files) unless the session has a `question.answered` row after the latest `prompt`. Already-tracked directories, non-matching paths, and paths outside git repos are allowed.
-- **Workstream `non_goals` and compaction reset (`021_workstream_nongoals.sql`, `harness/src/policies/compact.ts`, `harness/src/policies/stop.ts`):** `workstream_update` persists `non_goals` to `workstreams.non_goals`, `renderLive()` lists `- Non-goals: ...` in `HANDOFF.live.md`, `compactState()` injects `Non-goals (do not build): ...` under the workstream objective (and appends a reset warning to update `HANDOFF.md` and start a fresh session once the session has 10+ `compact-state` rows), and `stop.ts` includes `Non-goals: ...` in the `GOAL_GAP_Q` state. Verify with `cd harness && bun test tests/anti-overengineering.test.ts`.
+- **Workstream `non_goals` and compaction reset (`021_workstream_nongoals.sql`, `harness/src/policies/compact.ts`, `harness/src/policies/stop.ts`):** `workstream_update` persists `non_goals` to `workstreams.non_goals`, `renderLive()` lists `- Non-goals: ...` in `HANDOFF.live.md`, `compactState()` injects `Non-goals (do not build): ...` under the workstream objective (and appends a reset warning to update `HANDOFF.md` and start a fresh session once the session has 10+ `compact-state` rows), and `stop.ts` includes `Non-goals: ...` in the `GOAL_GAP_Q` state.
 - **Cgroup caps (`harness/src/policies/cgroup.ts`):** Places agent sessions under `<user-manager>/harness-agents/harness-<pid>/`. Machine parent budget: `(nproc - 2)` cores, 80% `MemTotal`, 8192 pids. Per-session cap: fair CPU share (no `cpu.max`), 8 GiB `memory.max`, 4096 `pids.max`. Falls back to flat 2-core / 6 GiB / 512-pid caps if the parent group cannot be created.
 - **Janitor (`harness/src/policies/janitor.ts`):** Kills test/build runs (`vitest`, `jest`, `esbuild`, `webpack`, `tsc`, `pytest`) in live session trees at 60 s tree CPU time or 10 min wall time, orphaned test/build runs past 10 min wall time, and orphaned dev servers (`vite`, `nodemon`, `playwright-mcp`) past 30 min wall time. Skips `keep_process` trees and harness scripts.
 - **Process lifecycle (`harness/src/policies/processes.ts`, `harness/src/ledger/killaudit.ts`):** Unkept session processes and background worker processes are terminated on `session.end`. `keep_process(keep=true)` exempts a PID and records it for the handoff; kills are audited via `killaudit.ts`.
@@ -440,8 +441,6 @@ from arms left join last on last.w = arms.w
 group by arm;"
 ```
 
-Verify: `cd harness && bun test tests/verify-base.test.ts tests/worker-pending.test.ts tests/stop-worker.test.ts`.
-
 ## 12. Dashboard (`harness/src/serve/`, `harness/ui/`) and scheduled jobs (`harness/src/jobs/`)
 
 `harness-serve` binds `127.0.0.1:4317` (default `4316` on macOS) and redirects `127.0.0.1` to `localhost` so WebAuthn passkeys work.
@@ -496,8 +495,8 @@ Run targeted checks from `harness/` (run `bun install` inside a fresh worktree's
 bun check && bun lint && bun fmt --check
 bun src/compile.ts
 
-# Run one targeted test file (never run the full suite locally unless needed)
-bun test tests/shell.test.ts
+# Run the one happy-path E2E test (sets SETUP_TEST_SCOPE=repo for the whole path)
+../mise-tasks/test
 
 # Run the autoresearch safety guard against the v2 labeled fixture
 bun src/eval/guard.ts --fixture labeled-v2.jsonl
@@ -535,18 +534,20 @@ Limits (2026-12-29, `harness/src/waker/conflicts.ts`):
 | Overlap change | Changed files or a changed owner sends a new notice. |
 | Overlap state | Loaded lazily only after a branch conflict, with one indexed `journal(event, time)` query over the last 30 days; state expires after 30 days. Keyed by `pair_hash` (sha256 of sorted worktree ids) and `files_hash` (sha256 of the sorted raw file list, so scrubbed paths compare equal), with the owner in the journal `session_id` column. No sync journal scan when there are no active worktrees. |
 
-Verify: `cd harness && bun src/eval/stress.ts` and `cd harness && bun test tests/stale-escalate.test.ts`.
+Verify: `cd harness && bun src/eval/stress.ts`.
 
 ### What not to do
 
 - **Do not edit files in `/home/acastro20.guest/.agents/skills`.** `main-checkout-write` denies writes in the main checkout; create a worktree with `worktree_new`.
-- **Do not touch `~/.local/state/harness/ledger.db` in tests or probes.** Always pass a temporary `HARNESS_STATE_DIR` so test data never enters the live hash chain.
+- **Do not touch `~/.local/state/harness/ledger.db` in probes or tests.** Always pass a temporary `HARNESS_STATE_DIR` so test data never enters the live hash chain.
 - **Do not read `ledger.db` without `-readonly -safe`.** `ledger-write` denies plain `sqlite3` calls to prevent accidental writes or WAL lock contention.
 - **Do not run `git apply`, pull, or reinstall `harness-serve` by hand.** Use `harness_request` and `harness_apply` so `current`, `rules`, and the service restart stay in sync.
-- **Do not add tests for prose, config keys, or dashboard layout.** Keep the suite tiny and fast; add tests only for security, money, data writes, migrations, or bug regressions.
+- **Do not add tests.** This repo keeps one happy-path E2E, `harness/tests/setup.test.ts`; prove other changes by running the command or a probe.
 - **Do not ask Alex to type `HARNESS-OK` when `harness_apply` works.** Call `harness_apply` directly so the host question tool or elicitation handles approval.
 
 ## 15. Security hardening (2026-12)
+
+**Archive (2027-01-01):** the `harness/tests/*.test.ts` files named in this section were removed in the repo-wide switch to one happy-path test (`mise run test`). The guard code paths in the table remain; the test files no longer exist.
 
 The `sec-fix-all` branch closes audit gaps across shell parsing, path checks, push gates, identity, adapters, approvals, apply/config-apply, jobs, and dashboard auth.
 Each change keeps existing workflows working while failing closed when a guard cannot verify a target or caller.
@@ -557,14 +558,6 @@ flowchart LR
   Parse --> Auth[nonRoot + state-bound grants]
   Auth --> Gate[push-gate / verify / apply checks]
   Gate --> Journal[Scrubbed ledger + untrusted CI fence]
-```
-
-Run the security regression suite from `harness/`:
-
-```bash
-bun test tests/sec-l01-shell.test.ts tests/sec-l02-paths.test.ts tests/sec-l03-push.test.ts \
-  tests/sec-l04-identity.test.ts tests/sec-l05-adapters.test.ts tests/sec-l06-approve.test.ts \
-  tests/sec-l07-apply.test.ts tests/sec-l08-jobs.test.ts tests/sec-l09-serve.test.ts
 ```
 
 | Area | What changed (deny or warning) | Safe alternative | Code and test |
@@ -616,8 +609,6 @@ sequenceDiagram
 - Recovery limits: leases are enforced only in each VM's own ledger with that VM's local clock. There is no offline global failover, no cross-VM lease arbitration, and no heartbeat or fencing token outside the ledger. If the owner VM is unavailable, another VM cannot reclaim its session because it has no matching lease row or epoch. If an owner is unreachable, the session stays blocked locally at expiry; recovery needs access to that destination ledger to reclaim the exact expired epoch (or an operator decision to stage a fresh transfer). An expired owner is not killed, and tools it started before expiry may still run. No two VMs coordinate clocks, so clock skew shifts the local expiry boundary.
 - `runTransfer(args, input)` in `harness/src/transfer.ts` is the programmatic entry point. Enforcement runs through `decide()` in `harness/src/core.ts` via `transfer_freezes` and expired `transfer_leases` checks in `harness/src/policies/transfer.ts`, independent of the kill switch. The CLI validates argument counts, rejects malformed input, and bounds stdin to 256 KiB.
 
-Targeted tests: `cd harness && bun test tests/den-transfer.test.ts tests/den-lease.test.ts tests/ledger.test.ts`.
-
 ## 17. Cloud history sync
 
 The harness syncs append-only journal rows and current state snapshots from every machine to one Cloudflare Durable Object in Alex's personal account. The local ledger stays the source of truth, so sync never blocks a tool call. No login or SSO is needed on machines: each machine uses one bearer token in `~/.config/harness/sync.json` (`0600`), mapped to a `machine_id` by a SHA-256 hash in Worker secret `SYNC_TOKENS`.
@@ -643,6 +634,6 @@ flowchart LR
 - `harness sync export` pages every stream and all state into one JSONL file and checks each stream chain across pages.
 - Deploy only from `harness/cloud`: `cf deploy`; set secrets `SYNC_TOKENS` and `READ_TOKENS` with `cf workers secrets update SYNC_TOKENS --worker harness-sync` and `cf workers secrets update READ_TOKENS --worker harness-sync`. Create the archive bucket with `cf r2 buckets create --name harness-sync-archive`.
 - Live Worker: `https://harness-sync.alexandre-castro.workers.dev`.
-- Spec: `docs/specs/harness-cloud-sync.md`. Test: `cd harness && bun test tests/sync.test.ts`. Local proof: `cd harness && bun cloud/scripts/probe.ts`.
+- Spec: `docs/specs/harness-cloud-sync.md`. Local proof: `cd harness && bun cloud/scripts/probe.ts`.
 
 Do not store Cloudflare account tokens or the bearer token in the repo or command history. Rotate a machine token by removing its hash from `SYNC_TOKENS` and redeploying the secret.

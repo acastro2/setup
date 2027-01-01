@@ -399,11 +399,4 @@ scribe_schema: scribe.transcript/1
 
 ## Tests
 
-```bash
-cd ~/.agents/skills/project-management && uv run --python 3.12 --with pytest --with pyusb pytest scribe/tests -q
-```
-
-Coverage: protocol parsing on a real captured device listing, the silent-device retry and exit 4,
-Teams VTT parsing, Claude Code session recovery, cleaning, note layout, transcription grouping,
-diarization alignment and degradation, batch-pool concurrency, failure handling and the jobs
-clamp, and one real-device listing that auto-skips when the P1 is not plugged in.
+This repo keeps one happy-path test, `mise run test`. Scribe evals and grades remain.

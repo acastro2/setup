@@ -68,10 +68,7 @@ CRITICAL	archify	COMMAND_INJECTION_JS_CHILD_PROCESS	story/cli.mjs
 CRITICAL	archify	COMMAND_INJECTION_JS_CHILD_PROCESS	story/tool.mjs
 CRITICAL	archify	COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR	modules/code-analysis/vendor/deps.cjs
 CRITICAL	archify	YARA_prompt_injection_generic	modules/code-analysis/overlay/inject.mjs
-CRITICAL	research	RESOURCE_ABUSE_FORK_BOMB	tests/test_screen_cmd.sh
-CRITICAL	research	TOOL_ABUSE_SYSTEM_MODIFICATION	tests/test_screen_cmd.sh
 CRITICAL	research	YARA_command_injection_generic	scripts/orchestrate.sh
-CRITICAL	browser-control	DATA_EXFIL_SOCKET_CONNECT	apple-events/tests/test_ax_fixture.py
 CRITICAL	video-generation	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/bumper.mjs
 CRITICAL	video-generation	COMMAND_INJECTION_JS_CHILD_PROCESS	bin/render.mjs
 CRITICAL	project-management	COMMAND_INJECTION_OS_SYSTEM	tests/curator/run_iteration.py
