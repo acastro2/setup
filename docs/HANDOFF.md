@@ -1,15 +1,15 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [73b3264](https://github.com/acastro2/setup/commit/73b32646cbd1fe11547c6c06333b621756f4d554)
+Updated: 2027-01-01, HEAD [6a7a1c2](https://github.com/acastro2/setup/commit/6a7a1c29ab22d81133413d06e8e067a452e6045f)
 
 ## Shared rule ownership
 
 State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819b4a5c54814453f000d) passed [CI](https://github.com/acastro2/setup/actions/runs/53109699004) and is installed. Both fresh clients named all three protected config paths, the 40 and 60 row limits and their own decision and verification tools without a tool call. The shared reference now owns private report limits. Both temporary profiles linked 34 skills per client. A second apply made no changes.
 
-The installed `26e4cad` passed 34 link checks but missed 46 of 84 shell cases. `73b3264` passed 78 adapter checks and matched all 29,082 replay decisions. A separate check found a false PR watch for `gh pr create -f --dry-run`. The `-f` flag takes a value in `gh api`, but not in `gh pr create`.
+The installed `26e4cad` missed 46 of 84 shell cases. `6a7a1c2` passed 140 shell cases and matched 29,082 replay decisions. Independent checks found two more cases: Git option prefixes and an example URL before a new PR. Both adapters passed 36 checks after the fix.
 
 Next:
-1. Verify the command-specific flags on both clients and compare replay results.
+1. Check the final candidate with a fresh verifier and compare replay results.
 2. Request separate harness approval. Check both installed clients without a global reload.
 
 ## Private terminal reports

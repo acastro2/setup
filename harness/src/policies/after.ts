@@ -5,7 +5,7 @@ import { toolKind } from "../turn.ts"
 import { guardJevRepeat } from "./contracts.ts"
 import { hasPendingQuestion, isWorker } from "./root.ts"
 import { allow, q1, toolData, type Env, type Out } from "./util.ts"
-import { isRealWorkTool, outwardHints, realWork, shellCreatesPr, tracksOutward } from "./links.ts"
+import { isRealWorkTool, outwardHints, realWork, tracksOutward } from "./links.ts"
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/
 const OC_PREFIX = "User has answered your questions: "
@@ -329,19 +329,19 @@ function grantFromQuestion(env: Env): { token_id: string; target: string; offer_
 export function afterTool(env: Env): Out {
   const { db, ev } = env
   const base = toolData(ev)
-  if (tracksOutward(ev.toolName)) base.outward = outwardHints(ev, db)
+  const created = new Set<string>()
+  if (tracksOutward(ev.toolName)) base.outward = outwardHints(ev, db, (url) => created.add(url))
   if (ev.toolName === "shell" || isRealWorkTool(ev.toolName)) base.real_work = realWork(ev, db)
   const kind = toolKind(ev.toolName)
   const jev = guardJevRepeat(env)
 
-  // gh pr create: watch the new PR so the waker can wake this session.
-  if (kind === "shell" && !ev.failed && shellCreatesPr(String(ev.input?.command ?? ""))) {
-    const m = PR_URL.exec(ev.output ?? "")
-    if (m) {
-      const target = `${m[1]}#${m[2]}`
-      addWatch(db, { session: ev.session, kind: "pr", target })
-      base.watch = target
-    }
+  // One shell call can create several PRs. Keep the journal's single watch field.
+  for (const url of created) {
+    const m = PR_URL.exec(url)
+    if (!m) continue
+    const target = `${m[1]}#${m[2]}`
+    addWatch(db, { session: ev.session, kind: "pr", target })
+    base.watch ??= target
   }
 
   // A question tool call that got its answer.

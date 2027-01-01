@@ -18,7 +18,7 @@ import {
   REST_PR_REVIEW_RE,
 } from "../shell/gh.ts"
 import type { HarnessEvent } from "../types.ts"
-import { commitWrites, gitDryRunFlag } from "./authorship.ts"
+import { commitWrites, gitHelp, gitOptions } from "./authorship.ts"
 import { q1, type Env } from "./util.ts"
 
 export const LINKS_MSG =
@@ -293,7 +293,7 @@ const GIT_GLOBAL = VALUE("-C -c --git-dir --work-tree --namespace --config-env -
 function gitBuild(args: string[]): { sub: string; rest: string[] } | null {
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!
-    if (a === "--help" || a === "-h" || a === "--version" || a === "-v") return null
+    if (gitHelp(a) || a === "--version" || a === "-v") return null
     if (GIT_GLOBAL.has(a)) {
       i++
       continue
@@ -304,7 +304,8 @@ function gitBuild(args: string[]): { sub: string; rest: string[] } | null {
   return null
 }
 
-const PUSH_LONG_VALUE = VALUE("--push-option --receive-pack --exec --repo")
+const PUSH_LONG_VALUE = VALUE("--push-option --receive-pack --exec --repo --recurse-submodules")
+const pushOption = gitOptions(PUSH_LONG_VALUE, "--delete --porcelain --prune --progress --no-delete")
 const PUSH_SHORT_VALUE = VALUE("o")
 
 function boolValue(raw: string): boolean | null {
@@ -331,13 +332,12 @@ function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: s
     }
     if (a.startsWith("--")) {
       const eq = a.indexOf("=")
-      const name = eq >= 0 ? a.slice(0, eq) : a
+      const name = pushOption(eq >= 0 ? a.slice(0, eq) : a)
       const val = eq >= 0 ? a.slice(eq + 1) : undefined
       const negated = name.startsWith("--no-")
       const base = negated ? `--${name.slice(5)}` : name
-      const preview = gitDryRunFlag(name)
-      if (preview !== undefined) dry = preview && (val === undefined || boolValue(val) === true)
-      else if (base === "--help") help = negated ? false : val === undefined ? true : (boolValue(val) ?? false)
+      if (base === "--dry-run") dry = !negated && (val === undefined || boolValue(val) === true)
+      else if (gitHelp(base)) help = !negated && (val === undefined || boolValue(val) === true)
       else if (name === "--repo") {
         repoOpt = val !== undefined ? val || null : (rest[++i] ?? null)
       } else if (PUSH_LONG_VALUE.has(name) && val === undefined) i++
@@ -529,7 +529,7 @@ function ghHints(rawArgs: string[]): OutwardHint[] {
   return []
 }
 
-function shellHints(command: string, output: string | undefined): OutwardHint[] {
+function shellHints(command: string, output: string | undefined, createdPr?: (url: string) => void): OutwardHint[] {
   let P
   try {
     P = parse(command)
@@ -539,6 +539,7 @@ function shellHints(command: string, output: string | undefined): OutwardHint[] 
   const out: OutwardHint[] = []
   if (!P.commands.some((c) => /^(git|gh)$/.test((c[0] ?? "").split("/").pop() ?? ""))) return out
   const refs = outputRefs(output)
+  const creates = new Set<OutwardHint>()
   const pushes = P.commands.filter((c) => c[0]?.split("/").pop() === "git" && gitBuild(c.slice(1))?.sub === "push")
   // A dry run prints the same "To" and ref lines as a real push. Pair output in
   // command order only when unambiguous; one push can itself have many URLs.
@@ -549,7 +550,11 @@ function shellHints(command: string, output: string | undefined): OutwardHint[] 
     if (prog === "git" && pushes.includes(c)) {
       const part = sections?.length === pushes.length ? sections[pushIndex++] : output
       out.push(...gitPushHints(c.slice(1), part, refs))
-    } else if (prog === "gh") out.push(...ghHints(c.slice(1)))
+    } else if (prog === "gh") {
+      const hints = ghHints(c.slice(1))
+      if (hints[0] && shellCreatesPr(c)) creates.add(hints[0])
+      out.push(...hints)
+    }
   }
   // A combined shell call has one output stream. Reserve URLs for explicit edits before
   // resolving creates and branch names, even if those commands came first.
@@ -571,10 +576,20 @@ function shellHints(command: string, output: string | undefined): OutwardHint[] 
       return { hint, priority }
     })
     .sort((a, b) => b.priority - a.priority)
-  const matches = allocate(writes.map(({ hint }) => available.flatMap((ref, i) => (hintMatches(hint, ref) ? [i] : []))))
+  // A URL printed by an example or quoted in the PR body is not the new
+  // PR's URL. Explicit edits can still claim their own URL in the same call.
+  const quoted = new Set(creates.size ? outputRefs(command).map((r) => r.keyHash) : [])
+  const matches = allocate(
+    writes.map(({ hint }) =>
+      available.flatMap((ref, i) =>
+        hintMatches(hint, ref) && !(creates.has(hint) && quoted.has(ref.keyHash)) ? [i] : [],
+      ),
+    ),
+  )
   for (const [i, { hint }] of writes.entries()) {
     const ref = available[matches[i]!]
     if (!ref) continue
+    if (creates.has(hint)) createdPr?.(ref.norm)
     // A combined result doesn't say which branch selector produced it.
     if (hint.b) hint.h = ref.keyHash
     else Object.assign(hint, hintFromRef(ref))
@@ -698,14 +713,14 @@ function approveRan(ev: HarnessEvent, command: string, db?: Database): boolean {
 export const tracksOutward = (name: unknown): boolean =>
   name === "shell" || (typeof name === "string" && name.startsWith("mcp:"))
 
-export function outwardHints(ev: HarnessEvent, db?: Database): OutwardHint[] {
+export function outwardHints(ev: HarnessEvent, db?: Database, createdPr?: (url: string) => void): OutwardHint[] {
   if (ev.event !== "tool.after" || ev.failed) return []
   const name = String(ev.toolName ?? "")
   const input = (ev.input ?? {}) as Record<string, unknown>
   try {
     if (name === "shell") {
       const command = strVal(input.command)
-      return command ? shellHints(command, ev.output) : []
+      return command ? shellHints(command, ev.output, createdPr) : []
     }
     if (!name.startsWith("mcp:")) return []
     const kind = mcpKind(name)
@@ -806,9 +821,10 @@ export function shellRealWork(command: string, output?: string): boolean {
   }
 }
 
-export function shellCreatesPr(command: string): boolean {
+export function shellCreatesPr(command: string | string[]): boolean {
   try {
-    return parse(command).commands.some((c) => progName(c) === "gh" && ghPrCommand(c.slice(1), PR_CREATE_SUBS))
+    const commands = typeof command === "string" ? parse(command).commands : [command]
+    return commands.some((c) => progName(c) === "gh" && ghPrCommand(c.slice(1), PR_CREATE_SUBS))
   } catch {
     return false
   }

@@ -67,27 +67,48 @@ const COMMIT_VALUE_FLAGS = new Set([
   "--pathspec-from-file",
 ])
 
-// Both commit and push accept unique long-option prefixes. --d is ambiguous.
-export function gitDryRunFlag(name: string): boolean | undefined {
-  if (name.startsWith("--dr") && "--dry-run".startsWith(name)) return true
-  if (name.startsWith("--no-dr") && "--no-dry-run".startsWith(name)) return false
-  return undefined
+export const gitHelp = (arg: string): boolean => arg === "--help" || arg === "--help-all" || arg === "-h"
+
+// Git accepts unique long-option prefixes, including for flags that consume
+// the next word. Keep ambiguous prefixes unchanged rather than guessing.
+export function gitOptions(values: ReadonlySet<string>, switches: string): (name: string) => string {
+  const names = [...values, "--dry-run", "--no-dry-run", ...switches.split(" ")]
+  const prefixes = new Map<string, string>()
+  for (const name of names) {
+    if (!name.startsWith("--")) continue
+    for (let i = 3; i < name.length; i++) {
+      const prefix = name.slice(0, i)
+      prefixes.set(prefix, prefixes.has(prefix) ? prefix : name)
+    }
+  }
+  return (name) => prefixes.get(name) ?? name
 }
+
+const commitOption = gitOptions(
+  COMMIT_VALUE_FLAGS,
+  "--short --porcelain --long --post-rewrite --patch --pathspec-file-nul --all --amend --ahead-behind --interactive --include --untracked-files --reset-author --signoff --status --gpg-sign --branch --edit --only --verify --verbose --quiet --null",
+)
 
 // Git accepts -am VALUE as well as -m VALUE. Optional -S and -u values must be attached.
 export function commitWrites(args: string[]): boolean {
   let dry = false
+  let nul = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
     if (arg === "--") break
-    if (arg === "--help") return false
-    dry = gitDryRunFlag(arg) ?? dry
-    if (arg === "--long" || arg === "--short" || arg === "--porcelain" || arg.startsWith("--porcelain=")) return false
+    if (gitHelp(arg)) return false
     if (arg.startsWith("--")) {
-      if (COMMIT_VALUE_FLAGS.has(arg)) i++
+      const name = commitOption(arg.split("=", 1)[0]!)
+      if (name === "--dry-run") dry = true
+      if (name === "--no-dry-run") dry = false
+      if (name === "--null") nul = true
+      if (name === "--no-null") nul = false
+      if (name === "--long" || name === "--short" || name === "--porcelain") return false
+      if (!arg.includes("=") && COMMIT_VALUE_FLAGS.has(name)) i++
     } else if (arg.startsWith("-")) {
       for (let j = 1; j < arg.length; j++) {
         if (arg[j] === "h") return false
+        if (arg[j] === "z") nul = true
         if (arg[j] === "S" || arg[j] === "u") break
         if (COMMIT_VALUE_FLAGS.has(`-${arg[j]}`)) {
           if (j === arg.length - 1) i++
@@ -96,7 +117,8 @@ export function commitWrites(args: string[]): boolean {
       }
     }
   }
-  return !dry
+  // -z implies porcelain output, which in turn implies a dry run.
+  return !dry && !nul
 }
 
 export interface CommitAuthorship {
@@ -119,7 +141,7 @@ export function commitDirs(command: string, cwd: string): string[] {
     let i = 1
     for (; i < a.length; i++) {
       const w = a[i]!
-      if (w === "--help" || w === "-h" || w === "--version" || w === "-v") break
+      if (gitHelp(w) || w === "--version" || w === "-v") break
       if (w === "-C" && a[i + 1] !== undefined) dir = resolve(dir, a[++i]!)
       else if (w.startsWith("-C") && w.length > 2) dir = resolve(dir, w.slice(2))
       else if (w === "-c" || w === "--git-dir" || w === "--work-tree" || w === "--namespace") i++
