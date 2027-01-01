@@ -1,16 +1,15 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [97e1931](https://github.com/acastro2/setup/commit/97e19314689154478cfefb51907b255c6e254b7d)
+Updated: 2026-12-31, HEAD [a0acdbe](https://github.com/acastro2/setup/commit/a0acdbee730fe36d84a8963258ce06fcd983400d)
 
 ## Host guides and skill triggers (2026-12-31)
 
-State: At `97e1931`, 125 harness tests passed. Replay against `0b41ee8` matched all 167 decisions (124 denials). The cross-target probe credited only the first read. Claude's `general-purpose` pass received the builder footer. The read-only `Explore` pass kept the full acceptance criteria without the footer. It does not create the named verifier event for `wrap_up`. Neither host enforces the `SKILL:` line or validates the entire footer. The isolated install linked all 34 managed skills per client. The private trace maps 112 original guide bullets to 103 current bullets, 34 skills and 44 registered rules.
+State: The approved harness `de5b23e` is live. Both clients loaded `coding` for the small review and credited a whole PR read. The 16 native runs exited 0. The Claude contract answer inferred `general-purpose` for implementation, so the guide now names `subagent_type: "general"` explicitly. The nested `Explore` check passed after five stop-hook send-backs. It does not create the named verifier event for `wrap_up`. All 125 targeted tests passed and 167 replay decisions matched `0b41ee8`. The separate change in `a0acdbe` remains intact.
 
 Next:
 
-1. Apply the verified harness through the approval tool. Keep the installed alert fix `0b41ee8`.
-2. Sync the verified revision. Check both installed clients, including failures, workers and compaction. Compare the same short review, shared and private writing, contract, UI, PR and consent prompts.
-3. Remove only this block after live verification.
+1. Check the Claude builder binding again with the saved prompt after sync.
+2. Remove only this block after live verification.
 
 Running processes for this work: none.
 
