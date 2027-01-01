@@ -1,16 +1,16 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [43e0876](https://github.com/acastro2/setup/commit/43e08765b8a306af351a1451bac5e247750dc647)
+Updated: 2027-01-01, HEAD [3c5e20f](https://github.com/acastro2/setup/commit/3c5e20f4b0d067a54e16dcdb748d686a1dac9a52)
 
 ## Shared rule ownership
 
 State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819b4a5c54814453f000d) passed [CI](https://github.com/acastro2/setup/actions/runs/53109699004) and is installed. Both fresh clients named all three protected config paths, the 40 and 60 row limits and their own decision and verification tools without a tool call. The shared reference now owns private report limits. Both temporary profiles linked 34 skills per client. A second apply made no changes.
 
-The installed harness `26e4cad` missed 46 of 84 shell cases. `43e0876` separates action evidence from guard checks. Both adapters passed 828 cases and 228 pipeline checks. All guard fields matched `26e4cad` on 16,017 inputs. The release includes [the test policy](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2). Its owner has the first activation slot.
+`3c5e20f` is on main and in the setup checkout. It is not active yet. The independent verifier passed all six checks and 82 sessions. All 16,017 guard parses and 29,082 replay decisions matched `26e4cad`. The synced source passed 78 hook checks and 152 sessions. [Release checks](https://github.com/acastro2/setup/actions/runs/53117452946).
 
 Next:
-1. Check the final candidate with a fresh verifier and compare replay results.
-2. Request separate harness approval. Check both installed clients without a global reload.
+1. Let the [test policy](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2) approval finish. A new request would cancel it.
+2. Request separate approval for `3c5e20f`. Check both installed clients without a global reload.
 
 ## Private terminal reports
 
