@@ -21,13 +21,13 @@ flowchart LR
   H["harness: own lock and build"] --> HC["harness candidate"]
 ```
 
-- Current state: `apps/setup/main.ts` and `apps/kb/main.ts` are the compiled entry points. `mise run build` (it runs `bun run build`) builds host-native `dist/setup` and `dist/kb` with Bun 1.5.0 pinned in `mise.toml` and `mise.lock` (macOS arm64 and Linux x64). Setup logic stays in `cli/` and kb logic stays in standalone `kb/src/`. `harness/` keeps its own lock, build, and checks. `cli/bun.lock` and `harness/bun.lock` stay independent; the root build has no dependencies, so add none without a real need.
+- Current state: `apps/setup/main.ts` and `apps/kb/main.ts` are the compiled entry points. `mise run build` (it runs `bun run build`) builds host-native `dist/setup` and `dist/kb` with Bun 1.5.0 pinned in `mise.toml` and `mise.lock` (macOS arm64 and Linux x64). Setup logic stays in `cli/` and kb logic stays in standalone `kb/src/`. `harness/` keeps its own lock, build, and checks. `cli/bun.lock` and `harness/bun.lock` stay independent; the root build has no dependencies, so add none without a real need. `apps/skills` locks `yaml` 2.9.1 for YAML 1.1 frontmatter in `apps/skills/bun.lock`; run `bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` from the repo root once per checkout and after lock changes before the local skill check, the direct CLI, the graph check, or pre-commit. Root, `cli`, and `harness` dependencies do not change.
 - Local task scope: `mise run build` builds the two binaries. `mise run check` runs the fast local checks in `mise-tasks/check` (compiled checks first, then config audit, CLI typecheck, shell syntax, harness check, lint, and format). Neither installs anything on a host.
 - Compiled checks: `./mise-tasks/check compiled` (also `mise run check compiled`, and CI) runs `bun run build` once, then this checkout's `./dist/setup leak-check`, `./dist/setup lang-check`, and `./dist/kb root --root /example`, which must print exactly `/example`. `leak-check` and `lang-check` alone rebuild first; other single steps do not build.
 - Tests: `mise run test` runs `mise-tasks/test`, which sets `SETUP_TEST_SCOPE=repo` and runs the one happy-path E2E `harness/tests/setup.test.ts`. CI's `harness` job runs it once.
   - Full repo path: isolated harness requests, compiled `setup apply` to an isolated temporary home, client and skill links, and `kb import` of `Evidence`.
   - Harness-only path: a bare `bun test` in `harness/` with `SETUP_TEST_SCOPE` unset runs only the isolated harness requests step, because the installed harness archive holds only `harness/`.
-  - The test checks one success path only and does not check failure or safety cases. `scripts/check.sh` keeps only the skills build and skillcheck rules.
+  - The test checks one success path only and does not check failure or safety cases. `bun apps/skills/main.ts check` keeps only the skills build and skillcheck rules.
 - Target layout: `apps/setup/`, `apps/den/`, `apps/kb/`, and `apps/skills/` own first-party applications. `packages/` holds code only when two or more apps really share it. `harness/` stays a separate build. Delete old surfaces instead of keeping two copies.
 - Build limits: binaries are native to the host, embed the Bun runtime, are large, and are not cross-compiled. Both disable ambient dotenv and bunfig autoloading. Rebuild after source or config changes. `dist/` is ignored build output and is never committed or installed on a host. A failed build leaves the legacy entry points active.
 - Checkout: keep the binary in `dist/` and link to it rather than copying it. `apply` and `doctor` take `--repo <dir>`. `sync`, `leak-check`, and `lang-check` take positional paths. The two checks prefer the current Git repo when you omit the path.
@@ -45,7 +45,7 @@ Build one binary per command family, not one per helper. The first column is the
 | `kb root`, `kb import`, `kb push`, `kb pull`, `kb status` | `kb/src/cli.ts`, `kb/bin/kb` | `apps/kb` over standalone `kb/src/` |
 | `den up`, `den doctor`, `den apply` | `bootstrap/` | `apps/den` |
 | `harness` and its hook, queue, and MCP commands | `harness/` | independent `harness/` build |
-| `skills build`, `skills check`, `skills scan` | `scripts/skills_build.ts`, `scripts/check.sh`, `cli/skill-scan.ts` | `apps/skills` |
+| `skills build`, `skills check`, `skills scan` | `scripts/skills_build.ts`, `apps/skills/main.ts` (`check`), `cli/skill-scan.ts` | `apps/skills` |
 
 ## Why this shape
 

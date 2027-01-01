@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Finding } from "./model";
-import { pyCmp, splitLines, type SkillText } from "./text";
+import { Timestamp, negativeZero, parseFrontmatterYaml } from "../../apps/skills/frontmatter";
+import { pyCmp, resolvePath, splitLines, type SkillText } from "./text";
 
 const NAME_MAX_LENGTH = 64;
 const DESCRIPTION_MAX_LENGTH = 1024;
@@ -25,6 +26,15 @@ function pyRepr(value: unknown): string {
     if (value === true) return "True";
     if (value === false) return "False";
     if (value === null || value === undefined) return "None";
+    if (value === negativeZero) return "-0.0";
+    if (value instanceof Timestamp) return value.repr;
+    // YAML integers are bigint, so a JS number here represents a Python float.
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) return Number.isNaN(value) ? "nan" : value < 0 ? "-inf" : "inf";
+      if (Math.abs(value) >= 1e16 || (value !== 0 && Math.abs(value) < 1e-4))
+        return value.toExponential().replace(/e([+-])(\d)$/, "e$10$2");
+      if (Number.isInteger(value)) return `${value}.0`;
+    }
     return String(value);
   }
   const quote = value.includes("'") && !value.includes('"') ? '"' : "'";
@@ -101,144 +111,6 @@ function getCloseMatch(word: string, possibilities: readonly string[], cutoff = 
   return best;
 }
 
-// --- YAML 1.1 compatibility wrapper over Bun.YAML.parse -----------------------
-
-const BOOL_TRUE = /^(?:yes|Yes|YES|true|True|TRUE|on|On|ON)$/;
-const BOOL_FALSE = /^(?:no|No|NO|false|False|FALSE|off|Off|OFF)$/;
-const YAML_NULL = /^(?:null|Null|NULL|~)$/;
-const YAML_DATE = /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-const YAML_OCT_0O = /^[-+]?0[oO][0-7]+$/;
-const YAML_BAD_OCT = /^[-+]?0[0-7]*[89]\d*$/;
-const YAML_OCT = /^([-+]?)0([0-7]+)$/;
-const YAML_BIN = /^([-+]?)0b([01_]+)$/;
-const YAML_HEX = /^([-+]?)0x([0-9a-fA-F_]+)$/;
-const YAML_SEXA = /^([-+]?)(\d+(?::[0-5]?\d)+)$/;
-const BLOCK_HEADER = /^[|>][+-]?\d*$|^[|>]\d*[+-]?$/;
-const TOP_KV = /^([A-Za-z0-9_.-]+|"[^"]*"|'[^']*')[ \t]*:(?:[ \t]+(.*)|[ \t]*)$/;
-
-function stripYamlComment(raw: string): string {
-  let quote: string | null = null;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (quote) {
-      if (quote === '"' && ch === "\\") i++;
-      else if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === "#" && (i === 0 || raw[i - 1] === " " || raw[i - 1] === "\t")) {
-      return raw.slice(0, i).trimEnd();
-    }
-  }
-  return raw.trimEnd();
-}
-
-function hasUnquotedTab(line: string): boolean {
-  let quote: string | null = null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quote) {
-      if (quote === '"' && ch === "\\") i++;
-      else if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === "#" && (i === 0 || line[i - 1] === " " || line[i - 1] === "\t")) {
-      return false;
-    } else if (ch === "\t") {
-      return true;
-    }
-  }
-  return false;
-}
-
-function parsePlainScalar11(raw: string): { override: boolean; value: unknown } {
-  if (BOOL_TRUE.test(raw)) return { override: true, value: true };
-  if (BOOL_FALSE.test(raw)) return { override: true, value: false };
-  if (YAML_NULL.test(raw)) return { override: true, value: null };
-  if (YAML_DATE.test(raw)) return { override: true, value: new Date(raw) };
-  if (YAML_OCT_0O.test(raw) || YAML_BAD_OCT.test(raw)) return { override: true, value: raw };
-  let m = YAML_OCT.exec(raw);
-  if (m) return { override: true, value: (m[1] === "-" ? -1 : 1) * parseInt(m[2], 8) };
-  m = YAML_BIN.exec(raw);
-  if (m) return { override: true, value: (m[1] === "-" ? -1 : 1) * parseInt(m[2].replaceAll("_", ""), 2) };
-  m = YAML_HEX.exec(raw);
-  if (m) return { override: true, value: (m[1] === "-" ? -1 : 1) * parseInt(m[2].replaceAll("_", ""), 16) };
-  m = YAML_SEXA.exec(raw);
-  if (m) {
-    const n = m[2].split(":").reduce((acc, part) => acc * 60 + Number(part), 0);
-    return { override: true, value: m[1] === "-" ? -n : n };
-  }
-  return { override: false, value: raw };
-}
-
-function parseFrontmatterYaml(raw: string): { data: unknown; keyReprs: Map<string, string> } {
-  const lines = splitLines(raw);
-  let blockIndent: number | null = null;
-  let afterDocEnd = false;
-  const scalarOverrides = new Map<string, unknown>();
-  const keyReprs = new Map<string, string>();
-
-  for (const line of lines) {
-    if (blockIndent !== null) {
-      const trimmed = line.trimStart();
-      const indent = line.length - trimmed.length;
-      if (trimmed === "" || indent > blockIndent) continue;
-      blockIndent = null;
-    }
-    if (/^---(?:[ \t]|$)/.test(line)) {
-      throw new Error("expected a single document in the stream");
-    }
-    if (afterDocEnd && line.trim() !== "" && !line.trimStart().startsWith("#")) {
-      throw new Error("expected '<document start>', but found '<block mapping start>'");
-    }
-    if (/^\.\.\.(?:[ \t]|$)/.test(line)) {
-      afterDocEnd = true;
-      continue;
-    }
-    if (hasUnquotedTab(line)) {
-      throw new Error("while scanning for the next token");
-    }
-    const trimmed = line.trimStart();
-    const indent = line.length - trimmed.length;
-    if (trimmed === "" || trimmed.startsWith("#")) continue;
-    const anyKv = /^(?:[A-Za-z0-9_.-]+|"[^"]*"|'[^']*')[ \t]*:[ \t]+(.*)$/.exec(trimmed);
-    if (anyKv && BLOCK_HEADER.test(stripYamlComment(anyKv[1]))) {
-      blockIndent = indent;
-    }
-    const m = TOP_KV.exec(line);
-    if (!m) continue;
-    const rawKey = m[1];
-    const unquotedKey = !(rawKey.startsWith('"') || rawKey.startsWith("'"));
-    const key = unquotedKey ? rawKey : rawKey.slice(1, -1);
-    if (unquotedKey) {
-      const ks = parsePlainScalar11(rawKey);
-      if (ks.override && typeof ks.value !== "string") keyReprs.set(key, pyRepr(ks.value));
-      else if (/^[-+]?\d+$/.test(rawKey)) keyReprs.set(key, String(Number(rawKey)));
-    }
-    const rhs = stripYamlComment(m[2] ?? "");
-    if (BLOCK_HEADER.test(rhs)) {
-      blockIndent = 0;
-      continue;
-    }
-    if (rhs === "") continue;
-    if (rhs.startsWith('"') || rhs.startsWith("'") || rhs.startsWith("[") || rhs.startsWith("{")) {
-      scalarOverrides.delete(key);
-      continue;
-    }
-    const norm = parsePlainScalar11(rhs);
-    if (norm.override) scalarOverrides.set(key, norm.value);
-    else scalarOverrides.delete(key);
-  }
-
-  const parsed: unknown = Bun.YAML.parse(raw);
-  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-    const obj = parsed as Record<string, unknown>;
-    for (const [k, v] of scalarOverrides) {
-      if (Object.hasOwn(obj, k)) obj[k] = v;
-    }
-  }
-  return { data: parsed, keyReprs };
-}
-
 // --- frontmatter ---------------------------------------------------------------
 
 export function checkFrontmatter(ctx: SkillText): Finding[] {
@@ -249,33 +121,39 @@ export function checkFrontmatter(ctx: SkillText): Finding[] {
   if (!match) return [found(ctx, "frontmatter", "SKILL.md", 1, "missing or malformed frontmatter")];
 
   let parsed: unknown;
-  let keyReprs: Map<string, string>;
   try {
-    ({ data: parsed, keyReprs } = parseFrontmatterYaml(match[1]));
+    parsed = parseFrontmatterYaml(match[1]);
   } catch (error) {
     const detail = splitLines(error instanceof Error ? error.message : String(error))[0] ?? "";
     return [found(ctx, "frontmatter", "SKILL.md", 1, `invalid YAML: ${detail}`)];
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (!(parsed instanceof Map)) {
     return [found(ctx, "frontmatter", "SKILL.md", 1, "frontmatter must be a mapping")];
   }
 
-  const fm = parsed as Record<string, unknown>;
+  const fm = parsed as Map<unknown, unknown>;
   const out: Finding[] = [];
-  const keyStr = (k: string) => keyReprs.get(k) ?? k;
-  const seenKeys = new Set<string>();
-  for (const key of Object.keys(fm).sort((a, b) => pyCmp(keyStr(a), keyStr(b)))) {
-    const shown = keyReprs.get(key) ?? pyRepr(key);
-    if (seenKeys.has(shown)) continue;
-    seenKeys.add(shown);
-    if (ALLOWED_KEYS.has(key)) continue;
+  const keyStr = (k: unknown) => k instanceof Timestamp ? k.sortKey : typeof k === "string" ? k : pyRepr(k);
+  // Retain the first equivalent key in this mapping, never a value from metadata.
+  const keys = new Map<unknown, unknown>();
+  for (const key of fm.keys()) {
+    let id = key;
+    if (key instanceof Timestamp) id = `timestamp:${key.id}`;
+    else if (typeof key === "string") id = `string:${key}`;
+    else if (key === negativeZero) id = 0n;
+    else if (typeof key === "boolean" || (typeof key === "number" && Number.isInteger(key))) id = BigInt(key);
+    if (!keys.has(id)) keys.set(id, key);
+  }
+  for (const key of [...keys.values()].sort((a, b) => pyCmp(keyStr(a), keyStr(b)))) {
+    if (typeof key === "string" && ALLOWED_KEYS.has(key)) continue;
+    const shown = pyRepr(key);
     const close = getCloseMatch(keyStr(key), ALLOWED_KEYS_SORTED);
     const hint = close ? `, did you mean ${pyRepr(close)}?` : "";
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, `unknown frontmatter key ${shown}${hint}`));
   }
 
-  const name = fm["name"];
-  const description = fm["description"];
+  const name = fm.get("name");
+  const description = fm.get("description");
   if (typeof name !== "string" || !name.trim()) {
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, "name must be a non-empty string"));
   } else if (name !== ctx.skill) {
@@ -292,7 +170,7 @@ export function checkFrontmatter(ctx: SkillText): Finding[] {
     out.push(found(ctx, "frontmatter", "SKILL.md", 3, `description is ${Array.from(description).length} characters, the maximum is ${DESCRIPTION_MAX_LENGTH}`));
   }
 
-  if (Object.hasOwn(fm, "disable-model-invocation") && typeof fm["disable-model-invocation"] !== "boolean") {
+  if (fm.has("disable-model-invocation") && typeof fm.get("disable-model-invocation") !== "boolean") {
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, "disable-model-invocation must be true or false without quotes"));
   }
   return out;
@@ -347,13 +225,13 @@ export function checkLinks(ctx: SkillText): Finding[] {
         const hashIdx = target.indexOf("#");
         const pathPart = hashIdx === -1 ? target : target.slice(0, hashIdx);
         const fragment = hashIdx === -1 ? "" : target.slice(hashIdx + 1);
-        const resolved = pathPart ? path.resolve(base, pathPart) : path.resolve(filePath);
+        const resolved = pathPart ? resolvePath(pathPart, base) : resolvePath(filePath);
         if (pathPart && !existsSync(resolved)) {
           out.push(found(ctx, "links", name, lineno, `link target does not exist: ${target}`));
           continue;
         }
         if (fragment && path.extname(resolved) === ".md" && existsSync(resolved)) {
-          const targetText = readFileSync(resolved, "utf-8");
+          const targetText = readFileSync(resolved, "utf-8").replace(/\r\n?/g, "\n");
           const anchors = new Set(headings(targetText).map(anchor));
           for (const a of targetText.matchAll(/<a\s+(?:id|name)="([^"]+)"/gu)) anchors.add(a[1]);
           if (!anchors.has(fragment)) {
@@ -370,8 +248,8 @@ const PATH_SPAN = /^(?:\.\/|\.\.\/|[a-z0-9][\p{L}\p{N}_.-]*\/)[\p{L}\p{N}_./%-]*
 
 function resolveBases(ctx: SkillText): Array<[string, string]> {
   return ctx.policy.pathBases.map((base) => {
-    const expanded = base === "~" ? os.homedir() : base.startsWith("~/") ? path.join(os.homedir(), base.slice(2)) : base;
-    return [base, path.resolve(ctx.skillDir, expanded)];
+    const expanded = base === "~" || base.startsWith("~/") ? os.homedir() + base.slice(1) : base;
+    return [base, resolvePath(expanded, ctx.skillDir)];
   });
 }
 
@@ -389,13 +267,9 @@ export function checkRepoPaths(ctx: SkillText): Finding[] {
       for (const match of line.matchAll(/`([^`]+)`/g)) {
         const span = match[1].trim();
         if (/[<>~$* ]/.test(span) || !PATH_SPAN.test(span) || ctx.policy.externalPaths.has(span)) continue;
-        const candidates = [
-          path.join(baseDir, span),
-          path.join(ctx.skillDir, span),
-          path.join(ctx.root, span),
-          ...bases.map(([, p]) => path.join(p, span)),
-        ];
-        if (!candidates.some((c) => existsSync(c))) {
+        // Check the literal path: a missing component before ".." must still fail.
+        const dirs = [baseDir, ctx.skillDir, ctx.root, ...bases.map(([, p]) => p)];
+        if (!dirs.some((dir) => existsSync(dir + path.sep + span))) {
           out.push(found(ctx, "repo-paths", name, lineno, `backticked path does not resolve: ${span}`));
         }
       }

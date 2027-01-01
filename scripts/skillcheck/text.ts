@@ -1,9 +1,46 @@
 /** The text bundle every rule reads. */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { Policy } from "./policy";
 
-const UTF8_REPLACE = new TextDecoder("utf-8", { fatal: false });
+// ignoreBOM keeps a leading BOM in the text, like Python's utf-8 decode.
+const UTF8_REPLACE = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
+
+/** Resolve symlinks like Python's Path.resolve(); missing paths resolve as far as they exist. */
+export function resolvePath(target: string, directory = process.cwd()): string {
+  // Let the filesystem follow links before interpreting a subsequent "..".
+  const abs = path.isAbsolute(target) ? target : directory + path.sep + target;
+  try {
+    return realpathSync.native(abs);
+  } catch {
+    // A dangling link still determines the skill name and where ".." leads.
+    const active = new Set<string>();
+    function walk(base: string, input: string): string {
+      if (path.isAbsolute(input)) base = path.parse(input).root;
+      for (const part of input.split(path.sep)) {
+        if (!part || part === ".") continue;
+        if (part === "..") {
+          base = path.dirname(base);
+          continue;
+        }
+        const candidate = path.join(base, part);
+        let link: string;
+        try {
+          link = readlinkSync(candidate);
+        } catch {
+          base = candidate;
+          continue;
+        }
+        if (active.has(candidate)) throw new Error(`Symlink loop from '${candidate}'`);
+        active.add(candidate);
+        base = walk(base, link);
+        active.delete(candidate);
+      }
+      return base;
+    }
+    return walk("", abs);
+  }
+}
 
 /** Match Python's `str.splitlines()` separators and trailing-newline handling. */
 export function splitLines(text: string): string[] {
@@ -109,12 +146,12 @@ export class SkillText {
 }
 
 export function loadSkill(skillDir: string, root: string): SkillText {
-  const resolvedDir = path.resolve(skillDir);
+  const resolvedDir = resolvePath(skillDir);
   const name = path.basename(resolvedDir);
   const ctx = new SkillText(
     name,
     resolvedDir,
-    path.resolve(root),
+    resolvePath(root),
     Policy.forSkill(name),
   );
   const skillMd = path.join(resolvedDir, "SKILL.md");

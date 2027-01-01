@@ -36,7 +36,7 @@ Do not spend review comments on checks that CI or local tooling already enforces
 - Formatting, indentation, and trailing whitespace.
 - Lint or type errors caught by CI jobs.
 - Import sorting and unused-variable warnings.
-- Skill graph validation (`PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`).
+- Skill graph validation (`bun scripts/skillcheck/cli.ts`).
 - Test execution results already reported by CI.
 
 ## 3-nit cap

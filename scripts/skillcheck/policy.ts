@@ -21,7 +21,7 @@ export class Policy {
   }
 
   static forSkill(name: string): Policy {
-    return POLICY[name] ?? EMPTY_POLICY;
+    return Object.hasOwn(POLICY, name) ? POLICY[name] : EMPTY_POLICY;
   }
 
   /** True for a file we copy but never edit, so restyling it is wasted work. */

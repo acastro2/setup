@@ -23,6 +23,8 @@ flowchart LR
 | `mise.toml`, `mise.lock` | Bun 1.5.0 pin and locked downloads for macOS arm64 and Linux x64; `mise run build` runs the root build, and `mise run check` and `mise run test` run the tasks in `mise-tasks/` |
 | `apps/setup/main.ts` | Entry point for compiled `dist/setup` (bundles `cli/setup.ts`) |
 | `apps/kb/main.ts` | Entry point for compiled `dist/kb` (bundles the standalone `kb/src/cli.ts`) |
+| `apps/skills/main.ts` | Entry point for the skills check: `bun apps/skills/main.ts check` builds upstream-backed skills, then runs skillcheck, and prints `PASS: 2 step(s)` |
+| `apps/skills/package.json`, `apps/skills/bun.lock` | Lock `yaml` 2.9.1 for YAML 1.1 frontmatter inside `apps/skills`; root, `cli`, and `harness` dependencies do not change |
 | `scripts/build.ts` | Host-native Bun compile of `dist/setup` and `dist/kb` with ambient dotenv and bunfig autoload off; `dist/` is ignored |
 | `cli/setup.ts` | Unified Bun + TypeScript setup CLI (`sync`, `apply`, `doctor`, `leak-check`, `lang-check`) |
 | `cli/skill-scan.ts` | Offline `cisco-ai-skill-scanner==2.3.2` gate for `skills/`; fails only on new HIGH/CRITICAL findings absent from `scripts/skill-scan-baseline.txt` |
@@ -90,7 +92,7 @@ Work hosts apply `profiles/work/`; home Mac skips it.
 All real secrets (API keys, passwords, tokens, cookies) stay in 1Password `den.json` and render locally to `.secrets/<KEY>`.
 `bun cli/setup.ts leak-check` scans all tracked files, including `harness/eval-fixtures/*` and `harness/tests/*`, for expanded secret patterns (`gh[posur]_`, `github_pat_`, `AKIA`, `sk-ant-`, `sk-proj-`, `sk-`, `xox[baprs]-`, `AIza`, JWTs, `ATATT`, `ops_eyJ`, private key headers), forbidden tracked paths (`.env`, `*.pem`, `*.key`, `*.p12`, `.credentials.json`, `id_rsa*`, `id_ed25519*`, `.secrets/`, `service.json`, `cookies.json`), real AWS account IDs/ARNs, private IPv4 ranges, and internal colleague emails.
 CI (`.github/workflows/checks.yml`) also runs a pinned `gitleaks` full-history scan with `.gitleaks.toml` on every push and pull request.
-CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (compiled setup and kb checks via `./mise-tasks/check compiled`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, and `../mise-tasks/test` once), `skills` (`./scripts/check.sh`, with submodules; it builds upstream-backed skills, runs skillcheck, and prints `PASS:`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
+CI (`.github/workflows/checks.yml`) runs 4 parallel jobs on every push to `main` and every pull request: `checks` (compiled setup and kb checks via `./mise-tasks/check compiled`, config audit via `cli/config-audit.ts`, Bun CLI typecheck, SHA-256-verified `gitleaks` full-history scan, `bash -n`, `shellcheck`, `zsh -n` on `bootstrap/home/`, SHA-256-verified `arbitre`), `harness` (Bun 1.5.0 install, check, lint, fmt, and `../mise-tasks/test` once), `skills` (`bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` before the check, with submodules; `bun apps/skills/main.ts check` builds upstream-backed skills, runs skillcheck, and prints `PASS: 2 step(s)`), and `skill-scan` (`bun scripts/skills_build.ts && bun cli/skill-scan.ts`, with submodules). CI calls `mise-tasks/check` and `mise-tasks/test` for the steps they share; run `mise run check` and `mise run test` locally. Every action is pinned to a 40-char commit SHA with `step-security/harden-runner` (`egress-policy: audit`) as the first step of each job.
 See `docs/CONTRACT.md` for the full contract and schema.
 
 ## Build binaries
@@ -110,7 +112,7 @@ This repo keeps one happy-path test, `harness/tests/setup.test.ts`, and no other
 - Full repo path: run `mise run test`. It runs `mise-tasks/test`, which sets `SETUP_TEST_SCOPE=repo` and runs the test through isolated harness requests, compiled `setup apply` to an isolated temporary home, client and skill links, and `kb import` of `Evidence`. CI's `harness` job runs it once.
 - Harness-only path: run `bun test` in `harness/`. With `SETUP_TEST_SCOPE` unset, it runs only the isolated harness requests step, because the installed harness archive contains only `harness/`.
 
-The test is one success path. It does not check failure or safety cases. `scripts/check.sh` retains only the skills build and skillcheck rules.
+The test is one success path. It does not check failure or safety cases. `bun apps/skills/main.ts check` keeps only the skills build and skillcheck rules. Run `bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` from the repo root once per checkout, and after `apps/skills/bun.lock` changes, before the local skill check, the direct CLI, the graph check, or pre-commit. `apps/skills` locks `yaml` 2.9.1 for YAML 1.1 frontmatter inside the app; root, `cli`, and `harness` dependencies do not change.
 
 ## Quick commands
 
@@ -134,7 +136,9 @@ The test is one success path. It does not check failure or safety cases. `script
 | Check macOS defaults drift | `mise bootstrap macos defaults status` |
 | Audit GitHub Actions workflows | `mise x github:jdx/arbitre@3.1.0 -- arbitre --no-online` |
 | Build upstream-backed skills | `bun scripts/skills_build.ts` |
-| Run all skill checks (the CI command) | `./scripts/check.sh` |
+| Install skill-check dependencies (once per checkout, and after `apps/skills/bun.lock` changes) | `bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` |
+| Run all skill checks (the CI command) | `bun apps/skills/main.ts check` (after the install; builds upstream-backed skills, then runs skillcheck; prints `PASS: 2 step(s)`) |
+| Run skillcheck directly (pre-commit rule, targets, `--list-rules`) | `bun scripts/skillcheck/cli.ts [<skill-dir>...]` (after the install; build skills first for upstream-backed skills) |
 | Run root pre-commit | `pre-commit run --all-files` |
 | Lint shell scripts | `shellcheck bin/* scripts/*.sh` |
 

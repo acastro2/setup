@@ -15,7 +15,7 @@ import {
   checkToolPaths,
   checkWeakModals,
 } from "./rules";
-import { loadSkill, pyCmp, splitLines } from "./text";
+import { loadSkill, pyCmp, resolvePath, splitLines } from "./text";
 
 export const RULES: readonly Rule[] = [
   { id: "frontmatter", check: checkFrontmatter, why: "the host reads this before it loads the skill" },
@@ -36,7 +36,7 @@ export function checkSkill(
   extraRules: readonly Rule[] = [],
   policy?: Policy,
 ): Finding[] {
-  const resolved = path.resolve(skillDir);
+  const resolved = resolvePath(skillDir);
   const ctx = loadSkill(resolved, root ?? path.dirname(resolved));
   if (policy !== undefined) ctx.policy = policy;
   const findings: Finding[] = [];
@@ -60,7 +60,7 @@ function ignoredDirs(root: string, dirs: string[]): Set<string> {
 }
 
 export function discoverSkills(root: string): string[] {
-  const resolved = path.resolve(root);
+  const resolved = resolvePath(root);
   const found: string[] = [];
   for (const entry of readdirSync(resolved, { withFileTypes: true })) {
     const candidate = path.join(resolved, entry.name, "SKILL.md");

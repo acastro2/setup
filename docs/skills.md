@@ -98,20 +98,20 @@ More skills here derive from public sources than the upstream dependencies above
 | [exa-labs/agent-skills](https://github.com/exa-labs/agent-skills), [exa-labs/exa-mcp-server](https://github.com/exa-labs/exa-mcp-server) and [upstash/context7](https://github.com/upstash/context7) | `research` | MIT | exa `0b6a56f` (checked 2026-12-15; latest release v2026.12.10-0b6a56f), context7 `703318e` (copied 2026-12-15); exa-mcp-server `bbe98d3` (checked 2026-12-15) | The router on top is Alex's; the bundled references adapt Exa's `exa-search` and `exa-contents`; `references/context7.md` adapts Context7's `context7-cli` skill (upstream replaced `find-docs`) and keeps the non-interactive `npx --yes ctx7@latest` rule. Three sections of `references/exa-agent.md` (run plan, agent-or-script, coverage check) adapt the `exa-agent` skill from exa-mcp-server, the source of the official `exa@claude-plugins-official` plugin; its 3-line `search` skill is not taken. exa-mcp-server changed only the exa-agent frontmatter name after the old pin. One section comes from mattpocock/skills `research`, credited in the file |
 | [openclaw/Peekaboo](https://github.com/openclaw/Peekaboo) | `peekaboo` | MIT | v4.9.12 `80110f0` (submodule `skills/_upstream/peekaboo`, copied 2026-12-15) | Upstream-steering patch for the description suffix, the speed-router section and `PB` default; `skills/upstream-steering/peekaboo/add/` adds `PROVENANCE.md` and `scripts/pb-route`; see `peekaboo/PROVENANCE.md`. Installed CLI matches 4.9.12; Dependabot ignores this pin |
 | [tt-a1i/archify](https://github.com/tt-a1i/archify) | `archify` | Apache-2.0 (release zip; `LICENSE-MIT` preserves the historical MIT grants) | Release tag `v3.3.5` (`9045d28`; submodule `skills/_upstream/archify`, copied 2026-12-15; release zip SHA-256 `9bd02384…`) | Manifest `exclude` globs leave out 160 upstream files (tests, code-analysis build scripts, `package-lock.json`, brand-mark generators). Upstream-steering patch keeps the anatomy exclusion in the description, the example title "Incident Handling Runbook", and the trimmed `package.json`. Itself based on Cocoon-AI/architecture-diagram-generator (MIT) |
-| [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `security-audit` | MIT | `8304034` (copied 2026-12-15) | Submodule `skills/_upstream/security-audit-skill`; steering limits test recommendations to `coding` part 3 and overrides `DELEGATION.md` and `delegate/run-agents.cjs` for OpenCode 2.x support. `scripts/skillcheck/policy.py` marks `SKILL.md` upstream and lists `containers/README.md` as an external path in the upstream repo |
+| [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `security-audit` | MIT | `8304034` (copied 2026-12-15) | Submodule `skills/_upstream/security-audit-skill`; steering limits test recommendations to `coding` part 3 and overrides `DELEGATION.md` and `delegate/run-agents.cjs` for OpenCode 2.x support. `scripts/skillcheck/policy.ts` marks `SKILL.md` upstream and lists `containers/README.md` as an external path in the upstream repo |
 | [uditgoenka/autoresearch](https://github.com/uditgoenka/autoresearch) | `research` (`scripts/`) | MIT | Trim of v2.3.0; screen-cmd from `66b3d57`, copied 2026-11-13; v2.3.01 checked 2026-12-15 | Not karpathy/autoresearch: this is Udit Goenka's generalisation of that concept. Local copy trims 14 commands to 2 and ships only `screen-cmd`; its `screen-cmd` comes from the bypass fix `66b3d57`. The v2.3.01 orchestrator fix is in code intentionally cut, so shipped `screen-cmd` is unchanged |
 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `coding` (`references/web-interface.md`) | MIT | `web-design-guidelines` at `1a2c79d`, folded in 2026-11-18 | Was the standalone `web-design-guidelines` skill, copied 2026-11-17; rewritten as a coding reference on 2026-11-18. It fetches its rules live from vercel-labs/web-interface-guidelines `command.md` on every run, so the rules are not pinned |
 | [caldoai/skills](https://github.com/caldoai/skills) | `testing` (`references/prune-tests.md`) | MIT | `026b1b3`, copied 2026-11-18 | Byte-identical to upstream `skills/prune-tests/SKILL.md`, frontmatter included. `testing/SKILL.md` uses it as a checklist after `coding` part 3, within task scope. Not in `upstream_audit.py`: the audit compares whole folders, and this is one file inside `testing` |
 | [caldoai/skills](https://github.com/caldoai/skills) | `untangle-codebase` | MIT | `d5b68da`, copied 2026-12-01 | Submodule `skills/_upstream/caldoai-skills`; steering limits test pruning to the task scope and `coding` part 3. `disable-model-invocation: true` is kept, so it runs only when called by name |
-| [heydamir/unslop](https://github.com/heydamir/unslop) | `unslop` | CC BY 4.0 | `896748a` (submodule `skills/_upstream/unslop`, copied 2026-12-15) | By Damir Sokolovsky, credit kept in the skill. Upstream-steering patch keeps the anatomy routing in `references/visuals.md`; `add/LICENSE` carries the local license file, and `exclude` leaves out `agents/openai.yaml`. Includes `references/cjk.md` and `references/rtl.md`; both are in `scripts/skillcheck/policy.py` standalone so the shared credit line is allowed |
+| [heydamir/unslop](https://github.com/heydamir/unslop) | `unslop` | CC BY 4.0 | `896748a` (submodule `skills/_upstream/unslop`, copied 2026-12-15) | By Damir Sokolovsky, credit kept in the skill. Upstream-steering patch keeps the anatomy routing in `references/visuals.md`; `add/LICENSE` carries the local license file, and `exclude` leaves out `agents/openai.yaml`. Includes `references/cjk.md` and `references/rtl.md`; both are in `scripts/skillcheck/policy.ts` standalone so the shared credit line is allowed |
 | [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | `anatomy` | MIT | `1482e84` (submodule `skills/_upstream/anatomy`, copied 2026-11-17) | Picked over isoscene in a camera bake-off on 2026-11-17: the camera azimuth is one parameter, and shading, occlusion and face text follow it. Manifest `exclude` globs leave out 24 upstream files: `.github/`, `evals/`, example PDFs and test fixture images. Local upstream steering connects the figure to `visual-design`. isoscene (cintelis, no license) was retired the same day and moved out of the repo |
 | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | `visual-design` (`scenes/assets/glyphs.json` only) | ISC | `lucide-static` 0.460.0, extracted 2026-12-02 | 81 icons kept as inner SVG markup for tile tops. License text in `scenes/assets/LUCIDE-LICENSE.txt`. The rest of the skill is Alex's own work |
-| [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) | `cad`, `fea` | MIT | `5ee29e3` (Release 0.11.30), copied 2026-12-15 | Submodule `skills/_upstream/text-to-cad`; `fea` is byte-identical to upstream, and `skills/upstream-steering/cad/patch/0001-local-edits.patch` routes load and stress work to `fea` and allows `robot-simulation` only when that skill is available, never install it. They teach the `cad` CLI (build123d models, DFM, interference, FEA); keep the pin equal to the installed `cad` version: the Mac `cad` CLI must move to 0.11.30. `scripts/skillcheck/policy.py` marks both as upstream and lists the three example project paths in `cad` as external |
+| [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) | `cad`, `fea` | MIT | `5ee29e3` (Release 0.11.30), copied 2026-12-15 | Submodule `skills/_upstream/text-to-cad`; `fea` is byte-identical to upstream, and `skills/upstream-steering/cad/patch/0001-local-edits.patch` routes load and stress work to `fea` and allows `robot-simulation` only when that skill is available, never install it. They teach the `cad` CLI (build123d models, DFM, interference, FEA); keep the pin equal to the installed `cad` version: the Mac `cad` CLI must move to 0.11.30. `scripts/skillcheck/policy.ts` marks both as upstream and lists the three example project paths in `cad` as external |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | Apache-2.0 | Engine `0.1.53` (tag `engine-v0.1.53` `34c5628`; submodule `skills/_upstream/impeccable`, copied 2026-12-15) | Steering routes automated tests in `reference/harden.md` to `coding` part 3. The security patches to `scripts/live-browser.js` (component preview HTML sanitization and hashed `sessionStorage` session tag) are in `skills/upstream-steering/impeccable/add/PROVENANCE.md`; see `impeccable/PROVENANCE.md` |
 
 Everything else in this repo is Alex's own work: `3d-modeling`, `archeologist`, `browser-control`, `diagrams`, `lucide-icons`, `procedures`, `project-management`, `testing`, `visual-design`, `writing`. `lucide-icons` is guidance only and copies no glyphs; the 81 Lucide glyphs stay in `visual-design` (`scenes/assets/glyphs.json`). The former `handoff` skill is retired: the harness injects concise repo handoff guidance for root sessions (see [harness](../harness/README.md)). The former `terminal-report` skill is retired: its three report rules now live in `clients/opencode/AGENTS.md` and `clients/claude/CLAUDE.md`. `testing` is built from a CI prompt Alex supplied as a screenshot on 2026-11-24, extended to CD on 2026-11-25, with its tool facts researched and cited in its references; the prompt's author is not recorded. Similarly, `testing` (`references/manual-test.md`) is original writing that adapts mechanics from six public MIT/Apache-2.0 QA and audit skills, credited in `testing/references/manual-test.md`.
 
-Two skills are neither copies nor Alex's own text. `rex` is a stub that `rex skill setup` writes, and its guide comes from the installed Rex CLI. `opencode-charts` is not in this checkout: it is a symlink into Alex's [acastro2/opencode-chart-tui](https://github.com/acastro2/opencode-chart-tui) repo, which is its source, and `scripts/skillcheck/policy.py` records the one external path it needs.
+Two skills are neither copies nor Alex's own text. `rex` is a stub that `rex skill setup` writes, and its guide comes from the installed Rex CLI. `opencode-charts` is not in this checkout: it is a symlink into Alex's [acastro2/opencode-chart-tui](https://github.com/acastro2/opencode-chart-tui) repo, which is its source, and `scripts/skillcheck/policy.ts` records the one external path it needs.
 
 Unverified candidates, recorded so they are not lost: `coding` shares one section with mattpocock/skills `tdd`, and `reviewer` shares its code layer with mattpocock/skills `code-review`; both matches are section-level only. `jev` shares distinctive guidance with typesafe-ai/skills but no verbatim text. The local sync tracks this table's sources and reports when an upstream moves ahead of the copy here.
 
@@ -122,7 +122,7 @@ Run `./bin/setup-apply` from the repo root after you add or remove a skill.
 
 ## Skill anatomy
 
-A skill is a folder with `SKILL.md` at its root. Several folders under `skills/` are not skills: `skills/upstream-steering/` holds local overlays, and `skills/_upstream/` holds pristine submodule sources. The linter, build and check tooling live in root `scripts/` (`scripts/skillcheck/`, `scripts/skills_build.ts`, `scripts/check.sh`). `skills/.build/` is generated and ignored. The built-skill manifest is root `upstreams.json`, not a file under `skills/`. Specs live in `docs/specs/`.
+A skill is a folder with `SKILL.md` at its root. Several folders under `skills/` are not skills: `skills/upstream-steering/` holds local overlays, and `skills/_upstream/` holds pristine submodule sources. The linter, build and check tooling live in `apps/skills/main.ts` and root `scripts/` (`scripts/skillcheck/`, `scripts/skills_build.ts`). `skills/.build/` is generated and ignored. The built-skill manifest is root `upstreams.json`, not a file under `skills/`. Specs live in `docs/specs/`.
 
 ```
 skills/
@@ -153,22 +153,38 @@ skill-name/
 
 Run these commands from the repo root:
 
+Required:
+
 ```bash
-pre-commit install            # once
-bun scripts/skills_build.ts   # build upstream-backed skills into skills/.build/
-uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py   # mandatory graph check
-pre-commit run --all-files    # root pre-commit, before every commit
+bun install --cwd apps/skills --frozen-lockfile --ignore-scripts   # once per checkout, and after apps/skills/bun.lock changes
+pre-commit install                    # once
+bun scripts/skills_build.ts           # build upstream-backed skills into skills/.build/
+bun scripts/validate_skill_graph.ts   # mandatory graph check
+pre-commit run --all-files            # root pre-commit, before every commit
 ```
 
-Locally, run the mandatory graph check above. CI separately calls `./scripts/check.sh` from the repo root; it builds upstream-backed skills, runs skillcheck, and prints `PASS:` on every pull request. The repo keeps one happy-path test, `mise run test`; it does not keep skill unit or integration test suites.
+Run the install from the repo root once per checkout, and after `apps/skills/bun.lock` changes, before the local check, the direct CLI, the graph check, or pre-commit. It installs `yaml` 2.9.1 for YAML 1.1 frontmatter inside `apps/skills`; root, `cli`, and `harness` dependencies do not change.
 
-`skillcheck` checks each skill's frontmatter, that the folder name matches `name`, and that relative links between skills resolve. The hook installs PyYAML in its own environment. To run `scripts/validate_skill_graph.py` (the same rules, same exit codes) by hand, use `uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`, or run the checker directly with `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`, because plain `python3` has no PyYAML.
+CI separately calls `bun apps/skills/main.ts check` from the repo root; the `skills` job installs the same way with `bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` before the two-step check. The check builds upstream-backed skills, then runs skillcheck, and prints `PASS: 2 step(s)` on every pull request. The same command builds and checks locally. The repo keeps one happy-path test, `mise run test`; it does not keep skill unit or integration test suites.
+
+`skillcheck` checks each skill's frontmatter, that the folder name matches `name`, and that relative links between skills resolve. The pre-commit hook runs `bun scripts/skillcheck/cli.ts`: every skill, or the skill paths you name. Optional direct invocations, after the install and `bun scripts/skills_build.ts`:
+
+```bash
+bun scripts/skillcheck/cli.ts                                # every skill
+bun scripts/skillcheck/cli.ts skills/prompting skills/coding   # named skills
+bun scripts/skillcheck/cli.ts --list-rules                   # rule ids and reasons
+```
+
+`bun scripts/validate_skill_graph.ts` runs the same rules with the graph output. This validation needs no PyYAML, Python, or uv.
 
 ## License
 
-Apache License 2.0. See [LICENSE.skills](../LICENSE.skills). That license applies only to `skills/` and these skill tooling files moved to root `scripts/`:
+Apache License 2.0. See [LICENSE.skills](../LICENSE.skills). That license applies only to `skills/` and these skill tooling files at the repo root:
 
-- `scripts/check.sh`
+- `apps/skills/bun.lock`
+- `apps/skills/frontmatter.ts`
+- `apps/skills/main.ts`
+- `apps/skills/package.json`
 - `scripts/link_claude_skills.sh`
 - `scripts/link_claude_skills.ts`
 - `scripts/run_triggers.py`
@@ -176,22 +192,13 @@ Apache License 2.0. See [LICENSE.skills](../LICENSE.skills). That license applie
 - `scripts/skills_build.ts`
 - `scripts/upstream_audit.py`
 - `scripts/upstream_audit.ts`
-- `scripts/validate_skill_graph.py`
 - `scripts/validate_skill_graph.ts`
-- `scripts/skillcheck/__init__.py`
-- `scripts/skillcheck/__main__.py`
-- `scripts/skillcheck/cli.py`
 - `scripts/skillcheck/cli.ts`
-- `scripts/skillcheck/core.py`
 - `scripts/skillcheck/core.ts`
 - `scripts/skillcheck/index.ts`
-- `scripts/skillcheck/model.py`
 - `scripts/skillcheck/model.ts`
-- `scripts/skillcheck/policy.py`
 - `scripts/skillcheck/policy.ts`
-- `scripts/skillcheck/rules.py`
 - `scripts/skillcheck/rules.ts`
-- `scripts/skillcheck/text.py`
 - `scripts/skillcheck/text.ts`
 
-It does not license the rest of this repo, including other files in `scripts/`.
+It does not license the rest of this repo, including other files in `scripts/`. The `yaml` 2.9.1 parser locked in `apps/skills` is third-party code and keeps its own license; this list does not relicense it.

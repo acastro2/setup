@@ -50,4 +50,4 @@ Update the matching doc in the same commit or PR as the code change.
 
 1. Run `python3 ~/.agents/skills/writing/scripts/voice_check.py <doc-file> --register docs` and fix every BLOCKER.
 2. Run each verification command named in the doc, or mark it "not run" with the reason.
-3. For skill files in `~/.agents/skills`, run `python3 scripts/validate_skill_graph.py` and confirm exit 0.
+3. For skill files in `~/.agents/skills`, run `bun scripts/validate_skill_graph.ts` and confirm exit 0.
