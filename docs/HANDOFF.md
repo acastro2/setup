@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01
+Updated: 2027-01-01, HEAD [54d613d](https://github.com/acastro2/setup/commit/54d613d2095b6f22d3f14abf50031b6e0fa7ca04)
 
 ## Client and skill rules
 
@@ -9,16 +9,6 @@ On 2027-01-01 Alex approved the [routing-only guard](https://github.com/acastro2
 Both clients use the [shared consent rules](../skills/prompting/references/session-rules.md). [Triage](../skills/triage/SKILL.md) owns merge readiness. The root owns broad history searches and report files. [Project management](../skills/project-management/SKILL.md) owns Microsoft 365 routing and separate authorization for private upload, sharing and draft creation. The MCP builder changes live in `skills/upstream-steering/`, not the upstream checkout.
 
 Checks: `bun scripts/skills_build.ts` built 17 skills. `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck` and `mise run test` passed. Both temporary profiles linked 34 skills per client. Repeating the install made no changes.
-
-## Shared rule ownership
-
-State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819b4a5c54814453f000d) passed [CI](https://github.com/acastro2/setup/actions/runs/53109699004) and is installed. Both fresh clients named all three protected config paths, the 40 and 60 row limits and their own decision and verification tools without a tool call. The shared reference now owns private report limits. Both temporary profiles linked 34 skills per client. A second apply made no changes.
-
-`3c5e20f` is on main and in the setup checkout. It is not active yet. The independent verifier passed all six checks and 82 sessions. All 16,017 guard parses and 29,082 replay decisions matched `26e4cad`. The synced source passed 78 hook checks and 152 sessions. [Release checks](https://github.com/acastro2/setup/actions/runs/53117452946).
-
-The retry fix has a separate [release branch](https://github.com/acastro2/setup/tree/retry-fix-only) based on [the installed routing change](https://github.com/acastro2/setup/commit/b4fbfafb839dc23669b048b8a51398ebba5b01e6). It excludes the pending command detection changes.
-
-Do not activate `3c5e20f` by itself. That would undo the routing change and omit the retry fix. Before the next combined release, compare the candidate with `~/.local/state/harness/current`, preserve both fixes and request separate approval. Check both installed clients without a global reload.
 
 ## Private terminal reports
 
