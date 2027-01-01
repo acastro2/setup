@@ -1,16 +1,13 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [f82a5ca](https://github.com/acastro2/setup/commit/f82a5cabe741069ed44556061d9100b9b657483e)
+Updated: 2027-01-01, HEAD [586fcae](https://github.com/acastro2/setup/commit/586fcae1cd74063c9dab9ea3c98503dc3d80011c)
 
 ## Harness guidance and guard checks
 
-State: The v2 guard passed at 3.518 ms p95 and kept 179 safety stops. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. All ten required v2 push sources now resolve to local commits. The classifier passed mixed pytest and missing Bun package checks. All 50 completion and verifier checks passed on installed `2d03f23`. The wrapper check passed 110 tests.
-
-Running: guard and comparison, no port, PID 48925. Stop: `kill 48925`.
+State: The v2 guard passed at 3.528 ms p95 and kept 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required v2 push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. All 50 installed completion and verifier checks passed. With the temporary folder in another repository, replay left the parent repository at zero snapshot refs.
 
 Next:
-1. Confirm temporary home protection and the final comparison.
-2. Request approval and verify the installed harness.
+1. Verify the final commit, request approval and check the installed harness.
 
 ## Private terminal reports
 
