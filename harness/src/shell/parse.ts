@@ -619,7 +619,37 @@ function substLead(code: string): string | null {
   return null
 }
 
-// A shell reads its program from stdin: no -c, no script word.
+// With -s, words after the options are positional arguments, not a script.
+// Keep the guard's conservative option scan separate from action attribution.
+function actionShellSource(args: string[]): "stdin" | "script" | "none" | number {
+  let stdin = false
+  let noexec = false
+  let k = 0
+  for (; k < args.length; k++) {
+    const w = args[k]
+    if (w === "--" || w === "-") {
+      k++
+      break
+    }
+    if (!/^[+-]/.test(w)) break
+    if (w === "--rcfile" || w === "--init-file") {
+      k++
+      continue
+    }
+    if (!/^[+-][a-zA-Z]+$/.test(w)) continue
+    const on = w[0] === "-"
+    if (on && w.includes("s")) stdin = true
+    if (w.includes("n")) noexec = on
+    if (on && w.includes("c")) return noexec ? "none" : k + 1
+    if (/[oO]$/.test(w)) {
+      k++
+      if (w.endsWith("o") && args[k] === "noexec") noexec = on
+    }
+  }
+  if (noexec) return "none"
+  return stdin || !args[k] || /^(?:\/dev\/stdin|\/dev\/fd\/0)$/.test(args[k]) ? "stdin" : "script"
+}
+
 function shellReadsStdin(c: string[]): boolean {
   const args = c.slice(1)
   for (let k = 0; k < args.length; k++) {
@@ -634,12 +664,15 @@ function shellReadsStdin(c: string[]): boolean {
 }
 
 // An interpreter reads its program from stdin: no code flag, no module, no script word.
-function interpReadsStdin(c: string[]): boolean {
+function interpReadsStdin(c: string[], actionsOnly = false): boolean {
   const args = c.slice(1)
   const valueFlag = /^(?:python[\d.]*)$/.test(c[0]) ? /^-[WX]$/ : /^-(?:I|r|M|C|e)$/
   for (let k = 0; k < args.length; k++) {
     const w = args[k]
-    if (w === "-") continue
+    if (w === "-") {
+      if (actionsOnly) return true
+      continue
+    }
     if (INLINE_FLAG.test(w) || w === "-m" || w === "--eval" || w === "--print" || w === "-f" || w === "run")
       return false
     if (valueFlag.test(w)) k++
@@ -649,9 +682,9 @@ function interpReadsStdin(c: string[]): boolean {
 }
 
 // Any shell or interpreter that reads its program from stdin.
-function readsProgramFromStdin(c: string[]): boolean {
+function readsProgramFromStdin(c: string[], actionsOnly = false): boolean {
   if (SHELLS.has(c[0])) return shellReadsStdin(c)
-  if (INTERP_CODE.test(c[0])) return interpReadsStdin(c)
+  if (INTERP_CODE.test(c[0])) return interpReadsStdin(c, actionsOnly)
   return false
 }
 
@@ -1243,7 +1276,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     const interp = shellLike ? null : prog
     const script = scriptArg(c)
     const procArg = script !== null && STDIN_FILE.test(script)
-    const stdin = prog !== "source" && prog !== "." && readsProgramFromStdin(c)
+    const stdin = prog !== "source" && prog !== "." && readsProgramFromStdin(c, out.actionsOnly)
     const procIn = segIn !== null && STDIN_FILE.test(segIn)
     if (procArg || (stdin && procIn)) {
       if (!segProcs.length) opaque(`${prog} reads its program from a stream the parser cannot see`)
@@ -1279,7 +1312,8 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
         // A here-string is the program text only for a shell or interpreter in the same command.
         if (segHere.length) {
           if (SHELLS.has(c[0]) && shellReadsStdin(c)) for (const d of segHere) feed(d, null)
-          else if (INTERP_CODE.test(c[0]) && interpReadsStdin(c)) for (const d of segHere) feed(d, c[0])
+          else if (INTERP_CODE.test(c[0]) && interpReadsStdin(c, out.actionsOnly))
+            for (const d of segHere) feed(d, c[0])
         }
       }
     }
@@ -1290,7 +1324,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     if (readers && last) {
       const doc = segDoc ? segHeredoc : segIn === null ? pipeSrc?.heredoc : undefined
       if (doc !== undefined) {
-        if (readsProgramFromStdin(last)) readers.set(doc, { prog: last[0], dirs: out.cwd })
+        if (readsProgramFromStdin(last, true)) readers.set(doc, { prog: last[0], dirs: out.cwd })
         else if (last[0] === "cat" || last[0] === "tee") lastSeg.heredoc = doc
       }
     }
@@ -1809,6 +1843,17 @@ function unwrap(a: string[], out: Parsed, depth: number): string[] | null | type
   }
 
   if (SHELLS.has(p)) {
+    if (out.actionsOnly) {
+      const source = actionShellSource(rest)
+      if (source === "none") return DONE
+      // Normalize stdin readers to the bare shell. Its positional arguments
+      // are data, not a script name or commands for the wrapper fallback.
+      if (source === "stdin") a.length = 1
+      if (typeof source !== "number" || rest[source] === undefined) return null
+      runsText(rest[source])
+      scan(rest[source], out, depth + 1, true)
+      return DONE
+    }
     for (let k = 0; k < rest.length; k++) {
       const w = rest[k]
       if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(w)) {
