@@ -67,6 +67,13 @@ const COMMIT_VALUE_FLAGS = new Set([
   "--pathspec-from-file",
 ])
 
+// Both commit and push accept unique long-option prefixes. --d is ambiguous.
+export function gitDryRunFlag(name: string): boolean | undefined {
+  if (name.startsWith("--dr") && "--dry-run".startsWith(name)) return true
+  if (name.startsWith("--no-dr") && "--no-dry-run".startsWith(name)) return false
+  return undefined
+}
+
 // Git accepts -am VALUE as well as -m VALUE. Optional -S and -u values must be attached.
 export function commitWrites(args: string[]): boolean {
   let dry = false
@@ -74,8 +81,7 @@ export function commitWrites(args: string[]): boolean {
     const arg = args[i]!
     if (arg === "--") break
     if (arg === "--help") return false
-    if (arg === "--dry-run") dry = true
-    if (arg === "--no-dry-run") dry = false
+    dry = gitDryRunFlag(arg) ?? dry
     if (arg === "--long" || arg === "--short" || arg === "--porcelain" || arg.startsWith("--porcelain=")) return false
     if (arg.startsWith("--")) {
       if (COMMIT_VALUE_FLAGS.has(arg)) i++
@@ -113,6 +119,7 @@ export function commitDirs(command: string, cwd: string): string[] {
     let i = 1
     for (; i < a.length; i++) {
       const w = a[i]!
+      if (w === "--help" || w === "-h" || w === "--version" || w === "-v") break
       if (w === "-C" && a[i + 1] !== undefined) dir = resolve(dir, a[++i]!)
       else if (w.startsWith("-C") && w.length > 2) dir = resolve(dir, w.slice(2))
       else if (w === "-c" || w === "--git-dir" || w === "--work-tree" || w === "--namespace") i++

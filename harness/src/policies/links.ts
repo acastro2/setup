@@ -5,9 +5,12 @@ import type { Database } from "bun:sqlite"
 import { parse } from "../shell/parse.ts"
 import {
   GH_API_VAL_FLAGS,
+  GH_PR_REVIEW_VAL_FLAGS,
+  PR_MERGE_SPEC,
   firstPositional,
   ghApiWrites,
   normalizeRepo,
+  parseBoolFlag,
   parseGhApiArgs,
   parseGhArgs,
   REPO_RE,
@@ -15,7 +18,7 @@ import {
   REST_PR_REVIEW_RE,
 } from "../shell/gh.ts"
 import type { HarnessEvent } from "../types.ts"
-import { commitWrites } from "./authorship.ts"
+import { commitWrites, gitDryRunFlag } from "./authorship.ts"
 import { q1, type Env } from "./util.ts"
 
 export const LINKS_MSG =
@@ -248,7 +251,8 @@ const ISSUE_VALUE = VALUE(
 const RELEASE_VALUE = VALUE(
   "-R --repo -t --title -n --notes -F --notes-file --target --discussion-category --notes-start-tag --name",
 )
-const HELP_VALUE = new Set([...GH_API_VAL_FLAGS, ...PR_VALUE, ...ISSUE_VALUE, ...RELEASE_VALUE])
+const PR_CREATE_VALUE = new Set([...PR_VALUE, "--attach", "--recover"])
+const PR_MERGE_VALUE = new Set([...PR_MERGE_SPEC.valueLong, ...Array.from(PR_MERGE_SPEC.valueShort, (s) => `-${s}`)])
 const PR_WRITES = VALUE("create edit comment merge close reopen ready review lock unlock")
 const ISSUE_WRITES = VALUE("create edit comment close reopen lock unlock transfer pin unpin delete")
 const RELEASE_WRITES = VALUE("create edit upload delete")
@@ -289,6 +293,7 @@ const GIT_GLOBAL = VALUE("-C -c --git-dir --work-tree --namespace --config-env -
 function gitBuild(args: string[]): { sub: string; rest: string[] } | null {
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!
+    if (a === "--help" || a === "-h" || a === "--version" || a === "-v") return null
     if (GIT_GLOBAL.has(a)) {
       i++
       continue
@@ -330,7 +335,8 @@ function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: s
       const val = eq >= 0 ? a.slice(eq + 1) : undefined
       const negated = name.startsWith("--no-")
       const base = negated ? `--${name.slice(5)}` : name
-      if (base === "--dry-run") dry = negated ? false : val === undefined ? true : (boolValue(val) ?? false)
+      const preview = gitDryRunFlag(name)
+      if (preview !== undefined) dry = preview && (val === undefined || boolValue(val) === true)
       else if (base === "--help") help = negated ? false : val === undefined ? true : (boolValue(val) ?? false)
       else if (name === "--repo") {
         repoOpt = val !== undefined ? val || null : (rest[++i] ?? null)
@@ -421,7 +427,8 @@ function splitGhGlobal(raw: string[]): { repo: string | null; args: string[] } {
     const a = raw[i]!
     if (a === "--") return { repo, args: raw.slice(i + 1) }
     if (!a.startsWith("-") || a === "-") return { repo, args: raw.slice(i) }
-    if (["--help", "-h", "--version", "-v"].includes(a)) return { repo, args: [] }
+    if (["--help", "-h", "--version", "-v"].includes(a) || /^(-h|--help)=(true|1|t)$/i.test(a))
+      return { repo, args: [] }
     if (a === "-R" || a === "--repo") repo = normalizeRepo(raw[++i])
     else if (a.startsWith("--repo=")) repo = normalizeRepo(a.slice(7))
     else if (a.startsWith("-R=")) repo = normalizeRepo(a.slice(3))
@@ -431,39 +438,63 @@ function splitGhGlobal(raw: string[]): { repo: string | null; args: string[] } {
   return { repo, args: [] }
 }
 
-function ghPreview(args: string[]): boolean {
+// -f takes a field for `api` but means fill for `pr create`. -m and -r
+// likewise take values on create but are switches on merge.
+function ghValueFlags(args: string[], sub: string | null): ReadonlySet<string> {
+  if (args[0] === "api") return GH_API_VAL_FLAGS
+  if (args[0] === "issue") return ISSUE_VALUE
+  if (args[0] === "release") return RELEASE_VALUE
+  if (sub === "merge") return PR_MERGE_VALUE
+  if (sub === "review") return GH_PR_REVIEW_VAL_FLAGS
+  return sub === "create" ? PR_CREATE_VALUE : PR_VALUE
+}
+
+function ghPreview(args: string[], values: ReadonlySet<string>): boolean {
   let dry = false
   let help = false
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!
     if (a === "--") break
-    if (HELP_VALUE.has(a)) {
+    if (values.has(a)) {
       i++
       continue
     }
-    if (a === "--help" || a === "-h") help = true
-    else if (a.startsWith("--help=") || a.startsWith("-h=")) help = boolValue(a.split("=")[1]!) ?? help
+    if (a === "--help") help = true
+    else if (a.startsWith("--help=")) help = parseBoolFlag(a.slice(7)) ?? help
     else if (a === "--dry-run") dry = true
-    else if (a.startsWith("--dry-run=")) dry = boolValue(a.slice("--dry-run=".length)) ?? dry
+    else if (a.startsWith("--dry-run=")) dry = parseBoolFlag(a.slice("--dry-run=".length)) ?? dry
+    else if (a.startsWith("-") && !a.startsWith("--")) {
+      for (let j = 1; j < a.length; j++) {
+        if (values.has(`-${a[j]}`)) {
+          if (j === a.length - 1) i++
+          break
+        }
+        const assigned = a[j + 1] === "="
+        if (a[j] === "h") help = assigned ? (parseBoolFlag(a.slice(j + 2)) ?? help) : true
+        if (assigned) break
+      }
+    }
   }
   return dry || help
 }
 
 function ghHints(rawArgs: string[]): OutwardHint[] {
   const { repo: preRepo, args } = splitGhGlobal(rawArgs)
-  if (!args.length || ghPreview(args)) return []
+  if (!args.length) return []
   const cmd = args[0]!.toLowerCase()
   const rest = args.slice(1)
   const repo0 = normalizeRepo(preRepo ?? undefined)
+  const parsed = parseGhArgs(args)
+  const sub = (parsed.prSubcmd ?? rest[0] ?? "").toLowerCase()
+  const values = ghValueFlags(args, sub)
+  if (ghPreview(args, values)) return []
 
   if (cmd === "pr" || cmd === "issue" || cmd === "release") {
     const writes = cmd === "pr" ? PR_WRITES : cmd === "issue" ? ISSUE_WRITES : RELEASE_WRITES
-    const sub = (rest[0] ?? "").toLowerCase()
     if (!writes.has(sub)) return []
-    const parsed = parseGhArgs(args)
     const repo = normalizeRepo(parsed.repo ?? undefined) ?? repo0
     if (sub === "create" && cmd !== "release") return [ghHint(cmd, repo, null)]
-    const target = firstPositional(rest, 1, cmd === "pr" ? PR_VALUE : cmd === "issue" ? ISSUE_VALUE : RELEASE_VALUE)
+    const target = parsed.prTarget ?? firstPositional(rest, rest.indexOf(sub) + 1, values)
     return [targetHint(cmd, target, repo)]
   }
 
@@ -704,13 +735,16 @@ const progName = (c: string[]): string => (c[0] ?? "").split("/").pop() ?? ""
 
 function ghPrCommand(args: string[], subs: string[]): boolean {
   const { args: ga } = splitGhGlobal(args)
-  if (!ga.length || ghPreview(ga)) return false
-  return (ga[0] ?? "").toLowerCase() === "pr" && subs.includes((ga[1] ?? "").toLowerCase())
+  if (ga[0] !== "pr") return false
+  const sub = parseGhArgs(ga).prSubcmd
+  return !!sub && subs.includes(sub) && !ghPreview(ga, ghValueFlags(ga, sub))
 }
 
 function tofuApply(args: string[]): boolean {
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!
+    if (a === "-help" || a === "--help" || a === "-h" || a === "-version" || a === "--version" || a === "-v")
+      return false
     if (a === "-chdir") {
       i++
       continue
