@@ -136,10 +136,45 @@ function binaryScalar(source: string): Uint8Array {
   return Buffer.from(data, "base64");
 }
 
+// Explicit tags have wider input syntax than implicit YAML 1.1 scalars.
+function explicitInteger(source: string): bigint {
+  const text = source.replaceAll("_", "");
+  const sign = text.startsWith("-") ? -1n : 1n;
+  const unsigned = text.replace(/^[+-]/, "");
+  if (/^0[0-7]+$/.test(unsigned)) return sign * BigInt("0o" + unsigned);
+  if (/^(?:0|[1-9]\d*|0b[01]+|0[oO][0-7]+|0x[\da-fA-F]+)$/.test(unsigned)) return sign * BigInt(unsigned);
+  if (/^[1-9]\d*(?::\d+)+$/.test(unsigned))
+    return sign * unsigned.split(":").reduce((value, part) => value * 60n + BigInt(part), 0n);
+  throw new Error("invalid integer");
+}
+
+function explicitFloat(source: string): number {
+  const text = source.replaceAll("_", "").trim().toLowerCase();
+  const sign = text.startsWith("-") ? -1 : 1;
+  const unsigned = text.replace(/^[+-]/, "");
+  if (/^\.?nan$/.test(unsigned)) return NaN;
+  if (/^(?:\.?inf|infinity)$/.test(unsigned)) return sign * Infinity;
+  const parts = unsigned.split(":");
+  if (parts.some((part) => !/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/.test(part)))
+    throw new Error("invalid floating point value");
+  return sign * parts.reduce((value, part) => value * 60 + Number(part), 0);
+}
+
+const explicitTags = [
+  { tag: "tag:yaml.org,2002:null", resolve: () => null },
+  { tag: "tag:yaml.org,2002:value", resolve: (value: string) => value },
+  { tag: "tag:yaml.org,2002:int", resolve: explicitInteger },
+  { tag: "tag:yaml.org,2002:float", resolve: explicitFloat },
+  { tag: "tag:yaml.org,2002:bool", resolve: (value: string) => {
+    if (!PY_BOOL.test(value.toLowerCase())) throw new Error("invalid boolean");
+    return /^(yes|true|on)$/i.test(value);
+  } },
+];
+
 /** Parse frontmatter with YAML 1.1 types, matching PyYAML's safe_load mapping. */
 export function parseFrontmatterYaml(raw: string): unknown {
-  const doc = parseDocument(raw, { version: "1.1", intAsBigInt: true, uniqueKeys: false, prettyErrors: false });
-  const warnings = doc.warnings.filter((w) => /unresolved tag/i.test(w.message) && !/tag:yaml.org,2002:value(?: at |$)/.test(w.message));
+  const doc = parseDocument(raw, { version: "1.1", intAsBigInt: true, uniqueKeys: false, prettyErrors: false, customTags: explicitTags });
+  const warnings = doc.warnings.filter((w) => /unresolved tag/i.test(w.message));
   if (doc.errors.length > 0) throw new Error(doc.errors[0].message.split("\n")[0]);
   if (warnings.length > 0) throw new Error(warnings[0].message.split("\n")[0]);
 
@@ -168,10 +203,6 @@ export function parseFrontmatterYaml(raw: string): unknown {
       const value = scalar.tag === "tag:yaml.org,2002:value" || (plain && scalar.source === "=");
       if ((merge || value) && key !== "key") throw new Error("mapping key used as a value");
       if (merge) return new Scalar(new Merge());
-      if (scalar.tag === "tag:yaml.org,2002:bool" && !PY_BOOL.test(scalar.source?.toLowerCase() ?? ""))
-        throw new Error("invalid boolean");
-      if (scalar.tag === "tag:yaml.org,2002:int" && /^[-+]?0[0-9_]*[89]/.test(scalar.source ?? ""))
-        throw new Error("invalid octal integer");
       if (scalar.tag === "tag:yaml.org,2002:binary") scalar.value = binaryScalar(scalar.source ?? "");
       normalizePlain(scalar);
       if (Object.is(scalar.value, -0)) scalar.value = negativeZero;
