@@ -477,21 +477,31 @@ function shellHints(command: string, output: string | undefined): OutwardHint[] 
   }
   // A combined shell call has one output stream. Reserve URLs for explicit edits before
   // resolving creates and branch names, even if those commands came first.
-  const available = new Map(
-    refs
-      .filter((r) => r.provider === "github" && ["pr", "issue", "release"].includes(r.kind))
-      .map((r) => [r.keyHash, r]),
-  )
-  for (const hint of out.filter((h) => h.k !== "push").sort((a, b) => hintScore(b) - hintScore(a))) {
-    for (const [key, ref] of available) {
-      if (!hintMatches(hint, ref)) continue
-      available.delete(key)
-      // Keep the selector's original scope; a result URL does not tell us
-      // which of several branch names in this command produced it.
-      if (hint.b) hint.h = ref.keyHash
-      else Object.assign(hint, hintFromRef(ref))
-      break
-    }
+  const available = [
+    ...new Map(
+      refs
+        .filter((r) => r.provider === "github" && ["pr", "issue", "release"].includes(r.kind))
+        .map((r) => [r.keyHash, r]),
+    ).values(),
+  ]
+  if (!available.length) return out
+  const seen = new Set<string>()
+  const writes = out
+    .filter((h) => h.k !== "push")
+    .map((hint) => {
+      const key = identityKey(hint)
+      const priority = key && seen.has(key) ? 0 : hintScore(hint)
+      if (key) seen.add(key)
+      return { hint, priority }
+    })
+    .sort((a, b) => b.priority - a.priority)
+  const matches = allocate(writes.map(({ hint }) => available.flatMap((ref, i) => (hintMatches(hint, ref) ? [i] : []))))
+  for (const [i, { hint }] of writes.entries()) {
+    const ref = available[matches[i]!]
+    if (!ref) continue
+    // A combined result doesn't say which branch selector produced it.
+    if (hint.b) hint.h = ref.keyHash
+    else Object.assign(hint, hintFromRef(ref))
   }
   return out
 }
@@ -841,13 +851,27 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
 
   const sorted = targets.sort((a, b) => hintScore(b.hint) - hintScore(a.hint))
   const allowed = sorted.map((t) => pool.flatMap((u, j) => (u.maxSeq > t.seq && hintMatches(t.hint, u.ref) ? [j] : [])))
-  const owner: number[] = pool.map(() => -1)
-  const chosen: number[] = sorted.map(() => -1)
+  const chosen = allocate(allowed)
+  const missing = sorted.filter((_, ti) => chosen[ti] === -1).map((t) => t.hint)
+  return missing.length ? { id: "stop-links", message: linksMessage(missing) } : null
+}
+
+// Use the same one-to-one matching for tool results and visible links. Reassign
+// a prior match only if it has another compatible URL.
+function allocate(allowed: number[][]): number[] {
+  const owner: number[] = []
+  const chosen = allowed.map(() => -1)
   const assign = (ti: number, seen: Set<number>): boolean => {
+    const free = allowed[ti]!.find((j) => owner[j] === undefined)
+    if (free !== undefined) {
+      owner[free] = ti
+      chosen[ti] = free
+      return true
+    }
     for (const j of allowed[ti]!) {
       if (seen.has(j)) continue
       seen.add(j)
-      if (owner[j] === -1 || assign(owner[j]!, seen)) {
+      if (assign(owner[j]!, seen)) {
         owner[j] = ti
         chosen[ti] = j
         return true
@@ -855,8 +879,6 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
     }
     return false
   }
-  for (let ti = 0; ti < sorted.length; ti++) assign(ti, new Set())
-
-  const missing = sorted.filter((_, ti) => chosen[ti] === -1).map((t) => t.hint)
-  return missing.length ? { id: "stop-links", message: linksMessage(missing) } : null
+  for (let ti = 0; ti < allowed.length; ti++) assign(ti, new Set())
+  return chosen
 }
