@@ -114,6 +114,25 @@ function resolveMerges(data: unknown, seen = new Set<unknown>()): void {
   }
 }
 
+// PyYAML ignores non-alphabet ASCII, but requires a complete final quartet.
+// Bun's decoder alone accepts missing padding and the URL-safe alphabet.
+function binaryScalar(source: string): Uint8Array {
+  if (/[^\x00-\x7f]/.test(source)) throw new Error("non-ASCII binary data");
+  let data = "";
+  let padding = 0;
+  for (const ch of source.replace(/[^A-Za-z0-9+/=]/g, "")) {
+    if (ch === "=") {
+      const remainder = data.length % 4;
+      if (remainder >= 2 && remainder + ++padding === 4) return Buffer.from(data + "=".repeat(padding), "base64");
+    } else {
+      padding = 0;
+      data += ch;
+    }
+  }
+  if (data.length % 4) throw new Error("incorrect binary padding");
+  return Buffer.from(data, "base64");
+}
+
 /** Parse frontmatter with YAML 1.1 types, matching PyYAML's safe_load mapping. */
 export function parseFrontmatterYaml(raw: string): unknown {
   const doc = parseDocument(raw, { version: "1.1", intAsBigInt: true, uniqueKeys: false, prettyErrors: false });
@@ -142,6 +161,7 @@ export function parseFrontmatterYaml(raw: string): unknown {
     Scalar(_key, scalar) {
       seenAnchor(scalar);
       if (_key === "key" && typeof scalar.value === "symbol") return new Scalar(new Merge());
+      if (scalar.tag === "tag:yaml.org,2002:binary") scalar.value = binaryScalar(scalar.source ?? "");
       normalizePlain(scalar);
       if (Object.is(scalar.value, -0)) scalar.value = negativeZero;
       if (scalar.value instanceof Date) {

@@ -21,7 +21,11 @@ const found = (ctx: SkillText, rule: string, name: string, line: number | null, 
 
 const skipStyle = (ctx: SkillText, name: string) => ctx.policy.isUpstream(name);
 
+// Python's str.strip includes the four separator controls but not the BOM.
+const BLANK = /^[\p{White_Space}\x1c-\x1f]*$/u;
+
 function pyRepr(value: unknown): string {
+  if (value instanceof Uint8Array) return "b" + quoted(Array.from(value, (byte) => String.fromCharCode(byte)).join(""), true);
   if (typeof value !== "string") {
     if (value === true) return "True";
     if (value === false) return "False";
@@ -37,6 +41,10 @@ function pyRepr(value: unknown): string {
     }
     return String(value);
   }
+  return quoted(value, false);
+}
+
+function quoted(value: string, bytes: boolean): string {
   const quote = value.includes("'") && !value.includes('"') ? '"' : "'";
   let out = quote;
   for (const ch of value) {
@@ -44,9 +52,11 @@ function pyRepr(value: unknown): string {
     else if (ch === "\n") out += "\\n";
     else if (ch === "\r") out += "\\r";
     else if (ch === "\t") out += "\\t";
-    else if (ch.codePointAt(0)! < 0x20 || ch === "\x7f")
-      out += "\\x" + ch.codePointAt(0)!.toString(16).padStart(2, "0");
-    else out += ch;
+    else if (ch !== " " && (bytes ? /[^\x20-\x7e]/ : /[\p{C}\p{Z}]/u).test(ch)) {
+      const code = ch.codePointAt(0)!;
+      const width = code <= 0xff ? 2 : code <= 0xffff ? 4 : 8;
+      out += (width === 2 ? "\\x" : width === 4 ? "\\u" : "\\U") + code.toString(16).padStart(width, "0");
+    } else out += ch;
   }
   return out + quote;
 }
@@ -139,6 +149,7 @@ export function checkFrontmatter(ctx: SkillText): Finding[] {
   for (const key of fm.keys()) {
     let id = key;
     if (key instanceof Timestamp) id = `timestamp:${key.id}`;
+    else if (key instanceof Uint8Array) id = pyRepr(key);
     else if (typeof key === "string") id = `string:${key}`;
     else if (key === negativeZero) id = 0n;
     else if (typeof key === "boolean" || (typeof key === "number" && Number.isInteger(key))) id = BigInt(key);
@@ -154,7 +165,7 @@ export function checkFrontmatter(ctx: SkillText): Finding[] {
 
   const name = fm.get("name");
   const description = fm.get("description");
-  if (typeof name !== "string" || !name.trim()) {
+  if (typeof name !== "string" || BLANK.test(name)) {
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, "name must be a non-empty string"));
   } else if (name !== ctx.skill) {
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, `name ${pyRepr(name)} must equal directory ${pyRepr(ctx.skill)}`));
@@ -164,7 +175,7 @@ export function checkFrontmatter(ctx: SkillText): Finding[] {
     out.push(found(ctx, "frontmatter", "SKILL.md", 2, `name ${pyRepr(name)} must be lowercase letters and digits, joined by single hyphens`));
   }
 
-  if (typeof description !== "string" || !description.trim()) {
+  if (typeof description !== "string" || BLANK.test(description)) {
     out.push(found(ctx, "frontmatter", "SKILL.md", 3, "description must be a non-empty string"));
   } else if (Array.from(description).length > DESCRIPTION_MAX_LENGTH) {
     out.push(found(ctx, "frontmatter", "SKILL.md", 3, `description is ${Array.from(description).length} characters, the maximum is ${DESCRIPTION_MAX_LENGTH}`));
