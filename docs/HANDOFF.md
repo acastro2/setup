@@ -1,12 +1,12 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [c62cb66](https://github.com/acastro2/setup/commit/c62cb66e6396931b0e36d078bf67896492de020e)
+Updated: 2027-01-01, HEAD [3ba54f9](https://github.com/acastro2/setup/commit/3ba54f9d9cf8843d2c24b03e18c1ded410892965)
 
 ## Shared rule ownership
 
 State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819b4a5c54814453f000d) passed [CI](https://github.com/acastro2/setup/actions/runs/53109699004) and is installed. Both fresh clients named all three protected config paths, the 40 and 60 row limits and their own decision and verification tools without a tool call. The shared reference now owns private report limits. Both temporary profiles linked 34 skills per client. A second apply made no changes.
 
-The previous harness `26e4cad` missed 46 of 84 shell cases. Both adapters passed 84 checks that distinguish data from commands in a here-document. The release includes [the test policy](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2). Its owner has the first activation slot.
+The installed harness `26e4cad` missed 46 of 84 shell cases. `3ba54f9` separates action evidence from guard checks. Both adapters passed 112 checks for mixed commands and input. All guard fields matched `26e4cad` on 15,953 inputs. The release includes [the test policy](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2). Its owner has the first activation slot.
 
 Next:
 1. Check the final candidate with a fresh verifier and compare replay results.
