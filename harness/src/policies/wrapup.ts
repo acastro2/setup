@@ -1,6 +1,7 @@
 // Session wrap-up: root sessions declare real work done once, closing open workstreams,
 // journaling one `session.wrapup` row, and silencing nudges for the rest of the current turn.
 import type { Database } from "bun:sqlite"
+import { createHash } from "node:crypto"
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readSessionTreeCost } from "../cost/usage.ts"
@@ -40,6 +41,9 @@ const OUTCOME_REFUSE_MSG =
   "Not done: wrap up means the change is live in production and you saw it work there. Finishing locally, in a PR, or in dev is not a wrap-up. Ship it to prod (merge, apply, deploy, roll), run the real check there (the user's own request, its log, or a live call), put that output in proof, then call wrap_up again."
 const OUTCOME_FALLBACK_RE =
   /\b(?:exit(?:\s+code)?[\s:=]+\d+|rc=\d+|(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status[\s:=]+)?(?:200|201|204|400|401|403|404|500|502|503)|returned|logs?\s+show|ran|passed|deny|allow|confirmed\s+by)\b/i
+
+// Only an identifier, never the proof text, so a stop check can tell a new proof from a resubmitted one.
+const proofDigest = (proof: string): string => createHash("sha256").update(proof).digest("hex")
 
 const DOCS_FETCH_TIMEOUT_MS = 10_000
 const DOCS_DIFF_MAX = 6000
@@ -705,7 +709,7 @@ export async function wrapUp(
       event: "wrapup.refused",
       outcome: "deny",
       reason: OUTCOME_REFUSE_MSG,
-      data: { p: outcome.value, source: outcome.source },
+      data: { p: outcome.value, source: outcome.source, proof_digest: proofDigest(proof) },
     })
     return { ok: false, message: OUTCOME_REFUSE_MSG }
   }

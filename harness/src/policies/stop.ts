@@ -147,7 +147,10 @@ function stopFinishesSince(db: Database, session: string, turn: number, afterSeq
       db,
       `select count(*) as n from journal
        where session_id = ? and turn = ? and seq > ? and event = 'stop.sendback'
-         and (rule_id = 'stop-finish' or coalesce(data_json, '') like '%"stop-finish"%')`,
+         and (rule_id = 'stop-finish'
+           or (case when json_valid(data_json) and json_type(data_json, '$.checks') = 'array'
+               then exists (select 1 from json_each(data_json, '$.checks') where json_each.value = 'stop-finish')
+               else 0 end))`,
       session,
       turn,
       afterSeq,
@@ -159,8 +162,9 @@ function stopFinishesThisTurn(db: Database, session: string, turn: number): numb
   return stopFinishesSince(db, session, turn, 0)
 }
 
-// The seq of the last progress in this turn: tool activity, a new prompt, an answered question,
-// a delivered wake, or a refusal. Progress restarts a stop-finish allowance.
+// The seq of the last progress in this turn: tool activity (except a wrap_up call), a new prompt, an
+// answered question, a delivered wake, a docs/verifier refusal, or an outcome refusal of a NEW proof.
+// Resubmitting the same rejected proof is not progress and cannot reset the stop-finish allowance.
 function finishProgressSeq(db: Database, session: string, turn: number): number {
   const turnStart =
     q1<{ s: number | null }>(db, "select min(seq) as s from journal where session_id = ? and turn = ?", session, turn)
@@ -168,21 +172,49 @@ function finishProgressSeq(db: Database, session: string, turn: number): number 
   return (
     q1<{ s: number | null }>(
       db,
-      `select max(seq) as s from journal
-       where session_id = ? and seq >= ?
-         and ((event like 'tool.%' and turn = ?)
-           or event in ('prompt', 'question.answered', 'wake.delivered', 'wrapup.refused'))`,
+      `with refusals as (
+         select seq,
+           json_extract(data_json, '$.gate') as gate,
+           json_extract(data_json, '$.proof_digest') as digest
+         from journal
+         where session_id = ? and event = 'wrapup.refused' and seq >= ?
+       ), ordered as (
+         select seq, gate, digest, lag(digest) over (order by seq) as prev
+         from refusals
+       )
+       select max(seq) as s from (
+         select seq from journal
+           where session_id = ? and turn = ? and seq >= ? and event like 'tool.%'
+             and lower(coalesce(json_extract(data_json, '$.tool'), '')) not in
+               ('mcp:harness:wrap_up', 'harness_wrap_up')
+         union all
+         select seq from journal
+           where session_id = ? and seq >= ?
+             and event in ('prompt', 'question.answered', 'wake.delivered')
+         union all
+         select seq from ordered
+           where gate in ('docs', 'verifier') or prev is null or digest is not prev
+       )`,
       session,
       turnStart,
+      session,
       turn,
+      turnStart,
+      session,
+      turnStart,
     )?.s ?? 0
   )
 }
 
 // After a live-proof refusal, real work gets SENDBACK_CAP consecutive stop-finish sendbacks
 // without progress before the stop is allowed with advice instead of sent back again.
-function finishBoundByLiveRefusal(db: Database, session: string, turn: number): boolean {
-  if (latestRefusal(db, session, turn)?.kind !== "outcome") return false
+function finishBoundByLiveRefusal(
+  db: Database,
+  session: string,
+  turn: number,
+  refusal: { kind: string; count: number } | null,
+): boolean {
+  if (refusal?.kind !== "outcome") return false
   return stopFinishesSince(db, session, turn, finishProgressSeq(db, session, turn)) >= SENDBACK_CAP
 }
 
@@ -212,7 +244,12 @@ function latestRefusal(db: Database, session: string, turn: number): { kind: str
   return kind ? { kind, count } : null
 }
 
-function repeatedFinishMessage(db: Database, session: string, turn: number): string {
+function repeatedFinishMessage(
+  db: Database,
+  session: string,
+  turn: number,
+  refusal: { kind: string; count: number } | null,
+): string {
   const lastSend =
     q1<{ s: number | null }>(
       db,
@@ -229,7 +266,6 @@ function repeatedFinishMessage(db: Database, session: string, turn: number): str
     lastSend,
   )
   const prefix = progressed ? "" : "No new work landed since the last reminder. "
-  const refusal = latestRefusal(db, session, turn)
   if (refusal?.kind === "docs") {
     return refusal.count >= 2
       ? `${prefix}wrap_up was refused again at the docs gate (${refusal.count} refusals this turn). Do not resend the same docs unchanged: compare the last refusal, fix the specific doc path or content still failing, commit and push it, then call wrap_up with proof (commands and observed output).`
@@ -255,14 +291,15 @@ function finishReminder(
   first: string,
   opts: { kind: StopFinishKind; real: boolean; data?: Record<string, unknown>; advise?: boolean },
 ): Check {
+  const refusal = opts.real ? latestRefusal(c.env.db, c.env.ev.session, c.env.turn) : null
   const retry = opts.real && stopFinishesThisTurn(c.env.db, c.env.ev.session, c.env.turn) > 0
-  const message = retry ? repeatedFinishMessage(c.env.db, c.env.ev.session, c.env.turn) : first
+  const message = retry ? repeatedFinishMessage(c.env.db, c.env.ev.session, c.env.turn, refusal) : first
   const data: Record<string, unknown> = { ...(opts.data ?? {}) }
   if (opts.kind === "wrapup") {
     c.data.wrapup_nudge = true
     data.wrapup_nudge = true
   }
-  const bound = opts.real && finishBoundByLiveRefusal(c.env.db, c.env.ev.session, c.env.turn)
+  const bound = opts.real && finishBoundByLiveRefusal(c.env.db, c.env.ev.session, c.env.turn, refusal)
   if (bound) data.finish_bound = true
   const check: Check = {
     id: "stop-finish",

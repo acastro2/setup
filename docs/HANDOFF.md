@@ -8,9 +8,9 @@ State: [6f63c0d](https://github.com/acastro2/setup/commit/6f63c0dfcf366431711819
 
 `3c5e20f` is on main and in the setup checkout. It is not active yet. The independent verifier passed all six checks and 82 sessions. All 16,017 guard parses and 29,082 replay decisions matched `26e4cad`. The synced source passed 78 hook checks and 152 sessions. [Release checks](https://github.com/acastro2/setup/actions/runs/53117452946).
 
-Next:
-1. Let the [test policy](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2) approval finish. A new request would cancel it.
-2. Request separate approval for `3c5e20f`. Check both installed clients without a global reload.
+The retry fix has a separate [release branch](https://github.com/acastro2/setup/tree/retry-fix-only) based on [the installed routing change](https://github.com/acastro2/setup/commit/b4fbfafb839dc23669b048b8a51398ebba5b01e6). It excludes the pending command detection changes.
+
+Do not activate `3c5e20f` by itself. That would undo the routing change and omit the retry fix. Before the next combined release, compare the candidate with `~/.local/state/harness/current`, preserve both fixes and request separate approval. Check both installed clients without a global reload.
 
 ## Private terminal reports
 
