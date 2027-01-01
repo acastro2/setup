@@ -619,6 +619,25 @@ function substLead(code: string): string | null {
   return null
 }
 
+// cat uses stdin by default, but a file operand replaces it unless another
+// operand names stdin. Numbered lines are not the original program text.
+function catInputs(c: string[]): number[] {
+  let k = 1
+  for (; k < c.length && c[k].startsWith("-") && c[k] !== "-"; k++) {
+    if (c[k] === "--") {
+      k++
+      break
+    }
+    if (/^-[^-]*[nb]|^--(?:number|help|version)/.test(c[k])) return []
+  }
+  if (k === c.length) return [0]
+  return c.slice(k).flatMap((w) => {
+    if (w === "-" || w === "/dev/stdin") return [0]
+    const fd = /^\/dev\/fd\/(\d+)$/.exec(w)
+    return fd ? [Number(fd[1])] : []
+  })
+}
+
 // With -s, words after the options are positional arguments, not a script.
 // Keep the guard's conservative option scan separate from action attribution.
 function actionShellSource(args: string[]): "stdin" | "script" | "none" | number {
@@ -1076,6 +1095,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   const inputs = out.actionsOnly ? new Map<number, Input>() : null
   let inputFd = 0
   let copyFd = false
+  let stdoutRedirected = false
   let docs: string[] = [] // heredoc bodies and here-strings of the current line
   let lineProg = out.programs.length
   let lineCmd = out.commands.length
@@ -1084,7 +1104,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   const parens: Dirs[] = []
   let i = 0
   // What feeds the current command's stdin, for a shell or interpreter that reads its program from there.
-  type Src = { cmd: string[] | null; doc: boolean; input?: Input } // the segment before a `|`
+  type Src = { cmd: string[] | null; doc: boolean; inputs?: Input[] } // the segment before a `|`
   let segIn: string | null = null // target of `< file`
   let segDoc = false // the current segment has a heredoc or here-string
   let segHere: string[] = [] // here-strings (`<<< text`) of the current segment
@@ -1306,10 +1326,11 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     pending = null
     const pipeSrc = pendingPipe
     pendingPipe = null
-    const input = inputs?.get(0) ?? pipeSrc?.input
+    const bound = inputs?.get(0)
+    const stdin = bound ? [bound] : pipeSrc?.inputs
     if (inputs) {
-      segDoc = !!input && !("file" in input)
-      if (input && "file" in input) segIn = input.file
+      segDoc = !!stdin?.some((s) => !("file" in s))
+      if (bound && "file" in bound) segIn = bound.file
     }
     let last: string[] | null = null
     if (seg.length) {
@@ -1334,15 +1355,30 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     // A shell on the same line is not evidence it ran this body. Keep the
     // reader with its own input, including a pipeline such as `cat <<A | sh`.
     if (readers && inputs && last) {
+      const sources = (fd: number): Input[] => {
+        if (fd === 0) {
+          if (stdin) return stdin
+          if (last[0] !== "cat" && last[0] !== "tee") return []
+          const text = pipeSrc?.cmd ? producerText(pipeSrc.cmd) : null
+          return text === null ? [] : [{ text }]
+        }
+        const value = inputs.get(fd)
+        return value ? [value] : []
+      }
       const fd = /^\/dev\/fd\/(\d+)$/.exec(scriptArg(last) ?? "")
-      const source = fd ? inputs.get(Number(fd[1])) : input
-      if (source && (fd || readsProgramFromStdin(last, true))) {
-        if ("doc" in source) readers.set(source.doc, { prog: last[0], dirs: out.cwd })
-        if ("text" in source) feed(source.text, SHELLS.has(last[0]) ? null : last[0])
-      } else if (last[0] === "cat" || last[0] === "tee") {
-        lastSeg.input = input
+      if (fd || readsProgramFromStdin(last, true)) {
+        for (const source of sources(fd ? Number(fd[1]) : 0)) {
+          if ("doc" in source) readers.set(source.doc, { prog: last[0], dirs: out.cwd })
+          if ("text" in source) feed(source.text, SHELLS.has(last[0]) ? null : last[0])
+        }
+      } else if (last[0] === "cat") {
+        lastSeg.inputs = [...new Set(catInputs(last))].flatMap(sources)
+      } else if (last[0] === "tee") {
+        lastSeg.inputs = sources(0)
       }
     }
+    if (out.actionsOnly && stdoutRedirected) lastSeg = { cmd: null, doc: true }
+    stdoutRedirected = false
     inputs?.clear()
     segIn = null
     segDoc = false
@@ -1378,7 +1414,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     lineProg = out.programs.length
     lineCmd = out.commands.length
   }
-  const dropFd = () => {
+  const dropFd = (defaultFd = 0) => {
     if (inWord && /^\d+$/.test(cur)) {
       const fd = Number(cur)
       cur = ""
@@ -1386,7 +1422,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
       return fd
     }
     flush()
-    return 0
+    return defaultFd
   }
 
   while (i < n) {
@@ -1547,6 +1583,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     } else if (c === "&") {
       if (line[i + 1] === ">") {
         flush()
+        stdoutRedirected = true
         i += line[i + 2] === ">" ? 3 : 2
         pending = "out"
       } else {
@@ -1555,7 +1592,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
         i++
       }
     } else if (c === ">") {
-      dropFd()
+      if (dropFd(1) === 1) stdoutRedirected = true
       i++
       if (line[i] === ">" || line[i] === "|") i++
       if (line[i] === "&") {
