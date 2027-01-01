@@ -482,23 +482,18 @@ function shellHints(command: string, output: string | undefined): OutwardHint[] 
       .filter((r) => r.provider === "github" && ["pr", "issue", "release"].includes(r.kind))
       .map((r) => [r.keyHash, r]),
   )
-  const seen = new Set<string>()
-  const distinct = out.filter((hint) => {
-    if (!hint.b || hint.k === "push") return true
-    const key = identityKey(hint)!
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-  for (const hint of distinct.filter((h) => h.k !== "push").sort((a, b) => hintScore(b) - hintScore(a))) {
+  for (const hint of out.filter((h) => h.k !== "push").sort((a, b) => hintScore(b) - hintScore(a))) {
     for (const [key, ref] of available) {
       if (!hintMatches(hint, ref)) continue
       available.delete(key)
-      Object.assign(hint, hintFromRef(ref))
+      // Keep the selector's original scope; a result URL does not tell us
+      // which of several branch names in this command produced it.
+      if (hint.b) hint.h = ref.keyHash
+      else Object.assign(hint, hintFromRef(ref))
       break
     }
   }
-  return distinct
+  return out
 }
 
 // ---- MCP integrations ----
@@ -752,26 +747,54 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
     )
     .all(ev.session, turnStart) as { seq: number; data_json: string }[]
   const actions: { hint: OutwardHint; seq: number }[] = []
-  const selectors = new Map<string, OutwardHint | null>()
+  const batches: { seq: number; names: Map<string, OutwardHint>; ids: Set<string> }[] = []
+  const selectors = new Map<string, string>()
   for (const r of rows) {
     const d = parseRow(r.data_json)
     if (!d || d.failed || (d.agent_id ?? null) !== agent) continue
+    const groups = new Map<string, (typeof batches)[number]>()
     for (const value of Array.isArray(d.outward) ? d.outward : []) {
       const hint = parseHint(value)
       if (!hint) continue
-      actions.push({ hint, seq: r.seq })
-      if (hint.b && hint.h && hint.k !== "push") {
-        const known = selectors.get(hint.b)
-        selectors.set(hint.b, known === undefined || known?.h === hint.h ? hint : null)
+      if (!hint.b || hint.k === "push") {
+        actions.push({ hint, seq: r.seq })
+        continue
       }
+      const scope = `${hint.k}:${hint.r ?? ""}`
+      const group = groups.get(scope) ?? { seq: r.seq, names: new Map(), ids: new Set<string>() }
+      group.names.set(hint.b, hint)
+      if (hint.h) group.ids.add(hint.h)
+      groups.set(scope, group)
+    }
+    for (const group of groups.values()) {
+      batches.push(group)
+      if (group.names.size === 1 && group.ids.size === 1) selectors.set([...group.names.keys()][0]!, [...group.ids][0]!)
     }
   }
-  // Either edit can be the one that printed the PR URL. Resolve an unambiguous
-  // selector before deduplication so the most recent edit sets the link deadline.
+  // One shell call has one output stream. Reserve known branch mappings first,
+  // then assign remaining IDs once per distinct name, not once per command.
+  for (const { names, ids, seq } of batches) {
+    for (const name of names.keys()) {
+      const known = selectors.get(name)
+      if (known) ids.delete(known)
+    }
+    for (const [name, hint] of names) {
+      const h = selectors.get(name) ?? ids.values().next().value
+      if (h) {
+        selectors.set(name, h)
+        ids.delete(h)
+      }
+      actions.push({ hint: { ...hint, h }, seq })
+    }
+    // Never discard a second returned ID for the same selector.
+    const first = names.values().next().value!
+    for (const h of ids) actions.push({ hint: { k: first.k, h }, seq })
+  }
   const byId = new Map<string | number, { hint: OutwardHint; seq: number }>()
   for (const { hint, seq } of actions) {
-    const target = hint.b && !hint.h && hint.k !== "push" ? (selectors.get(hint.b) ?? hint) : hint
-    byId.set(identityKey(target) ?? byId.size, { hint: target, seq })
+    if (hint.b && !hint.h && hint.k !== "push") hint.h = selectors.get(hint.b)
+    const key = identityKey(hint) ?? byId.size
+    if ((byId.get(key)?.seq ?? -1) <= seq) byId.set(key, { hint, seq })
   }
   const targets = [...byId.values()]
   if (!targets.length) return null
