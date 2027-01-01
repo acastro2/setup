@@ -4,8 +4,8 @@ import { judge, type ChoiceQuestion, type Question } from "../judgment.ts"
 import { hostTerminalSessions } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 
-import { parse } from "../shell/parse.ts"
 import { turnOf, type Turn } from "../turn.ts"
+import { linksCheck } from "./links.ts"
 import { allow, hit, q1, type Env, type Out } from "./util.ts"
 import { promptContractIssue, strictOutputIssue } from "./contracts.ts"
 import { liveUnkeptProcesses } from "./processes.ts"
@@ -54,52 +54,8 @@ function proofCheck(env: Env, edited: string[], reply: string): Check | null {
       }
 }
 
-// stop-links (Alex 2026-12-04): an outward change this turn needs its URL in the reply. AGENTS.md cited this rule
-// for weeks before it existed. A push, a PR or issue write, a ticket or page write, a Slack send: each has a URL.
-const GH_WRITES: Record<string, RegExp> = {
-  pr: /^(?:create|edit|comment|merge|close|ready)$/,
-  issue: /^(?:create|edit|comment|close)$/,
-  release: /^create$/,
-}
-// Real commands only (the shell parser drops heredocs and quoted text): `echo 'gh pr create'` changes nothing.
-const outwardShell = (line: string): boolean =>
-  parse(line).commands.some((c) => {
-    const pos = c
-      .slice(1)
-      .filter((x, i, all) => !x.startsWith("-") && !["-R", "--repo", "-C"].includes(all[i - 1] ?? ""))
-    if (c[0] === "git") return pos[0] === "push"
-    return c[0] === "gh" && !!GH_WRITES[pos[0] ?? ""]?.test(pos[1] ?? "")
-  })
-const OUTWARD_TOOL =
-  /^mcp:.*(?:createJiraIssue|editJiraIssue|transitionJiraIssue|JiraIssueComment|ConfluenceContent|slack_send_message|slack_create_canvas|slack_update_canvas|approve_command)$/
-export const LINKS_MSG =
-  "You made an outward change this turn (a push, a PR, a ticket, a page, a message) and your reply has no URL. Put the direct link to each change in the reply; for a local commit with no URL, say so."
-
-function linksCheck(env: Env, reply: string): Check | null {
-  if (/https?:\/\/\S+/.test(reply)) return null
-  const rows = env.db
-    .query(
-      `select seq, data_json from journal where session_id = ? and event = 'tool.after' and data_json is not null
-         and seq > coalesce((select min(seq) from journal where session_id = ? and turn = ?), 0)`,
-    )
-    .all(env.ev.session, env.ev.session, env.turn) as { seq: number; data_json: string }[]
-  let maxOutwardSeq = 0
-  for (const r of rows) {
-    const d = JSON.parse(r.data_json)
-    if (d.failed) continue
-    const isOutward = d.tool === "shell" ? outwardShell(String(d.arg ?? "")) : OUTWARD_TOOL.test(String(d.tool ?? ""))
-    if (isOutward && r.seq > maxOutwardSeq) maxOutwardSeq = r.seq
-  }
-  if (maxOutwardSeq === 0) return null
-  const priorStops = env.db
-    .query(
-      `select json_extract(data_json, '$.reply') as reply from journal
-        where session_id = ? and turn = ? and event = 'stop' and seq > ? and data_json is not null`,
-    )
-    .all(env.ev.session, env.turn, maxOutwardSeq) as { reply: string | null }[]
-  if (priorStops.some((r) => typeof r.reply === "string" && /https?:\/\/\S+/.test(r.reply))) return null
-  return { id: "stop-links", message: LINKS_MSG }
-}
+// stop-links (Alex 2026-12-04): each outward change this turn needs its matching URL in the reply.
+export { LINKS_MSG } from "./links.ts"
 
 // stop-finish: classify why a root session is stopping and send back a specific nudge until the
 // send-back cap is reached. A question-tool call, a chat-only done reply, a wrap_up this turn, or a
@@ -668,7 +624,10 @@ export async function stopChecks(env: Env): Promise<Out> {
       turn,
       sinceSeq,
     )
-    const prev: string[] = last?.data_json ? (JSON.parse(last.data_json).checks ?? []) : []
+    const prior = JSON.parse(last?.data_json ?? "{}")
+    const prev: string[] = (prior.checks ?? []).filter(
+      (id: string) => id !== "stop-links" || (prior.agent_id ?? null) === (ev.agentId ?? null),
+    )
     todo = fired.filter((c) => !prev.includes(c.id) || (REPEATS[c.id] ?? 1) > 1)
     if (!todo.length)
       return allow({
@@ -687,7 +646,10 @@ export async function stopChecks(env: Env): Promise<Out> {
     .all(ev.session, turn, sinceSeq) as { rule_id: string | null; data_json: string | null }[]) {
     const ids = new Set<string>(r.rule_id ? [r.rule_id] : [])
     try {
-      for (const id of JSON.parse(r.data_json ?? "{}").checks ?? []) ids.add(id)
+      const prior = JSON.parse(r.data_json ?? "{}")
+      for (const id of prior.checks ?? []) ids.add(id)
+      // Claude children share a session, not the parent's link obligation.
+      if ((prior.agent_id ?? null) !== (ev.agentId ?? null)) ids.delete("stop-links")
     } catch {}
     for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1)
   }

@@ -1,6 +1,17 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [3c47a86](https://github.com/acastro2/setup/commit/3c47a86237ff592f547c1c7f847ac628d16d7850)
+Updated: 2027-01-01, HEAD [aff6a57](https://github.com/acastro2/setup/commit/aff6a57556376752013e6d9e4b7f2575d77fb00a)
+
+## Shared procedures and direct links
+
+State: The guides and shared worker contract are live at `aff6a57`. A fresh session in each client opened `# Eval grading with Jev` through `skill-creator`, read the literal `WORKTREE: <absolute path>` requirement and named the correct verifier and retry target. The independent check passed. A second setup apply in a temporary home made zero changes.
+
+The installed harness at `3c47a86` accepted one link for two PR edits. The candidate passed 116 Claude and 122 OpenCode cases plus 36 control checks per client. Repeated edits to the same PR need one link after the last edit. A child reminder no longer consumes the parent's link reminder. A blank approval cannot reuse a previous turn's success. Both clients still blocked unfinished work after seven replies. No server is running for this work.
+
+Next:
+1. Check the release commit and CI. The activation review includes 80 earlier test deletions from [the test cleanup](https://github.com/acastro2/setup/commit/9873bc605d46b7a19ea0c833d37acaeeeb532586).
+2. Request separate harness approval. Check both installed clients in fresh locations. Do not reload existing sessions.
+3. Remove this block after live proof.
 
 ## Private terminal reports
 

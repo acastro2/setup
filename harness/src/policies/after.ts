@@ -5,6 +5,7 @@ import { toolKind } from "../turn.ts"
 import { guardJevRepeat } from "./contracts.ts"
 import { hasPendingQuestion, isWorker } from "./root.ts"
 import { allow, q1, toolData, type Env, type Out } from "./util.ts"
+import { outwardHints, tracksOutward } from "./links.ts"
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/
 const OC_PREFIX = "User has answered your questions: "
@@ -328,6 +329,7 @@ function grantFromQuestion(env: Env): { token_id: string; target: string; offer_
 export function afterTool(env: Env): Out {
   const { db, ev } = env
   const base = toolData(ev)
+  if (tracksOutward(ev.toolName)) base.outward = outwardHints(ev, db)
   const kind = toolKind(ev.toolName)
   const jev = guardJevRepeat(env)
 
