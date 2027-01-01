@@ -1,28 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [a0acdbe](https://github.com/acastro2/setup/commit/a0acdbee730fe36d84a8963258ce06fcd983400d)
-
-## Host guides and skill triggers (2026-12-31)
-
-State: The approved harness `de5b23e` is live. Both clients loaded `coding` for the small review and credited a whole PR read. The 16 native runs exited 0. The Claude contract answer inferred `general-purpose` for implementation, so the guide now names `subagent_type: "general"` explicitly. The nested `Explore` check passed after five stop-hook send-backs. It does not create the named verifier event for `wrap_up`. All 125 targeted tests passed and 167 replay decisions matched `0b41ee8`. The separate change in `a0acdbe` remains intact.
-
-Next:
-
-1. Check the Claude builder binding again with the saved prompt after sync.
-2. Remove only this block after live verification.
-
-Running processes for this work: none.
-
-Check from the repo root:
-
-- `bun test skills/prompting/tests/scout.test.ts`
-- `bun scripts/skills_build.ts`
-- `env PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`
-- `uv run --with pyyaml==6.0.4 python scripts/validate_skill_graph.py`
-- `./mise-tasks/check config-audit`
-- `git diff --check`
-
-Expect exit 0 for each. Do not run full `scripts/check.sh` locally; CI runs it.
+Updated: 2026-12-31, HEAD [5a56237](https://github.com/acastro2/setup/commit/5a56237f59aeb6ced46de078e96c071756b51614)
 
 ## Private terminal reports
 
