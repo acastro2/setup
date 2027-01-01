@@ -1070,7 +1070,12 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   let pending: Redirect = null
   const heredocs: string[] = []
   const readers = out.actionsOnly ? new Map<number, { prog: string; dirs: Dirs }>() : null
-  let segHeredoc: number | undefined
+  // Only the final binding of the program's descriptor supplies its input.
+  // A descriptor copy (`<&3`) takes the value bound at that point.
+  type Input = { doc: number } | { text: string } | { file: string }
+  const inputs = out.actionsOnly ? new Map<number, Input>() : null
+  let inputFd = 0
+  let copyFd = false
   let docs: string[] = [] // heredoc bodies and here-strings of the current line
   let lineProg = out.programs.length
   let lineCmd = out.commands.length
@@ -1079,7 +1084,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   const parens: Dirs[] = []
   let i = 0
   // What feeds the current command's stdin, for a shell or interpreter that reads its program from there.
-  type Src = { cmd: string[] | null; doc: boolean; heredoc?: number } // the segment before a `|`
+  type Src = { cmd: string[] | null; doc: boolean; input?: Input } // the segment before a `|`
   let segIn: string | null = null // target of `< file`
   let segDoc = false // the current segment has a heredoc or here-string
   let segHere: string[] = [] // here-strings (`<<< text`) of the current segment
@@ -1103,11 +1108,13 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     else if (kind === "dup") {
       if (!/^(\d+|-)$/.test(w)) addRedirect(w)
     } else if (kind === "heredoc") {
-      segHeredoc = heredocs.length
+      inputs?.set(inputFd, { doc: heredocs.length })
       heredocs.push(w)
-    } else if (kind === "here" || kind === "in") {
-      segHeredoc = undefined
-      if (kind === "here") segHere.push(w)
+    } else if (kind === "here") {
+      if (inputs) inputs.set(inputFd, { text: w })
+      else segHere.push(w)
+    } else if (kind === "in") {
+      if (inputs) inputs.set(inputFd, (copyFd ? inputs.get(Number(w)) : null) ?? { file: w })
       else segIn = w
     } else if (kind === null) {
       const afterC = seg[seg.length - 1] === "-C"
@@ -1299,6 +1306,11 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     pending = null
     const pipeSrc = pendingPipe
     pendingPipe = null
+    const input = inputs?.get(0) ?? pipeSrc?.input
+    if (inputs) {
+      segDoc = !!input && !("file" in input)
+      if (input && "file" in input) segIn = input.file
+    }
     let last: string[] | null = null
     if (seg.length) {
       recordAssigns(seg)
@@ -1308,7 +1320,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
         expandGitCTilde(c, seg, segTilde)
         if ((decoded || procDecoded) && (SHELLS.has(c[0]) || c[0] === "source" || c[0] === ".")) out.decodedShell = true
         if (isDecoder(c)) decoded = true
-        stdinCheck(c, pipeSrc)
+        stdinCheck(c, inputs?.has(0) ? null : pipeSrc)
         // A here-string is the program text only for a shell or interpreter in the same command.
         if (segHere.length) {
           if (SHELLS.has(c[0]) && shellReadsStdin(c)) for (const d of segHere) feed(d, null)
@@ -1321,14 +1333,17 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     lastSeg = { cmd: last, doc: segDoc }
     // A shell on the same line is not evidence it ran this body. Keep the
     // reader with its own input, including a pipeline such as `cat <<A | sh`.
-    if (readers && last) {
-      const doc = segDoc ? segHeredoc : segIn === null ? pipeSrc?.heredoc : undefined
-      if (doc !== undefined) {
-        if (readsProgramFromStdin(last, true)) readers.set(doc, { prog: last[0], dirs: out.cwd })
-        else if (last[0] === "cat" || last[0] === "tee") lastSeg.heredoc = doc
+    if (readers && inputs && last) {
+      const fd = /^\/dev\/fd\/(\d+)$/.exec(scriptArg(last) ?? "")
+      const source = fd ? inputs.get(Number(fd[1])) : input
+      if (source && (fd || readsProgramFromStdin(last, true))) {
+        if ("doc" in source) readers.set(source.doc, { prog: last[0], dirs: out.cwd })
+        if ("text" in source) feed(source.text, SHELLS.has(last[0]) ? null : last[0])
+      } else if (last[0] === "cat" || last[0] === "tee") {
+        lastSeg.input = input
       }
     }
-    segHeredoc = undefined
+    inputs?.clear()
     segIn = null
     segDoc = false
     segProcs = []
@@ -1365,9 +1380,13 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   }
   const dropFd = () => {
     if (inWord && /^\d+$/.test(cur)) {
+      const fd = Number(cur)
       cur = ""
       inWord = false
-    } else flush()
+      return fd
+    }
+    flush()
+    return 0
   }
 
   while (i < n) {
@@ -1555,7 +1574,8 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
       inWord = true
       i = Math.min(end + 1, n)
     } else if (c === "<") {
-      dropFd()
+      inputFd = dropFd()
+      copyFd = false
       if (line.startsWith("<<<", i)) {
         i += 3
         pending = "here"
@@ -1567,7 +1587,10 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
         segDoc = true
       } else {
         i++
-        if (line[i] === "&") i++
+        if (line[i] === "&") {
+          copyFd = true
+          i++
+        }
         pending = "in"
       }
     } else {
