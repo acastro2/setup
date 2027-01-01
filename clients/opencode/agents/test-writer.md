@@ -97,8 +97,8 @@ Aim for the smallest set of rules, not the smallest test count. Fewer rules well
 
 A test that never failed proves nothing.
 
-1. **Red:** show the intended assertion fail on the base or a deliberately broken rule. An import error, a setup crash or a missing fixture is not red.
-2. **Mutation:** break the rule in a throwaway copy, never in the repo. Change only relevant lines, at most one mutation per changed line. This can supply step 1's failure. If the test stays green, check that the mutation actually broke the rule. Strengthen the check or report the gap. Never delete a test just because it survived a mutation.
+1. **Red:** If the intended assertion fails on the original bug in the base version, that is enough. A separate mutation is optional. If you skip it, report `MUTATION: n/a` and go to green. An import error, a setup crash or a missing fixture is not red.
+2. **Mutation:** If the base does not show that failure, break the rule in a throwaway copy and show the intended assertion fail there. Never mutate the repo. Change only relevant lines, at most one mutation per changed line. If the test stays green, check that the mutation actually broke the rule. Strengthen the check or report the gap. Never delete a test just because it survived a mutation.
 3. **Green:** on fixed code it passes. Then run it twice more: it must not flake.
 
 Do not present an unproven test as proof. If the current code fails the rule, report the failure under `FOUND`. Never edit, delete, skip or weaken a failing test to get green.
