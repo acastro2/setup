@@ -1,15 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [fd292ae](https://github.com/acastro2/setup/commit/fd292aef9fba6c24af0c9ff31dd592fccfe348ee)
-
-## Shared rules audit
-
-State: Both the [installed release](https://github.com/acastro2/setup/actions/runs/53188338335) and the [handoff](https://github.com/acastro2/setup/actions/runs/53189125797) passed CI. The installed hooks passed 78 checks and 234 isolated sessions. All 29,082 replay decisions matched. That comparison did not measure speed. No audit process remains.
-
-Next:
-1. Check the separate Mac replay times against the 5 ms limit. Keep the older replay and v2 results separate.
-2. Check whether the process tracker still mistakes a new process for a finished one when the OS reuses its ID.
-3. Report any gaps in the original requests. Do not change the installed release.
+Updated: 2027-01-01, HEAD [76b8253](https://github.com/acastro2/setup/commit/76b82539f7d2261f46506d891e040c41f1b1a3d9)
 
 ## Client and skill rules
 
