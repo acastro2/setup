@@ -6,8 +6,9 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readSessionTreeCost } from "../cost/usage.ts"
 import { judge, type Question } from "../judgment.ts"
 import { append, hostTerminalSessions, upsertSession } from "../ledger/journal.ts"
-import type { Turn } from "../turn.ts"
+import type { Call, Turn } from "../turn.ts"
 import { closeSessionWorkstreams } from "../worktree/lifecycle.ts"
+import { isRealWorkTool, shellRealWork } from "./links.ts"
 import { liveKeptProcesses, liveUnkeptProcesses, type LiveProcess } from "./processes.ts"
 import { nonRoot } from "./root.ts"
 import { q1, shortArg } from "./util.ts"
@@ -19,9 +20,6 @@ export const LIVE_WORK_MS = 30 * 60_000
 
 const ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const ULID_TIME_PREFIX = /^[0-9A-HJKMNP-TV-Z]{10}/
-const REAL_WORK_SHELL =
-  /\bgit\s+(?:-C\s+\S+\s+)?(?:push|commit)\b|\bgh\s+pr\s+(?:create|merge)\b|harness_apply|\btofu\s+apply\b/
-const REAL_WORK_TOOL = /^(?:mcp:harness:)?(?:harness_apply|approve_command|verify)$/
 // Configured read-only research roles (their agent config denies edit/write). A turn whose only
 // work is finished research from these roles needs no wrap-up; any other or missing role fails closed.
 const RESEARCH_ROLES = new Set([
@@ -134,6 +132,14 @@ export function ownLiveWork(db: Database, session: string, now: number): boolean
 // an orphan row with no role unless the parent turn has a real subagent spawn event to account for it.
 export type WorkerWorkScope = "all" | "launched"
 
+function callRealWork(call: Call): boolean {
+  if (call.failed) return false
+  if (call.data.real_work === true) return true
+  if (call.data.real_work === false) return false
+  // Rows from before the derived field keep their previous evidence.
+  return call.kind === "shell" ? shellRealWork(call.arg) : isRealWorkTool(call.tool)
+}
+
 export function hasRealWorkThisTurn(
   db: Database,
   session: string,
@@ -142,8 +148,7 @@ export function hasRealWorkThisTurn(
   workerScope: WorkerWorkScope = "all",
 ): boolean {
   if (t.edited.length > 0) return true
-  if (t.shell.some((s) => !s.failed && REAL_WORK_SHELL.test(s.command))) return true
-  if (t.calls.some((call) => !call.failed && REAL_WORK_TOOL.test(call.tool))) return true
+  if (t.calls.some(callRealWork)) return true
 
   const bounds = q1<{ seq: number | null; time: number | null }>(
     db,

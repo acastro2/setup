@@ -5,7 +5,7 @@ import { toolKind } from "../turn.ts"
 import { guardJevRepeat } from "./contracts.ts"
 import { hasPendingQuestion, isWorker } from "./root.ts"
 import { allow, q1, toolData, type Env, type Out } from "./util.ts"
-import { outwardHints, tracksOutward } from "./links.ts"
+import { isRealWorkTool, outwardHints, realWork, shellCreatesPr, tracksOutward } from "./links.ts"
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/
 const OC_PREFIX = "User has answered your questions: "
@@ -330,11 +330,12 @@ export function afterTool(env: Env): Out {
   const { db, ev } = env
   const base = toolData(ev)
   if (tracksOutward(ev.toolName)) base.outward = outwardHints(ev, db)
+  if (ev.toolName === "shell" || isRealWorkTool(ev.toolName)) base.real_work = realWork(ev, db)
   const kind = toolKind(ev.toolName)
   const jev = guardJevRepeat(env)
 
   // gh pr create: watch the new PR so the waker can wake this session.
-  if (kind === "shell" && !ev.failed && /\bgh\s+pr\s+create\b/.test(String(ev.input?.command ?? ""))) {
+  if (kind === "shell" && !ev.failed && shellCreatesPr(String(ev.input?.command ?? ""))) {
     const m = PR_URL.exec(ev.output ?? "")
     if (m) {
       const target = `${m[1]}#${m[2]}`

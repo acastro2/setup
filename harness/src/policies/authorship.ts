@@ -61,14 +61,37 @@ const COMMIT_VALUE_FLAGS = new Set([
   "--template",
   "--trailer",
   "--cleanup",
-  "-u",
-  "--untracked-files",
-  "-S",
-  "--gpg-sign",
+  "-U",
+  "--unified",
+  "--inter-hunk-context",
   "--pathspec-from-file",
 ])
 
-const COMMIT_NON_WRITING_FLAGS = new Set(["--dry-run", "--short", "--porcelain", "--long", "--help", "-h"])
+// Git accepts -am VALUE as well as -m VALUE. Optional -S and -u values must be attached.
+export function commitWrites(args: string[]): boolean {
+  let dry = false
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+    if (arg === "--") break
+    if (arg === "--help") return false
+    if (arg === "--dry-run") dry = true
+    if (arg === "--no-dry-run") dry = false
+    if (arg === "--long" || arg === "--short" || arg === "--porcelain" || arg.startsWith("--porcelain=")) return false
+    if (arg.startsWith("--")) {
+      if (COMMIT_VALUE_FLAGS.has(arg)) i++
+    } else if (arg.startsWith("-")) {
+      for (let j = 1; j < arg.length; j++) {
+        if (arg[j] === "h") return false
+        if (arg[j] === "S" || arg[j] === "u") break
+        if (COMMIT_VALUE_FLAGS.has(`-${arg[j]}`)) {
+          if (j === arg.length - 1) i++
+          break
+        }
+      }
+    }
+  }
+  return !dry
+}
 
 export interface CommitAuthorship {
   sha: string
@@ -97,20 +120,7 @@ export function commitDirs(command: string, cwd: string): string[] {
     }
     if (a[i] !== "commit") continue
 
-    let skip = false
-    for (let j = i + 1; j < a.length; j++) {
-      const w = a[j]!
-      if (w === "--") break
-      if (COMMIT_VALUE_FLAGS.has(w)) {
-        j++
-        continue
-      }
-      if (COMMIT_NON_WRITING_FLAGS.has(w)) {
-        skip = true
-        break
-      }
-    }
-    if (skip) continue
+    if (!commitWrites(a.slice(i + 1))) continue
     if (dirs[dirs.length - 1] !== dir) dirs.push(dir)
   }
   return dirs

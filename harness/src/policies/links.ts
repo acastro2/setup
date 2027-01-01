@@ -7,7 +7,6 @@ import {
   GH_API_VAL_FLAGS,
   firstPositional,
   ghApiWrites,
-  hasHelpFlag,
   normalizeRepo,
   parseGhApiArgs,
   parseGhArgs,
@@ -16,6 +15,7 @@ import {
   REST_PR_REVIEW_RE,
 } from "../shell/gh.ts"
 import type { HarnessEvent } from "../types.ts"
+import { commitWrites } from "./authorship.ts"
 import { q1, type Env } from "./util.ts"
 
 export const LINKS_MSG =
@@ -299,35 +299,62 @@ function gitBuild(args: string[]): { sub: string; rest: string[] } | null {
   return null
 }
 
-function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): OutwardHint[] {
-  const g = gitBuild(args)
-  if (!g || g.sub !== "push") return []
+const PUSH_LONG_VALUE = VALUE("--push-option --receive-pack --exec --repo")
+const PUSH_SHORT_VALUE = VALUE("o")
+
+function boolValue(raw: string): boolean | null {
+  const v = raw.trim().toLowerCase()
+  if (["true", "1", "t", "yes", "on"].includes(v)) return true
+  if (["false", "0", "f", "no", "off"].includes(v)) return false
+  return null
+}
+
+function gitPushFlags(rest: string[]): { dry: boolean; help: boolean; repoOpt: string | null; pos: string[] } {
   let dry = false
   let help = false
   let repoOpt: string | null = null
   const pos: string[] = []
-  const value = VALUE("-o --push-option --receive-pack --exec")
-  for (let i = 0; i < g.rest.length; i++) {
-    const a = g.rest[i]!
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!
     if (a === "--") {
-      pos.push(...g.rest.slice(i + 1))
+      pos.push(...rest.slice(i + 1))
       break
     }
     if (!a.startsWith("-") || a === "-") {
       pos.push(a)
       continue
     }
-    if (a === "--dry-run") dry = true
-    else if (a === "--help" || a === "-h") help = true
-    else if (a === "--repo") repoOpt = g.rest[++i] ?? null
-    else if (a.startsWith("--repo=")) repoOpt = a.slice(7) || null
-    else if (a.startsWith("--") && a.includes("=")) continue
-    else if (value.has(a)) i++
-    else if (/^-[A-Za-z]+$/.test(a)) {
-      if (a.includes("n")) dry = true
-      if (a.includes("h")) help = true
+    if (a.startsWith("--")) {
+      const eq = a.indexOf("=")
+      const name = eq >= 0 ? a.slice(0, eq) : a
+      const val = eq >= 0 ? a.slice(eq + 1) : undefined
+      const negated = name.startsWith("--no-")
+      const base = negated ? `--${name.slice(5)}` : name
+      if (base === "--dry-run") dry = negated ? false : val === undefined ? true : (boolValue(val) ?? false)
+      else if (base === "--help") help = negated ? false : val === undefined ? true : (boolValue(val) ?? false)
+      else if (name === "--repo") {
+        repoOpt = val !== undefined ? val || null : (rest[++i] ?? null)
+      } else if (PUSH_LONG_VALUE.has(name) && val === undefined) i++
+      continue
+    }
+    const chars = a.slice(1)
+    for (let j = 0; j < chars.length; j++) {
+      const ch = chars[j]!
+      if (PUSH_SHORT_VALUE.has(ch)) {
+        if (j === chars.length - 1) i++
+        break
+      }
+      if (ch === "n") dry = true
+      if (ch === "h") help = true
     }
   }
+  return { dry, help, repoOpt, pos }
+}
+
+function gitPushHints(args: string[], output: string | undefined, refs: Ref[]): OutwardHint[] {
+  const g = gitBuild(args)
+  if (!g || g.sub !== "push") return []
+  const { dry, help, repoOpt, pos } = gitPushFlags(g.rest)
   if (dry || help) return []
   const remote = repoOpt ?? pos[0] ?? null
   const spec = repoOpt ? pos : pos.slice(1)
@@ -404,9 +431,27 @@ function splitGhGlobal(raw: string[]): { repo: string | null; args: string[] } {
   return { repo, args: [] }
 }
 
+function ghPreview(args: string[]): boolean {
+  let dry = false
+  let help = false
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!
+    if (a === "--") break
+    if (HELP_VALUE.has(a)) {
+      i++
+      continue
+    }
+    if (a === "--help" || a === "-h") help = true
+    else if (a.startsWith("--help=") || a.startsWith("-h=")) help = boolValue(a.split("=")[1]!) ?? help
+    else if (a === "--dry-run") dry = true
+    else if (a.startsWith("--dry-run=")) dry = boolValue(a.slice("--dry-run=".length)) ?? dry
+  }
+  return dry || help
+}
+
 function ghHints(rawArgs: string[]): OutwardHint[] {
   const { repo: preRepo, args } = splitGhGlobal(rawArgs)
-  if (!args.length || hasHelpFlag(args, HELP_VALUE) || args.includes("--dry-run")) return []
+  if (!args.length || ghPreview(args)) return []
   const cmd = args[0]!.toLowerCase()
   const rest = args.slice(1)
   const repo0 = normalizeRepo(preRepo ?? undefined)
@@ -587,18 +632,13 @@ function mcpHints(kind: string, input: Record<string, unknown>, output: string |
   return []
 }
 
-function approveRan(ev: HarnessEvent, command: string, db?: Database): boolean {
-  const out = ev.output ?? ""
-  if (out.trim()) {
-    const ran = /\bRan `([^`]+)`(?: as \S+)? \(exit 0\)\./.exec(out)?.[1]
-    return ran === command || ran === JSON.stringify(command).slice(1, -1)
-  }
-  if (!db || ev.agentId) return false
-  const row = q1<{ event: string; command: string | null }>(
+function approvalRow(ev: HarnessEvent, db?: Database): { event: string; command: string | null } | null {
+  if (!db || ev.agentId) return null
+  return q1<{ event: string; command: string | null }>(
     db,
     `select event, json_extract(data_json, '$.command') as command from journal
        where session_id = ? and time between ? and ?
-         and (event in ('prompt', 'command.done', 'command.failed', 'command.skipped', 'command.declined', 'grant.offer', 'command.approved')
+         and (event in ('prompt', 'command.done', 'command.failed', 'command.skipped', 'command.declined', 'grant.offer', 'command.approved', 'elicit.declined', 'elicit.failed')
            or (event = 'tool.after' and json_extract(data_json, '$.tool') = ?))
        order by seq desc limit 1`,
     ev.session,
@@ -606,6 +646,21 @@ function approveRan(ev: HarnessEvent, command: string, db?: Database): boolean {
     ev.time + 60_000,
     ev.toolName ?? null,
   )
+}
+
+const RAN_LINE = /\bRan `([^`]+)`(?: as \S+)? \(exit (\d+)\)\./
+
+function ranExit(out: string, command: string): number | null {
+  const m = RAN_LINE.exec(out)
+  if (!m) return null
+  if (m[1] !== command && m[1] !== JSON.stringify(command).slice(1, -1)) return null
+  return Number(m[2])
+}
+
+function approveRan(ev: HarnessEvent, command: string, db?: Database): boolean {
+  const out = ev.output ?? ""
+  if (out.trim()) return ranExit(out, command) === 0
+  const row = approvalRow(ev, db)
   return row?.event === "command.done" && row.command === command.trim()
 }
 
@@ -630,6 +685,158 @@ export function outwardHints(ev: HarnessEvent, db?: Database): OutwardHint[] {
     return kind ? mcpHints(kind, input, ev.output) : []
   } catch {
     return []
+  }
+}
+
+// ---- real work evidence (stop-finish) ----
+
+const REAL_WORK_TOOL_RE = /^(?:mcp:harness:)?(?:harness_apply|approve_command|verify)$/
+const LEGACY_REAL_WORK_SHELL =
+  /\bgit\s+(?:-C\s+\S+\s+)?(?:push|commit)\b|\bgh\s+pr\s+(?:create|merge)\b|harness_apply|\btofu\s+apply\b/
+const PR_WORK_SUBS = ["create", "merge"]
+const PR_CREATE_SUBS = ["create"]
+const DATA_PROGS = new Set(
+  "echo printf cat grep egrep fgrep rg ag sed awk gawk mawk nawk head tail less more diff sort wc tr cut ls find file stat bat jq yq tee man tldr which type whereis read test [ [[ true false sleep".split(
+    " ",
+  ),
+)
+const progName = (c: string[]): string => (c[0] ?? "").split("/").pop() ?? ""
+
+function ghPrCommand(args: string[], subs: string[]): boolean {
+  const { args: ga } = splitGhGlobal(args)
+  if (!ga.length || ghPreview(ga)) return false
+  return (ga[0] ?? "").toLowerCase() === "pr" && subs.includes((ga[1] ?? "").toLowerCase())
+}
+
+function tofuApply(args: string[]): boolean {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!
+    if (a === "-chdir") {
+      i++
+      continue
+    }
+    if (a.startsWith("-")) continue
+    if (a !== "apply") return false
+    for (let j = i + 1; j < args.length; j++) {
+      const b = args[j]!
+      if (b === "--") break
+      if (b === "-help" || b === "--help" || b === "-h") return false
+    }
+    return true
+  }
+  return false
+}
+
+const REAL_WORK_RUNNERS = new Set(["git", "gh", "tofu", "harness_apply"])
+
+function runnerRealWork(prog: string, args: string[], output: string | undefined): boolean {
+  if (prog === "harness_apply") return true
+  if (prog === "tofu") return tofuApply(args)
+  if (prog === "gh") return ghPrCommand(args, PR_WORK_SUBS)
+  if (prog !== "git") return false
+  const g = gitBuild(args)
+  if (g?.sub === "push") return gitPushHints(args, output, []).length > 0
+  if (g?.sub === "commit") return commitWrites(g.rest)
+  return false
+}
+
+function tokensRealWork(tokens: string[], output?: string): boolean {
+  for (let i = 0; i < tokens.length; i++) {
+    const prog = (tokens[i] ?? "").split("/").pop() ?? ""
+    if (REAL_WORK_RUNNERS.has(prog) && runnerRealWork(prog, tokens.slice(i + 1), output)) return true
+  }
+  return false
+}
+
+// Same parsed commands and flag rules as stop-links, limited to real changes: commit, non-dry push,
+// PR create/merge, tofu apply, and harness_apply. A failed or unknown parse keeps the old obligation.
+export function shellRealWork(command: string, output?: string): boolean {
+  let P
+  try {
+    P = parse(command)
+  } catch {
+    return LEGACY_REAL_WORK_SHELL.test(command)
+  }
+  try {
+    for (const c of P.commands) {
+      const prog = progName(c)
+      if (REAL_WORK_RUNNERS.has(prog)) {
+        if (runnerRealWork(prog, c.slice(1), output)) return true
+      } else if (!DATA_PROGS.has(prog) && tokensRealWork(c.slice(1), output)) {
+        return true
+      }
+    }
+    return P.opaque.length > 0 && LEGACY_REAL_WORK_SHELL.test(command)
+  } catch {
+    return LEGACY_REAL_WORK_SHELL.test(command)
+  }
+}
+
+export function shellCreatesPr(command: string): boolean {
+  try {
+    return parse(command).commands.some((c) => progName(c) === "gh" && ghPrCommand(c.slice(1), PR_CREATE_SUBS))
+  } catch {
+    return false
+  }
+}
+
+export const isRealWorkTool = (name: unknown): boolean => REAL_WORK_TOOL_RE.test(String(name ?? ""))
+
+function blockedApprovalOutput(out: string): boolean {
+  return (
+    /\\?"needs_question\\?"\s*:\s*true\b/.test(out) ||
+    /\\?"ok\\?"\s*:\s*false\b/.test(out) ||
+    /\b(?:Nothing was run|Nothing was done|Alex said No)\b/i.test(out) ||
+    /\b(?:waiting (?:for|on)|awaiting|pending)\s+(?:your\s+)?(?:approval|confirmation)\b/i.test(out) ||
+    /\bapproval (?:is )?(?:pending|required|needed)\b/i.test(out) ||
+    /\bDeclined\b/i.test(out) ||
+    /\bfailed \(exit\s+[1-9]\d*\)/i.test(out) ||
+    /\bRan `[^`]+`(?: as \S+)? \(exit [1-9]\d*\)\./i.test(out)
+  )
+}
+
+function approveWork(ev: HarnessEvent, command: string, db?: Database): boolean {
+  const out = ev.output ?? ""
+  if (out.trim()) {
+    const exit = ranExit(out, command)
+    if (exit !== null) return exit === 0
+    if (blockedApprovalOutput(out)) return false
+  }
+  const row = approvalRow(ev, db)
+  if (row) {
+    if (row.event === "command.done") return row.command !== null && row.command === command.trim()
+    if (row.event !== "prompt" && row.event !== "tool.after") return false
+  }
+  return true
+}
+
+function applyWork(ev: HarnessEvent, db?: Database): boolean {
+  const out = (ev.output ?? "").trim()
+  if (out) return !blockedApprovalOutput(out)
+  const row = approvalRow(ev, db)
+  if (row && row.event !== "prompt" && row.event !== "tool.after" && row.event !== "command.done") return false
+  return true
+}
+
+export function realWork(ev: HarnessEvent, db?: Database): boolean {
+  if (ev.event !== "tool.after" || ev.failed) return false
+  const name = String(ev.toolName ?? "")
+  const input = (ev.input ?? {}) as Record<string, unknown>
+  try {
+    if (name === "shell") {
+      const command = strVal(input.command)
+      return command ? shellRealWork(command, ev.output) : false
+    }
+    if (!isRealWorkTool(name)) return false
+    const tool = name.split(":").pop() ?? name
+    if (tool === "verify") return true
+    if (tool === "approve_command") {
+      const command = strVal(input.command)
+      return !!command && approveWork(ev, command, db)
+    }
+    return tool === "harness_apply" ? applyWork(ev, db) : false
+  } catch {
+    return name === "shell" ? LEGACY_REAL_WORK_SHELL.test(String(input.command ?? "")) : isRealWorkTool(name)
   }
 }
 
