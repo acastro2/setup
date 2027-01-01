@@ -59,11 +59,7 @@ Swap the two signal hexes for the brand.
 
 ## Icons
 
-- Set: **Lucide**, outline only, drawn on a 24px grid with `stroke-width: 1.5`, round caps and joins, `stroke: currentColor`, no fill.
-- Sizes: 16px inline with labels and in buttons, 20px in navigation, 24px standalone.
-- Icons take the color of their text. Only the active navigation item's bar is signal; icons are not signal-colored.
-- Status keeps its text symbols (✓ ▲ ✕ ⓘ ● ○); do not swap them for icons.
-- Icon-only buttons need an accessible label and a 44px touch target.
+Interface icons for navigation, actions, and status use [lucide-icons](../../lucide-icons/SKILL.md). That skill keeps the Lucide set when matching a product's style, the 16/20/24 size roles, labels by default, familiar named icon-only buttons, and status icons with a visible word. Do not add a separate text-symbol rule.
 
 ## Changelog
 

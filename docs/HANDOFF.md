@@ -2,6 +2,12 @@
 
 Updated: 2027-01-01, HEAD [76b8253](https://github.com/acastro2/setup/commit/76b82539f7d2261f46506d891e040c41f1b1a3d9)
 
+## Lucide icons skill (2027-01-01)
+
+`skills/lucide-icons/SKILL.md` is a standalone local skill for accessible interface icons. [visual-design](../skills/visual-design/SKILL.md) loads it by default for interface design. Lucide icons cue navigation, actions and status with visible labels; familiar named icon-only buttons keep an accessible name and a 44px target, and only stateful buttons carry state attributes. Status uses Lucide icons with its word and color, replacing the old text-symbol rule in `skills/visual-design/references/developer-targets.md`. The visual-design motion rules are unchanged. `docs/skills.md` lists the skill as Alex's own work.
+
+Check: `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck`.
+
 ## Client and skill rules
 
 On 2027-01-01 Alex approved the [routing-only guard](https://github.com/acastro2/setup/commit/b4fbfafb839dc23669b048b8a51398ebba5b01e6) on top of [8b9f52e](https://github.com/acastro2/setup/commit/8b9f52e072995d70cdff295a760242dd0d01a8e2). We verified it on this Mac. Mechanical work checks the builder, not the CI watcher. The live OpenCode agent list and builder session records agreed. The guard rejected eight invalid cases in each profile.

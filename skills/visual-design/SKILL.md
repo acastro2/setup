@@ -24,6 +24,7 @@ Load each missing skill once. Never call back the skill that sent the work here.
 | --- | --- |
 | Shared words: UI labels, microcopy, docs, slide copy, PR descriptions | [writing](../writing/SKILL.md). Never load it for private replies to Alex |
 | Any code write or change | [coding](../coding/SKILL.md) before the first edit. In a review-only task, do not edit |
+| Interface icons: navigation, actions, and status cues | [lucide-icons](../lucide-icons/SKILL.md), always for interface design |
 | Relationships, flows, architecture, state, or sequence structure | [diagrams](../diagrams/SKILL.md) for structure and facts. Keep chart and scene styling here |
 | Normal UI polish, design, layout, and interface review | Installed steered `impeccable` |
 | Generic AI-looking UI cleanup (`unslop`) | Installed steered `unslop` |
@@ -61,7 +62,7 @@ Read only the guide or reference the task needs. For a standard dashboard, panel
 | Hand-built SVG charts, palettes, or diagram marks | [charts guide](references/charts-diagrams.md) |
 | Motion tokens, theme toggle, or brand derivation | [motion and theme](references/motion-theme-toggle.md) |
 | Slides, Word, PDF, spreadsheet, blog, and other media playbooks | [media playbooks](references/slides-docs-spreadsheets.md) |
-| Tailwind, Marp, Grafana, CLI output, logos, and icons | [developer targets](references/developer-targets.md) |
+| Tailwind, Marp, Grafana, CLI output, and logos | [developer targets](references/developer-targets.md) |
 | Animated isometric scenes, icon mode, and stills | [scenes guide](scenes/guide.md) |
 
 PR descriptions keep [the canonical PR standards](../writing/references/pr-description.md); diagram patterns for a PR come from `diagrams`.
