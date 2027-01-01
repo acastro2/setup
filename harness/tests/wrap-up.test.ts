@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { fromClaude } from "../src/adapters/normalize.ts"
 import { closeCore, decide } from "../src/core.ts"
 import { openLedger } from "../src/ledger/db.ts"
 import { append, upsertSession } from "../src/ledger/journal.ts"
@@ -308,16 +309,36 @@ test("after wrap_up, wait_own/announced stops are allowed, focus/stale/objective
   expect(nudged).toBe(true)
 })
 
-test("done-stop with real work and no wrap_up keeps sending back to wrap_up until the cap; chat-only done-stop is allowed", async () => {
+test("Given real work and no wrap_up, When the root keeps finishing past the cap, Then it is still sent back with new guidance; chat-only is allowed", async () => {
   const now = Date.now()
-  const untilCap = async (session: string, reply: string) => {
-    for (let i = 0; i < SENDBACK_CAP; i++) {
+  const pastCap = async (session: string, reply: string) => {
+    for (let i = 0; i < SENDBACK_CAP + 2; i++) {
       const d = await decide(ev({ event: "stop", session, reply, time: now + 20 + i }))
       expect(d.outcome).toBe("deny")
       expect(d.ruleId).toBe("stop-finish")
-      expect(d.message).toBe(WRAPUP_NUDGE_MSG)
+      if (i === 0) {
+        expect(d.message).toBe(WRAPUP_NUDGE_MSG)
+        continue
+      }
+      // A repeated miss changes the approach: it is not the first reminder again, and it asks for the missing proof.
+      expect(d.message).not.toBe(WRAPUP_NUDGE_MSG)
+      expect(d.message).toContain("wrap_up")
+      expect(d.message).toMatch(/proof/i)
     }
-    expect((await decide(ev({ event: "stop", session, reply, time: now + 30 }))).outcome).toBe("allow")
+  }
+
+  // A reply that only announces the next step, after a commit: its first guidance may differ, the cap must not apply.
+  await decide(ev({ event: "prompt", session: "s_announced", prompt: "ship it", time: now }))
+  await decide(ev({ event: "tool.after", session: "s_announced", toolName: "shell", input: { command: "git commit -am fix" }, time: now + 10 }))
+  let firstAnnounced: string | undefined
+  for (let i = 0; i <= SENDBACK_CAP; i++) {
+    const d = await decide(
+      ev({ event: "stop", session: "s_announced", reply: "Next I will run the deploy.", stopActive: i > 0, time: now + 20 + i }),
+    )
+    expect(d.outcome).toBe("deny")
+    expect(d.ruleId).toBe("stop-finish")
+    if (i === 0) firstAnnounced = d.message
+    else expect(d.message).not.toBe(firstAnnounced)
   }
 
   // 1. Shell push real work
@@ -331,17 +352,17 @@ test("done-stop with real work and no wrap_up keeps sending back to wrap_up unti
       time: now + 10,
     }),
   )
-  await untilCap("s_shell", "Pushed the fix to feat-wrap-up.")
+  await pastCap("s_shell", "Pushed the fix to feat-wrap-up.")
 
   // 2. Worker spawned this turn
   await decide(ev({ event: "prompt", session: "s_worker_parent", prompt: "delegate", time: now }))
   db.query("insert into workers(id, parent_session_id) values(?, ?)").run(ulid(now + 5), "s_worker_parent")
-  await untilCap("s_worker_parent", "All set.")
+  await pastCap("s_worker_parent", "All set.")
 
   // 3. Bundle recorded this turn
   await decide(ev({ event: "prompt", session: "s_bundle", prompt: "verify", time: now }))
   append(db, { session_id: "s_bundle", event: "bundle", outcome: "green", data: { bundleId: ulid(now + 5), verdict: "green" }, time: now + 5 })
-  await untilCap("s_bundle", "Verified green.")
+  await pastCap("s_bundle", "Verified green.")
 
   // 4. approve_command tool.after this turn
   await decide(ev({ event: "prompt", session: "s_approve", prompt: "merge", time: now }))
@@ -354,13 +375,103 @@ test("done-stop with real work and no wrap_up keeps sending back to wrap_up unti
       time: now + 10,
     }),
   )
-  await untilCap("s_approve", "PR #10 merged.")
+  await pastCap("s_approve", "PR #10 merged.")
 
   // 5. Chat-only turn (no real work): done-stop allowed immediately
   await decide(ev({ event: "prompt", session: "s_chat", prompt: "what does wrap_up do?", time: now }))
   await decide(ev({ event: "tool.after", session: "s_chat", toolName: "read", input: { path: "/tmp/opencode/README.md" }, time: now + 5 }))
   const chatStop = await decide(ev({ event: "stop", session: "s_chat", reply: "It closes workstreams and silences nudges.", time: now + 10 }))
   expect(chatStop.outcome).toBe("allow")
+})
+
+// A root turn with real work (a commit: no URL or proof-bundle rule applies to it).
+async function committed(session: string): Promise<number> {
+  const now = Date.now()
+  await decide(ev({ event: "prompt", session, prompt: "fix it", time: now }))
+  await decide(ev({ event: "tool.after", session, toolName: "shell", input: { command: "git commit -am fix" }, time: now + 1 }))
+  return now
+}
+
+test.each([
+  ["the docs are missing", () => {}, { ...baseArgs(), no_docs_reason: undefined }, /\bdocs?\b/i],
+  [
+    "no verifier ran after a green worker verdict",
+    () => append(db, { session_id: "s_root", event: "worker.verified", outcome: "green", data: { workerId: "w1", verdict: "green" } }),
+    baseArgs(),
+    /verifier/i,
+  ],
+])("Given wrap_up was refused because %s, When the root finishes again, Then the reminder names that failure", async (_, arrange, args, failure) => {
+  const now = await committed("s_root")
+  const stop = (at: number) => decide(ev({ event: "stop", reply: "All done.", time: now + at }))
+  expect((await stop(10)).message).toBe(WRAPUP_NUDGE_MSG)
+  arrange()
+  expect((await callWrapUp("s_root", args)).ok).toBe(false)
+
+  const again = await stop(20)
+  expect(again.outcome).toBe("deny")
+  expect(again.ruleId).toBe("stop-finish")
+  expect(again.message).toMatch(failure)
+})
+
+test("Given real work, When the root ends with an empty reply, Then it is sent to wrap_up past the cap; a chat-only empty reply is allowed", async () => {
+  const now = await committed("s_root")
+  for (let i = 0; i <= SENDBACK_CAP; i++) {
+    const d = await decide(ev({ event: "stop", reply: "", time: now + 10 + i }))
+    expect(d.outcome).toBe("deny")
+    expect(d.ruleId).toBe("stop-finish")
+    expect(d.message).toContain("wrap_up")
+  }
+  await decide(ev({ event: "prompt", session: "s_chat", prompt: "hello", time: now }))
+  expect((await decide(ev({ event: "stop", session: "s_chat", reply: "", time: now + 10 }))).outcome).toBe("allow")
+})
+
+test("Given an unproven done claim, When the root keeps finishing, Then only the wrap-up reminder repeats past the cap", async () => {
+  const now = Date.now()
+  await decide(ev({ event: "prompt", session: "s_root", prompt: "fix it", time: now }))
+  await decide(ev({ event: "tool.after", toolName: "edit", input: { path: "/tmp/opencode/app.ts" }, time: now + 1 }))
+  const stop = (at: number) => decide(ev({ event: "stop", reply: "Done, fixed app.ts.", time: now + at }))
+  expect((await stop(10)).message).toContain("[stop-proof]")
+
+  for (let i = 1; i <= SENDBACK_CAP; i++) {
+    const d = await stop(10 + i)
+    expect(d.outcome).toBe("deny")
+    expect(d.message).not.toContain("[stop-proof]")
+  }
+})
+
+test.each([
+  [
+    "asks Alex a question",
+    async (now: number) => {
+      await decide(ev({ event: "tool.before", toolName: "question", input: { questions: [] }, time: now + 100 }))
+    },
+  ],
+  [
+    "waits on a live background worker",
+    async (now: number) => {
+      upsertSession(db, { id: "w_live", tool: "opencode", parent_session_id: "s_root" })
+      db.query("insert into workers(id, parent_session_id, worker_session_id, last_active_at, last_active_event) values(?, ?, ?, ?, ?)").run(
+        ulid(now),
+        "s_root",
+        "w_live",
+        now + 100,
+        "tool.before",
+      )
+    },
+  ],
+  [
+    "has wrapped up",
+    async () => {
+      expect((await callWrapUp("s_root", baseArgs())).ok).toBe(true)
+    },
+  ],
+])("Given reminders past the cap, When the root %s, Then the stop is allowed", async (_, exception) => {
+  const now = await committed("s_root")
+  const stop = (at: number) => decide(ev({ event: "stop", reply: "All done.", time: now + at }))
+  for (let i = 0; i <= SENDBACK_CAP; i++) expect((await stop(10 + i)).outcome).toBe("deny")
+
+  await exception(now)
+  expect((await stop(200)).outcome).toBe("allow")
 })
 
 // One background subagent from spawn to finish, as OpenCode drives it: the harness records the worker row itself.
@@ -391,6 +502,29 @@ test("Given a turn whose only work is a finished scout, When the root reports th
   expect(stop.message).toBeUndefined()
   expect(stop.outcome).toBe("allow")
 })
+
+// Claude Code runs a foreground subagent inside the parent's session and names it only by agent_id and agent_type.
+test.each(["Explore", "verifier"])(
+  "Given a turn whose only work is a finished Claude %s subagent, When it and the root finish, Then no wrap-up nudge",
+  async (role) => {
+    const claude = (name: "prompt" | "tool.before" | "tool.after" | "stop", data: object) =>
+      decide(fromClaude(name, { session_id: "s_claude", cwd: "/tmp/opencode", ...data }))
+    await claude("prompt", { prompt: "where is the nudge decided" })
+    const spawn = {
+      tool_name: "Agent",
+      tool_use_id: "toolu_1",
+      tool_input: { subagent_type: role, model: "haiku", prompt: "Read-only: find where the stop nudge is decided." },
+    }
+    expect((await claude("tool.before", spawn)).outcome).not.toBe("deny")
+    const child = { agent_id: "a1", agent_type: role }
+    await claude("tool.after", { ...child, tool_name: "Read", tool_input: { file_path: "/tmp/opencode/README.md" } })
+    const childStop = await claude("stop", { ...child, last_assistant_message: RESEARCH_REPLY })
+    await claude("tool.after", { ...spawn, tool_response: { status: "completed", agentId: "a1" } })
+    const rootStop = await claude("stop", { last_assistant_message: RESEARCH_REPLY })
+
+    expect([childStop.outcome, rootStop.outcome]).toEqual(["allow", "allow"])
+  },
+)
 
 test.each([
   ["a general worker", (s: string, time: number) => finishedWorker(s, "general", time)],

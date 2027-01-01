@@ -1,6 +1,19 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [ccf78bd](https://github.com/acastro2/setup/commit/ccf78bd216117daba54e2f1511811f27a34a3a3a)
+Updated: 2026-12-31, HEAD [ef89606](https://github.com/acastro2/setup/commit/ef89606448c9e31ed74d4830495fce5a1cb867b9)
+
+## Harness completion
+
+State: The repair passed 111 checks. All 167 guard decisions matched `656ac1e`.
+The replay recovered all eight replies and six links. Sending each event twice produced only eight stops.
+Both hosts blocked eight attempts to finish real work without `wrap_up`. The false wait on a finished worker now fails too.
+The verifier confirmed that a late success cannot stop a worker that resumed.
+Both roster checks now reject a missed failure and show the worker as active after it resumes.
+
+Next:
+1. Verify the exact commit and push the repair.
+2. Request approval and apply. Do not reload all locations. That cancels pending approvals.
+3. Check a fresh OpenCode reply and the installed Claude hook before the separate macOS checks ship.
 
 ## Private terminal reports
 

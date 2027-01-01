@@ -52,7 +52,7 @@ export const RULES: Rule[] = [
   rule("jev-repeat", "tool.after", "contracts", "9", "advise"),
   rule("stop-proof", "stop", "stop", "3"),
   rule("stop-links", "stop", "stop", "9"), // Alex 2026-12-04: an outward change needs its URL in the reply
-  rule("stop-finish", "stop", "stop", "9"), // Alex 2026-11-30: drives to wrap_up; the send-back cap is FINISH_NUDGES = SENDBACK_CAP (5)
+  rule("stop-finish", "stop", "stop", "9"), // Alex 2026-11-30: drives real work to same-turn wrap_up; other send-backs stay capped at SENDBACK_CAP (5)
   rule("spawn-model", "tool.before", "worker", "3"),
   rule("spawn-acceptance", "tool.before", "worker", "3"),
   rule("spawn-lane", "tool.before", "worker", "9"), // Alex 2026-12-04: a worker spawns only on the cheap lane

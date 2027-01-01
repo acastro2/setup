@@ -3,8 +3,8 @@
 import type { Database } from "bun:sqlite"
 import type { LiteCall } from "../guard-lite.ts"
 import { isOff } from "./ledger/authority.ts"
-import { HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
-import { append, upsertSession } from "./ledger/journal.ts"
+import { getMeta, HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.ts"
+import { append, recordExecutionTerminal, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState, isCompact } from "./policies/compact.ts"
 import { classifyCoding, classifyPrRead, spentReadCalls } from "./policies/coding-evidence.ts"
@@ -141,6 +141,53 @@ export function closeCore(): void {
     handle?.db.close()
   } catch {}
   handle = null
+}
+
+const HOST_EXECUTIONS_KEY = "host_executions"
+
+// One stop per actual host execution across duplicate subscriptions and replays. Bounded recent history.
+export function claimHostExecution(session: string, executionId: string): boolean {
+  if (!session || !executionId) return false
+  try {
+    const db = ledger()
+    return db
+      .transaction(() => {
+        const raw = getMeta(db, HOST_EXECUTIONS_KEY)
+        let list: string[] = []
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) list = parsed.filter((x): x is string => typeof x === "string")
+          } catch {}
+        }
+        const token = `${session}\u0000${executionId}`
+        if (list.includes(token)) return false
+        list.push(token)
+        if (list.length > 512) list = list.slice(-512)
+        db.query(
+          "insert into schema_meta(key, value) values(?, ?) on conflict(key) do update set value = excluded.value",
+        ).run(HOST_EXECUTIONS_KEY, JSON.stringify(list))
+        return true
+      })
+      .immediate()
+  } catch {
+    return true
+  }
+}
+
+// Trusted OpenCode terminal execution event for a child session: record it without a stop decision.
+export function noteHostExecutionEnd(
+  sessionID: string,
+  outcome: "failed" | "interrupted",
+  time: number,
+  reason?: string,
+  parentSession?: string | null,
+): boolean {
+  if (!sessionID) return false
+  const db = ledger()
+  const exists = db.query("select 1 as x from sessions where id = ?").get(sessionID)
+  if (!exists) upsertSession(db, { id: sessionID, tool: "opencode", parent_session_id: parentSession ?? null })
+  return recordExecutionTerminal(db, sessionID, outcome, time, reason)
 }
 
 // D7, D22, D40: a successful push to the default branch from inside an active worktree lands it.

@@ -8,7 +8,7 @@
 //   Claude:   hooks of a subagent carry the parent's session_id plus agent_id, so decide() tags each of those
 //             rows with data.agent_id (agentData). SubagentStop reaches core as a `stop` with an agent id.
 import type { Database } from "bun:sqlite"
-import { append } from "../ledger/journal.ts"
+import { append, hostTerminalSessions } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 import type { AgentFields, HarnessEvent } from "../types.ts"
 import type { Injection } from "./inject.ts"
@@ -195,7 +195,7 @@ export function staleWorkers(db: Database, now: number, parent?: string, text = 
     last_at: number | null
     last_event: string | null
   }[]
-  const out: StaleWorker[] = []
+  const pending: { w: StaleWorker; host: boolean }[] = []
   // Backfill only: after the first pass every worker row carries its own last activity. One grouped pass over the
   // parent's rows answers every worker's "last activity in the parent"; doing it per worker meant 19 backwards
   // scans over a 23k-row history (468 ms per prompt before 2026-11-30).
@@ -288,9 +288,12 @@ export function staleWorkers(db: Database, now: number, parent?: string, text = 
     }
     // The goal and the waiting text cost five more queries. Most idle workers are already throttled and never
     // announced, so the caller asks for them only when it needs them (fillText).
-    out.push(text ? fillText(db, w2, now) : w2)
+    pending.push({ w: w2, host: w.tool === "opencode" })
   }
-  return out
+  const terminal = hostTerminalSessions(
+    pending.filter((p) => p.host).map((p) => ({ session: p.w.session, parent: p.w.parent, activity: p.w.idleSince })),
+  )
+  return pending.filter((p) => !terminal.has(p.w.session)).map((p) => (text ? fillText(db, p.w, now) : p.w))
 }
 
 /** Fills goal and waiting. Five queries; call it for the workers whose text is actually shown. */
@@ -511,18 +514,33 @@ export function runtimeInjections(env: Env): Injection[] {
 
   // 15 min wall-clock nudge to the worker itself (OpenCode worker session or Claude subagent).
   const workerKey = agentOf(ev) ?? ev.session
-  const self = q1<{ id: string; session: string; agent: string | null; model: string | null }>(
+  const self = q1<{
+    id: string
+    session: string
+    parent: string
+    agent: string | null
+    model: string | null
+    last_at: number | null
+    last_activity: number | null
+  }>(
     db,
-    "select id, worker_session_id as session, agent, model from workers where worker_session_id = ? order by id desc limit 1",
+    "select id, worker_session_id as session, parent_session_id as parent, agent, model, last_active_at as last_at, last_activity from workers where worker_session_id = ? order by id desc limit 1",
     workerKey,
   )
   if (self) {
     const born = ulidTime(self.id)
     const elapsed = ev.time - born
     if (born >= ev.time - LOOKBACK_MS && elapsed >= WORKER_RUNTIME_NUDGE_MS && !runtimeNudged(db, self.id, "worker")) {
-      const elapsedMin = Math.floor(elapsed / 60_000)
-      recordRuntime(db, ev.session, self, "worker", elapsedMin, ev.time, outcome, env.turn)
-      out.push({ ruleId: RUNTIME_RULE, text: WORKER_RUNTIME_TEXT, advise })
+      const dead =
+        ev.tool === "opencode" &&
+        hostTerminalSessions([
+          { session: self.session, parent: self.parent, activity: self.last_at ?? self.last_activity ?? born },
+        ]).has(self.session)
+      if (!dead) {
+        const elapsedMin = Math.floor(elapsed / 60_000)
+        recordRuntime(db, ev.session, self, "worker", elapsedMin, ev.time, outcome, env.turn)
+        out.push({ ruleId: RUNTIME_RULE, text: WORKER_RUNTIME_TEXT, advise })
+      }
     }
   }
 
@@ -530,7 +548,8 @@ export function runtimeInjections(env: Env): Injection[] {
   if (!agentOf(ev)) {
     const children = db
       .query(
-        `select w.id, w.worker_session_id as session, w.agent, w.model, w.last_active_event as last_event, s.ended_at as ended
+        `select w.id, w.worker_session_id as session, w.agent, w.model, w.last_active_event as last_event, s.ended_at as ended,
+                w.last_active_at as last_at, w.last_activity as last_activity
          from workers w left join sessions s on s.id = w.worker_session_id
          where w.parent_session_id = ? and w.worker_session_id is not null`,
       )
@@ -541,14 +560,31 @@ export function runtimeInjections(env: Env): Injection[] {
       model: string | null
       last_event: string | null
       ended: number | null
+      last_at: number | null
+      last_activity: number | null
     }[]
+    const due: typeof children = []
     for (const w of children) {
       if (w.ended != null || w.last_event === "stop" || w.last_event === "session.end") continue
       const born = ulidTime(w.id)
       const elapsed = ev.time - born
       if (born < ev.time - LOOKBACK_MS || elapsed < PARENT_RUNTIME_NUDGE_MS) continue
       if (runtimeNudged(db, w.id, "parent")) continue
-      const elapsedMin = Math.floor(elapsed / 60_000)
+      due.push(w)
+    }
+    const dead =
+      ev.tool === "opencode"
+        ? hostTerminalSessions(
+            due.map((w) => ({
+              session: w.session,
+              parent: ev.session,
+              activity: w.last_at ?? w.last_activity ?? ulidTime(w.id),
+            })),
+          )
+        : new Set<string>()
+    for (const w of due) {
+      if (dead.has(w.session)) continue
+      const elapsedMin = Math.max(0, Math.floor((ev.time - ulidTime(w.id)) / 60_000))
       const text = parentRuntimeText(w, elapsedMin)
       recordRuntime(db, ev.session, w, "parent", elapsedMin, ev.time, outcome, env.turn)
       out.push({ ruleId: RUNTIME_RULE, text, advise })

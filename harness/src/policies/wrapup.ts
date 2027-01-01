@@ -5,7 +5,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readSessionTreeCost } from "../cost/usage.ts"
 import { judge, type Question } from "../judgment.ts"
-import { append, upsertSession } from "../ledger/journal.ts"
+import { append, hostTerminalSessions, upsertSession } from "../ledger/journal.ts"
 import type { Turn } from "../turn.ts"
 import { closeSessionWorkstreams } from "../worktree/lifecycle.ts"
 import { liveKeptProcesses, liveUnkeptProcesses, type LiveProcess } from "./processes.ts"
@@ -24,7 +24,16 @@ const REAL_WORK_SHELL =
 const REAL_WORK_TOOL = /^(?:mcp:harness:)?(?:harness_apply|approve_command|verify)$/
 // Configured read-only research roles (their agent config denies edit/write). A turn whose only
 // work is finished research from these roles needs no wrap-up; any other or missing role fails closed.
-const RESEARCH_ROLES = new Set(["scout", "explore", "archeologist", "advisor", "advisor-astra", "smart"])
+const RESEARCH_ROLES = new Set([
+  "scout",
+  "explore",
+  "Explore",
+  "archeologist",
+  "advisor",
+  "advisor-astra",
+  "smart",
+  "verifier",
+])
 const OUTCOME_TIMEOUT_MS = 10_000
 const OUTCOME_REFUSE_AT = 0.2
 const OUTCOME_Q =
@@ -99,14 +108,19 @@ export function wrappedThisTurn(db: Database, session: string, turn?: number): b
 }
 
 export function liveWorkers(db: Database, session: string, now: number): LiveWorker[] {
-  return db
+  const rows = db
     .query(
-      `select id, worker_session_id as session from workers
+      `select id, worker_session_id as session, last_active_at as activity from workers
        where parent_session_id = ? and worker_session_id is not null
          and last_active_at > ? and coalesce(last_active_event, '') not in ('stop', 'session.end')
        order by id`,
     )
-    .all(session, now - LIVE_WORK_MS) as LiveWorker[]
+    .all(session, now - LIVE_WORK_MS) as { id: string; session: string; activity: number | null }[]
+  if (!rows.length) return []
+  const terminal = hostTerminalSessions(
+    rows.map((r) => ({ session: r.session, parent: session, activity: r.activity ?? 0 })),
+  )
+  return rows.filter((r) => !terminal.has(r.session)).map((r) => ({ id: r.id, session: r.session }))
 }
 
 // True when the ledger sees live work owned by `session`: a non-stopped worker active within 30 min,
@@ -116,7 +130,17 @@ export function ownLiveWork(db: Database, session: string, now: number): boolean
   return liveUnkeptProcesses(db, session).length > 0
 }
 
-export function hasRealWorkThisTurn(db: Database, session: string, turn: number, t: Turn): boolean {
+// "all" counts every non-read-only worker row (including a bare tracking row). "launched" also excludes
+// an orphan row with no role unless the parent turn has a real subagent spawn event to account for it.
+export type WorkerWorkScope = "all" | "launched"
+
+export function hasRealWorkThisTurn(
+  db: Database,
+  session: string,
+  turn: number,
+  t: Turn,
+  workerScope: WorkerWorkScope = "all",
+): boolean {
   if (t.edited.length > 0) return true
   if (t.shell.some((s) => !s.failed && REAL_WORK_SHELL.test(s.command))) return true
   if (t.calls.some((call) => !call.failed && REAL_WORK_TOOL.test(call.tool))) return true
@@ -142,7 +166,13 @@ export function hasRealWorkThisTurn(db: Database, session: string, turn: number,
       id: string
       agent: string | null
     }[]
-    if (workers.some((w) => ulidTime(w.id) >= bounds.time! && !RESEARCH_ROLES.has(w.agent?.trim() ?? ""))) return true
+    // Turn normalizes both native subtask and subagent calls. A bare tracking row is not a launch.
+    const launched = t.calls.some((call) => call.kind === "subagent" && !call.failed)
+    return workers.some((w) => {
+      const role = w.agent?.trim()
+      if (ulidTime(w.id) < bounds.time!) return false
+      return role ? !RESEARCH_ROLES.has(role) : workerScope === "all" || launched
+    })
   }
   return false
 }

@@ -3,7 +3,14 @@
 import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, sep } from "node:path"
-import { closeCore, DECIDE_TIMEOUT_MS, decideWithFallback, setHookBusyTimeout } from "../core.ts"
+import {
+  claimHostExecution,
+  closeCore,
+  DECIDE_TIMEOUT_MS,
+  decideWithFallback,
+  noteHostExecutionEnd,
+  setHookBusyTimeout,
+} from "../core.ts"
 import type { AgentModelInfo, Decision, EventName, HarnessEvent } from "../types.ts"
 import { fromOpenCode, patchPaths } from "./normalize.ts"
 import {
@@ -16,6 +23,12 @@ import {
 const HOT_RELOAD_THROTTLE_MS = 1000
 
 const ASK_PREFIX = "Ask Alex with the question tool, then retry."
+
+const EXECUTION_TERMINAL: Record<string, "failed" | "interrupted"> = {
+  "session.execution.failed": "failed",
+  "session.execution.interrupted": "interrupted",
+}
+const INTERRUPT_REASONS = new Set(["user", "shutdown", "superseded", "inactivity"])
 
 // Only the parts of the V2 plugin context this plugin uses.
 type Ctx = {
@@ -33,18 +46,20 @@ type Ctx = {
   event: {
     subscribe: (options?: {
       signal?: AbortSignal
-    }) => AsyncIterable<{ type?: string; location?: { directory?: string }; data?: any }>
+    }) => AsyncIterable<{ id?: string; type?: string; created?: number; location?: { directory?: string }; data?: any }>
   }
 }
 
-function messageText(content: unknown): string {
-  if (typeof content === "string") return content.trim()
-  if (!Array.isArray(content)) return ""
-  const parts: string[] = []
-  for (const p of content) {
-    if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) parts.push(p.text.trim())
+function messageParts(m: any): string[] {
+  const contentParts: string[] = []
+  if (typeof m?.content === "string") {
+    if (m.content.trim()) contentParts.push(m.content.trim())
+  } else if (Array.isArray(m?.content)) {
+    for (const p of m.content)
+      if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) contentParts.push(p.text.trim())
   }
-  return parts.join("\n\n")
+  if (contentParts.length) return contentParts
+  return typeof m?.text === "string" && m.text.trim() ? [m.text.trim()] : []
 }
 
 function isUserMessage(m: any): boolean {
@@ -55,34 +70,47 @@ function isAssistantMessage(m: any): boolean {
   return m?.type === "assistant" || m?.role === "assistant"
 }
 
-function hasUserText(content: unknown): boolean {
-  if (typeof content === "string") return content.trim().length > 0
-  if (!Array.isArray(content)) return false
-  return content.some((p: any) => p?.type === "text" && typeof p.text === "string" && p.text.trim().length > 0)
+function isCompactionMessage(m: any): boolean {
+  return m?.type === "compaction" || m?.role === "compaction"
 }
 
-// One current-turn read for reply and visible text. No prior-turn fallback, and string content is handled
-// like text parts. Reasoning and tool parts stay hidden.
+function isIdleMessage(m: any): boolean {
+  return m?.type === "idle" || m?.role === "idle"
+}
+
+// One current-turn read for visible text and the current execution reply. Native v2.7 text and content
+// parts are both read. A turn starts after the last user message or compaction; a trailing idle stays part
+// of the last reply, while an earlier idle or synthetic input separates executions. No prior-turn reply
+// fallback; reasoning, tool, synthetic and summary parts stay hidden.
 function currentTurnText(messages: any[]): { reply: string; visibleText: string } {
   if (!Array.isArray(messages)) return { reply: "", visibleText: "" }
-  let lastUser = -1
-  for (let i = messages.length - 1; i >= 0; i--) {
+  let end = messages.length - 1
+  // Only the final idle closes this execution. Two idles in a row mean no reply this time.
+  if (isIdleMessage(messages[end])) end--
+  if (end < 0) return { reply: "", visibleText: "" }
+  let boundary = -1
+  for (let i = end; i >= 0; i--) {
     const m = messages[i]
-    if (!isUserMessage(m) || !hasUserText(m.content)) continue
-    lastUser = i
-    break
+    if (isUserMessage(m) || isCompactionMessage(m)) {
+      boundary = i
+      break
+    }
   }
-  if (lastUser < 0) return { reply: "", visibleText: "" }
-  const parts: string[] = []
+  if (boundary < 0) return { reply: "", visibleText: "" }
+  const visible: string[] = []
   let reply = ""
-  for (const m of messages.slice(lastUser + 1)) {
+  for (const m of messages.slice(boundary + 1, end + 1)) {
+    // A wake can arrive without an idle marker. Keep the visible turn but never reuse its answer.
+    if (isIdleMessage(m) || m?.type === "synthetic" || m?.role === "synthetic") {
+      reply = ""
+      continue
+    }
     if (!isAssistantMessage(m)) continue
-    const text = messageText(m.content)
-    if (!text) continue
-    parts.push(text)
-    reply = text
+    const parts = messageParts(m)
+    visible.push(...parts)
+    if (parts.length) reply = parts.join("\n\n")
   }
-  return { reply, visibleText: parts.length ? parts.join("\n\n") : "" }
+  return { reply, visibleText: visible.join("\n\n") }
 }
 
 export default {
@@ -167,28 +195,52 @@ export default {
 
     const controller = new AbortController()
     const cwd = ctx.location?.directory ?? process.cwd()
-    const metas = new Map<string, { parent: string | null; agent: string | null }>()
     const sentBack = new Set<string>()
-
-    const owners = new Map<string, boolean>()
-    async function ownsSession(sessionID: string): Promise<boolean> {
-      const here = ctx.location?.directory
-      if (!here) return true
-      if (owners.has(sessionID)) return owners.get(sessionID)!
-      let dir: string | undefined
-      try {
-        const info = await ctx.session.get({ sessionID })
-        dir = info?.location?.directory ?? info?.directory
-      } catch {}
-      const mine = dir === undefined ? false : dir === here
-      if (dir !== undefined) owners.set(sessionID, mine)
-      return mine
+    const metas = new Map<string, { parent: string | null; agent: string | null }>()
+    const epochs = new Map<string, number>()
+    const bumpEpoch = (sessionID: string) => {
+      if (sessionID) epochs.set(sessionID, (epochs.get(sessionID) ?? 0) + 1)
     }
 
-    async function sessionMeta(sessionID: string): Promise<{ parent: string | null; agent: string | null }> {
+    const timestamp = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
+
+    // Fresh host view: ownership plus the latest execution outcome and timing. Host API fields verified:
+    // outcome, time.busy and time.idle (flat session_v2 names are accepted as fallbacks).
+    async function hostState(sessionID: string): Promise<{
+      owned: boolean
+      outcome: string
+      busy: number | null
+      idle: number | null
+    }> {
+      const here = ctx.location?.directory
+      let info: any
+      try {
+        info = await ctx.session.get({ sessionID })
+      } catch {}
+      const dir = info?.location?.directory ?? info?.directory
+      const owned = !here || (dir !== undefined && dir === here)
+      const raw = info?.outcome ?? info?.idleOutcome ?? info?.idle_outcome
+      const outcome = typeof raw === "string" ? raw.trim().toLowerCase() : ""
+      const busy = timestamp(info?.time?.busy ?? info?.time_busy)
+      const idle = timestamp(info?.time?.idle ?? info?.time_idle)
+      return { owned, outcome, busy, idle }
+    }
+
+    // Read ownership fresh on every check so a moved session is not answered by its old location.
+    async function ownsSession(sessionID: string): Promise<boolean> {
+      return (await hostState(sessionID)).owned
+    }
+
+    // Cache per-session metadata to avoid a host read on every tool call; terminal events read it fresh.
+    async function sessionMeta(
+      sessionID: string,
+      fresh = false,
+    ): Promise<{ parent: string | null; agent: string | null }> {
       if (!sessionID) return { parent: null, agent: null }
-      const hit = metas.get(sessionID)
-      if (hit) return hit
+      if (!fresh) {
+        const hit = metas.get(sessionID)
+        if (hit) return hit
+      }
       try {
         const info = await ctx.session.get({ sessionID })
         if (!info) return { parent: null, agent: null }
@@ -469,6 +521,7 @@ export default {
     })
 
     await ctx.session.hook("prompt", async (e: any) => {
+      bumpEpoch(e.sessionID)
       try {
         const d = await ask("prompt", { sessionID: e.sessionID, prompt: e.prompt?.text ?? "" })
         if (d.context) await ctx.session.synthetic({ sessionID: e.sessionID, text: d.context })
@@ -480,8 +533,10 @@ export default {
       try {
         for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
           const type = event?.type
+          const terminalOutcome = EXECUTION_TERMINAL[type ?? ""]
           if (
             type !== "session.execution.succeeded" &&
+            !terminalOutcome &&
             type !== "session.compaction.ended" &&
             type !== "session.compaction.failed" &&
             type !== "session.synthetic" &&
@@ -490,11 +545,32 @@ export default {
             continue
           // One plugin instance loads per location: only the owner answers.
           if (event.location?.directory && event.location.directory !== ctx.location?.directory) continue
-          const sessionID: string | undefined = event.data?.sessionID
+          const sessionID: string | undefined =
+            typeof event.data?.sessionID === "string" ? event.data.sessionID : undefined
           if (!sessionID) continue
+          // One stop per actual host execution: require both event.id and data.sessionID.
+          const executionId = typeof event.id === "string" ? event.id.trim() : ""
+          if ((type === "session.execution.succeeded" || terminalOutcome) && !executionId) continue
           // Stop events carry no location, and every loaded instance sees every session on the service.
           // Answer only for sessions that live in this instance's location.
-          if (!(await ownsSession(sessionID))) continue
+          const initial = await hostState(sessionID)
+          if (!initial.owned) continue
+          const created = timestamp(event.created)
+          // Trusted failed/interrupted child execution: end its worker liveness without a stop decision,
+          // verification or synthetic message. Dedupe duplicate subscriptions by event id.
+          if (terminalOutcome) {
+            if (created != null && initial.busy != null && initial.busy > created) continue
+            if (!claimHostExecution(sessionID, executionId)) continue
+            bumpEpoch(sessionID)
+            const meta = await sessionMeta(sessionID, true)
+            const when = created ?? Date.now()
+            const rawReason = typeof event.data?.reason === "string" ? event.data.reason : undefined
+            const reason = rawReason && INTERRUPT_REASONS.has(rawReason) ? rawReason : undefined
+            try {
+              noteHostExecutionEnd(sessionID, terminalOutcome, when, reason, meta.parent)
+            } catch {}
+            continue
+          }
           // A finished compaction (verified in the V2 OpenAPI event schemas: data.sessionID, reason auto|manual):
           // put the session state back from the ledger. There is no return channel here, so it goes in as synthetic text.
           if (type === "session.compaction.ended") {
@@ -513,6 +589,16 @@ export default {
             resetTrial(sessionID, "none")
             continue
           }
+          const epoch = epochs.get(sessionID) ?? 0
+          // A stop changes worker liveness. Check before recording it, and again after the judge
+          // before sending anything: the session can move, resume or be cancelled during either await.
+          const currentSuccess = async () => {
+            const host = await hostState(sessionID)
+            if (!host.owned || controller.signal.aborted || (epochs.get(sessionID) ?? 0) !== epoch) return false
+            if (host.outcome === "failed" || host.outcome === "interrupted") return false
+            if (host.busy != null && host.idle != null && host.busy > host.idle) return false
+            return created == null || ((host.busy ?? 0) <= created && (host.idle ?? 0) <= created)
+          }
           try {
             let reply = ""
             let visibleText = ""
@@ -521,6 +607,7 @@ export default {
               reply = turnText.reply
               visibleText = turnText.visibleText
             } catch {}
+            if (!(await currentSuccess()) || !claimHostExecution(sessionID, executionId)) continue
             const d = await ask("stop", {
               sessionID,
               reply,
@@ -528,6 +615,7 @@ export default {
               stopActive: sentBack.has(sessionID),
             })
             if (d.outcome === "deny" && d.message) {
+              if (!(await currentSuccess())) continue
               sentBack.add(sessionID)
               await ctx.session.synthetic({ sessionID, text: d.message })
             } else {

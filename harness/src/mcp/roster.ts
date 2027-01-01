@@ -3,7 +3,7 @@
 import type { Database } from "bun:sqlite"
 import { existsSync } from "node:fs"
 import { basename } from "node:path"
-import { scrub } from "../ledger/journal.ts"
+import { hostTerminalSessions, scrub } from "../ledger/journal.ts"
 import { repoOf } from "../policies/guard.ts"
 import type { HostTool } from "../types.ts"
 
@@ -54,12 +54,15 @@ const ACT_EVENTS = [
   "stop.sendback",
   "session.start",
   "session.end",
+  "session.execution.failed",
+  "session.execution.interrupted",
   "question.asked",
   "question.answered",
   "tool.before",
   "tool.after",
 ] as const
 const WORK_EVENTS = ["tool.before", "tool.after", "prompt"] as const
+const TERMINAL_EVENTS = new Set(["stop", "session.execution.failed", "session.execution.interrupted"])
 
 type SessionRec = {
   id: string
@@ -101,7 +104,8 @@ export function computeStatus(s: {
 }): AgentStatus {
   if (s.endedAt != null || s.now - s.lastSeen >= OFF_MS) return "off"
   if (s.openQuestion) return "waiting"
-  if (s.lastEvent !== "stop" && s.lastWorkTime != null && s.now - s.lastWorkTime <= WORKING_MS) return "working"
+  if (!TERMINAL_EVENTS.has(s.lastEvent ?? "") && s.lastWorkTime != null && s.now - s.lastWorkTime <= WORKING_MS)
+    return "working"
   return "idle"
 }
 
@@ -196,6 +200,15 @@ function buildSummary(
   return parts.join(" · ").slice(0, 160)
 }
 
+// The host may finish before the plugin sees its event. Check only apparently busy
+// children, in one batch per parent, using the newest activity from either source.
+function reconcileWorkers(parent: string, workers: (WorkerSummary & { lastSeen: number })[]) {
+  const ended = hostTerminalSessions(
+    workers.filter((w) => w.status === "working").map((w) => ({ session: w.session, parent, activity: w.lastSeen })),
+  )
+  for (const worker of workers) if (ended.has(worker.session)) worker.status = "idle"
+}
+
 function workersOf(
   db: Database,
   parent: SessionRec,
@@ -222,6 +235,19 @@ function workersOf(
     if (endedAt != null || now - hint >= OFF_MS) continue
     const own = rec ? sessionActivity(db, rec.id, false, rec.started_at, endedAt, now) : null
     let best = own ? { status: own.status, lastSeen: own.lastSeen } : null
+    if (wm && rec?.tool === "opencode" && wm.last_active_at != null && wm.last_active_at > (own?.lastSeen ?? 0)) {
+      const status = computeStatus({
+        endedAt,
+        lastSeen: wm.last_active_at,
+        lastEvent: wm.last_active_event,
+        lastWorkTime: WORK_EVENTS.includes(wm.last_active_event as (typeof WORK_EVENTS)[number])
+          ? wm.last_active_at
+          : null,
+        openQuestion: own?.openQuestion ?? false,
+        now,
+      })
+      best = { status, lastSeen: wm.last_active_at }
+    }
     if (wm && rec?.tool !== "opencode") {
       const tag = "and json_extract(data_json, '$.agent_id') = ? and json_extract(data_json, '$.workerSession') is null"
       const lastAct = latestOf(db, parent.id, ACT_EVENTS, tag, [id])
@@ -244,6 +270,7 @@ function workersOf(
     }
     if (best && best.status !== "off" && best.lastSeen >= since) seen.push({ session: id, ...best })
   }
+  if (parent.tool === "opencode") reconcileWorkers(parent.id, seen)
   return seen
     .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.lastSeen - a.lastSeen)
     .map(({ session, status }) => ({ session, status }))
@@ -256,12 +283,14 @@ export function lookupAgent(db: Database, sessionId: string, now = Date.now()): 
     .get(sessionId) as SessionRec | null
   if (!s) return null
   const act = sessionActivity(db, s.id, s.parent_session_id == null, s.started_at, s.ended_at, now)
+  const worker = { session: s.id, status: act.status, lastSeen: act.lastSeen }
+  if (s.tool === "opencode" && s.parent_session_id) reconcileWorkers(s.parent_session_id, [worker])
   return {
     session: s.id,
     tool: hostTool(s.tool),
     parent: s.parent_session_id,
     repo: resolveRepo(s.repo, s.cwd),
-    status: act.status,
+    status: worker.status,
   }
 }
 

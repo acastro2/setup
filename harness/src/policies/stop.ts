@@ -1,6 +1,7 @@
 // stop event: stop-proof (a done claim needs shown output) and stop-finish (smart stop).
 import type { Database } from "bun:sqlite"
 import { judge, type ChoiceQuestion, type Question } from "../judgment.ts"
+import { hostTerminalSessions } from "../ledger/journal.ts"
 import { mode } from "../ledger/registry.ts"
 
 import { parse } from "../shell/parse.ts"
@@ -20,6 +21,7 @@ interface Check {
   message: string
   data?: Record<string, unknown>
   advise?: boolean
+  uncapped?: boolean
 }
 
 const TRIVIAL = /^\s*(true|:|exit\s+0|echo(\s.*)?|printf(\s.*)?)\s*$/
@@ -181,6 +183,107 @@ const GOAL_GAP_MSG =
 const WRAPUP_NUDGE_MSG =
   "You finished real work. Call wrap_up with a summary, what shipped (with links), the proof, and anything open, then start your final reply with its overview (first line: 🏁 WRAPPED UP)."
 
+type StopFinishKind = "wrapup" | "announced" | "wait_own" | "ask_go" | "self_do" | "goal_gap"
+
+function stopFinishesThisTurn(db: Database, session: string, turn: number): number {
+  return (
+    q1<{ n: number }>(
+      db,
+      `select count(*) as n from journal
+       where session_id = ? and turn = ? and event = 'stop.sendback'
+         and (rule_id = 'stop-finish' or coalesce(data_json, '') like '%"stop-finish"%')`,
+      session,
+      turn,
+    )?.n ?? 0
+  )
+}
+
+function refusalKind(d: Record<string, unknown>): "docs" | "verifier" | "outcome" | null {
+  if (d.gate === "docs") return "docs"
+  if (d.gate === "verifier") return "verifier"
+  if (d.gate === "live" || "p" in d || "source" in d) return "outcome"
+  return null
+}
+
+function latestRefusal(db: Database, session: string, turn: number): { kind: string; count: number } | null {
+  const rows = db
+    .query(
+      "select data_json from journal where session_id = ? and turn = ? and event = 'wrapup.refused' and data_json is not null order by seq desc limit 20",
+    )
+    .all(session, turn) as { data_json: string }[]
+  let kind: string | null = null
+  let count = 0
+  for (const r of rows) {
+    try {
+      const k = refusalKind(JSON.parse(r.data_json) as Record<string, unknown>)
+      if (!k) continue
+      if (kind == null) kind = k
+      if (k === kind) count++
+    } catch {}
+  }
+  return kind ? { kind, count } : null
+}
+
+function repeatedFinishMessage(db: Database, session: string, turn: number): string {
+  const lastSend =
+    q1<{ s: number | null }>(
+      db,
+      "select max(seq) as s from journal where session_id = ? and turn = ? and event = 'stop.sendback'",
+      session,
+      turn,
+    )?.s ?? 0
+  const progressed = !!q1(
+    db,
+    `select 1 as x from journal where session_id = ? and turn = ? and seq > ?
+       and (event like 'tool.%' or event in ('prompt', 'question.answered')) limit 1`,
+    session,
+    turn,
+    lastSend,
+  )
+  const prefix = progressed ? "" : "No new work landed since the last reminder. "
+  const refusal = latestRefusal(db, session, turn)
+  if (refusal?.kind === "docs") {
+    return refusal.count >= 2
+      ? `${prefix}wrap_up was refused again at the docs gate (${refusal.count} refusals this turn). Do not resend the same docs unchanged: compare the last refusal, fix the specific doc path or content still failing, commit and push it, then call wrap_up with proof (commands and observed output).`
+      : `${prefix}wrap_up was refused at the docs gate. Write, commit and push the docs for this change, then call wrap_up with their paths and the proof (commands and observed output). Do not rerun the same step unchanged: compare the last result and choose a different concrete step.`
+  }
+  if (refusal?.kind === "verifier") {
+    return refusal.count >= 2
+      ? `${prefix}wrap_up was refused again at the verifier gate (${refusal.count} refusals this turn). Check the last verifier result and spawn a fresh \`verifier\` on the current worktree HEAD if it did not run after the green verdict, then call wrap_up with the new verdict and proof.`
+      : `${prefix}wrap_up was refused at the verifier gate. Spawn a fresh \`verifier\` subagent on the current worktree after the green worker verdict, then call wrap_up with the result and the proof (commands and observed output). Do not rerun the same step unchanged: compare the last result and choose a different concrete step.`
+  }
+  if (refusal?.kind === "outcome") {
+    return refusal.count >= 2
+      ? `${prefix}wrap_up was refused again because the proof still does not show the change live in production (${refusal.count} refusals this turn). Compare the last proof result and run a different live production check (the user's request, its log, or a live call), then put that output in proof and call wrap_up.`
+      : `${prefix}wrap_up was refused because the proof does not show the change live in production. Ship the change to production, run a real check there, and call wrap_up with that output in proof (commands and observed output). Do not rerun the same step unchanged: compare the last result and choose a different concrete step.`
+  }
+  return progressed
+    ? "wrap_up has not succeeded this turn. Do not repeat the same failed step: compare the last result, choose a different concrete step, and call wrap_up with the proof (commands and observed output), what shipped with links, docs, and anything open."
+    : `${prefix}Do not rerun the same command or check: compare the last result, choose a different concrete step, and call wrap_up with the proof (commands and observed output), what shipped with links, docs, and anything open.`
+}
+
+function finishReminder(
+  c: StopCtx,
+  first: string,
+  opts: { kind: StopFinishKind; real: boolean; data?: Record<string, unknown>; advise?: boolean },
+): Check {
+  const retry = opts.real && stopFinishesThisTurn(c.env.db, c.env.ev.session, c.env.turn) > 0
+  const message = retry ? repeatedFinishMessage(c.env.db, c.env.ev.session, c.env.turn) : first
+  const data: Record<string, unknown> = { ...(opts.data ?? {}) }
+  if (opts.kind === "wrapup") {
+    c.data.wrapup_nudge = true
+    data.wrapup_nudge = true
+  }
+  const check: Check = {
+    id: "stop-finish",
+    message,
+    ...(Object.keys(data).length ? { data } : {}),
+    ...(opts.advise ? { advise: true } : {}),
+  }
+  if (opts.real) check.uncapped = true
+  return check
+}
+
 function lastTwoSentences(text: string): string {
   const parts = text
     .trim()
@@ -254,17 +357,20 @@ const GOAL_GAP_Q: Question = {
 }
 
 function hasRunningWorker(db: Database, session: string, now: number): boolean {
-  return !!q1(
-    db,
-    `select 1 as x from workers
-     where parent_session_id = ? and worker_session_id is not null
-       and finished_at is null
-       and coalesce(last_active_event, '') not in ('stop', 'session.end')
-       and coalesce(last_active_at, last_activity, 0) > ?
-     limit 1`,
-    session,
-    now - LIVE_WORK_MS,
+  const rows = db
+    .query(
+      `select worker_session_id as session, coalesce(last_active_at, last_activity, 0) as activity from workers
+       where parent_session_id = ? and worker_session_id is not null
+         and finished_at is null
+         and coalesce(last_active_event, '') not in ('stop', 'session.end')
+         and coalesce(last_active_at, last_activity, 0) > ?`,
+    )
+    .all(session, now - LIVE_WORK_MS) as { session: string; activity: number }[]
+  if (!rows.length) return false
+  const terminal = hostTerminalSessions(
+    rows.map((r) => ({ session: r.session, parent: session, activity: r.activity })),
   )
+  return rows.some((r) => !terminal.has(r.session))
 }
 
 function hasPendingQuestionOrApproval(db: Database, session: string, turn: number): boolean {
@@ -295,24 +401,46 @@ async function finishCheck(c: StopCtx): Promise<Check | null> {
     c.data.finish_pending_input = true
     return { id: "stop-finish", message: "Pending question or approval in this turn; allowing stop.", advise: true }
   }
+  const db = c.env.db
+  const session = c.env.ev.session
+  const turn = c.env.turn
+  const runningWorker = hasRunningWorker(db, session, c.env.ev.time)
+  // Claude children share the root's journal. Only the root can wrap up that work.
+  const hasWork = () => !c.env.ev.agentId && hasRealWorkThisTurn(db, session, turn, c.turn)
+  const finish = (
+    kind: StopFinishKind,
+    first: string,
+    real: boolean,
+    data?: Record<string, unknown>,
+    advise?: boolean,
+  ): Check => {
+    const check = finishReminder(c, first, { kind, real, data, advise: advise ?? runningWorker })
+    if (runningWorker) c.data.finish_live_worker = true
+    return check
+  }
   const replyTail = c.reply.slice(-FINISH_STATE_CHARS)
   if (!replyTail.trim()) {
     c.data.finish_class = "done"
     c.data.finish_source = "fallback"
-    return null
+    if (runningWorker) {
+      c.data.finish_live_worker = true
+      return null
+    }
+    const real = hasWork()
+    return real ? finish("wrapup", WRAPUP_NUDGE_MSG, true) : null
   }
   const turnPrompt = (
     q1<{ prompt_text: string | null }>(
-      c.env.db,
+      db,
       "select prompt_text from journal where session_id = ? and turn = ? and event in ('prompt', 'question.answered') and prompt_text is not null order by seq desc limit 1",
-      c.env.ev.session,
-      c.env.turn,
+      session,
+      turn,
     )?.prompt_text ?? ""
   ).trim()
   const ws = q1<{ objective: string | null; non_goals: string | null }>(
-    c.env.db,
+    db,
     "select objective, non_goals from workstreams where owner_session_id = ? and coalesce(state, '') != 'done' order by updated_at desc, id desc limit 1",
-    c.env.ev.session,
+    session,
   )
   const objective = (ws?.objective ?? "").trim()
   const nonGoals = (ws?.non_goals ?? "").trim()
@@ -338,7 +466,7 @@ async function finishCheck(c: StopCtx): Promise<Check | null> {
   const clsAns = answers.cls!
   // An actual Jev label drives a send-back only at >= 0.80. Below that, or with an invalid confidence,
   // the label is unsure and only the independent fallback classification may decide.
-  const confidenceRuleOn = mode(c.env.db, "jev-confidence") !== "off"
+  const confidenceRuleOn = mode(db, "jev-confidence") !== "off"
   const clsSure =
     clsAns.source === "jev" &&
     !clsAns.invalidConfidence &&
@@ -359,30 +487,24 @@ async function finishCheck(c: StopCtx): Promise<Check | null> {
     c.data.goal_gap_source = goalGap.source
   }
   const hasGoalGap = !!goalGap && goalGap.value >= GOAL_GAP_THRESHOLD && !/\bHARNESS-OK\b/.test(replyTail)
-  const runningWorker = hasRunningWorker(c.env.db, c.env.ev.session, c.env.ev.time)
-  const finishHit = (check: Check): Check => {
-    if (!runningWorker) return check
-    c.data.finish_live_worker = true
-    return { ...check, advise: true }
-  }
+  const real = hasWork()
   if (cls === "done") {
-    if (hasGoalGap) return finishHit({ id: "stop-finish", message: GOAL_GAP_MSG, data: { goal_gap_hit: true } })
+    if (hasGoalGap) return finish("goal_gap", GOAL_GAP_MSG, real, { goal_gap_hit: true })
     if (runningWorker) {
       c.data.finish_live_worker = true
       return null
     }
-    if (!hasRealWorkThisTurn(c.env.db, c.env.ev.session, c.env.turn, c.turn)) return null
-    c.data.wrapup_nudge = true
-    return { id: "stop-finish", message: WRAPUP_NUDGE_MSG, data: { wrapup_nudge: true } }
+    if (!real) return null
+    return finish("wrapup", WRAPUP_NUDGE_MSG, true)
   }
   if (cls === "needs_alex") {
     const selfDo = answers.self_do!
     c.data.self_do = selfDo.value
     c.data.self_do_source = selfDo.source
     if (!/\bHARNESS-OK\b/.test(replyTail) && selfDo.value >= SELF_DO_THRESHOLD) {
-      return finishHit({ id: "stop-finish", message: SELF_DO_MSG })
+      return finish("self_do", SELF_DO_MSG, real)
     }
-    if (hasGoalGap) return finishHit({ id: "stop-finish", message: GOAL_GAP_MSG, data: { goal_gap_hit: true } })
+    if (hasGoalGap) return finish("goal_gap", GOAL_GAP_MSG, real, { goal_gap_hit: true })
     return null
   }
   if (cls === "wait_own") {
@@ -392,12 +514,16 @@ async function finishCheck(c: StopCtx): Promise<Check | null> {
       c.data.finish_live_worker = true
       return { id: "stop-finish", message: SEND_BACK[cls], advise: true }
     }
-    if (hasGoalGap) return { id: "stop-finish", message: GOAL_GAP_MSG, data: { goal_gap_hit: true } }
-    const grounded = liveUnkeptProcesses(c.env.db, c.env.ev.session).length > 0
+    if (hasGoalGap) return finish("goal_gap", GOAL_GAP_MSG, real, { goal_gap_hit: true })
+    const grounded = liveUnkeptProcesses(db, session).length > 0
     c.data.finish_grounded = grounded
-    if (!grounded) return null
+    if (!grounded) {
+      const realWait = real && hasRealWorkThisTurn(db, session, turn, c.turn, "launched")
+      return realWait ? finish("wait_own", SEND_BACK.wait_own, true) : null
+    }
+    return finish("wait_own", SEND_BACK.wait_own, real)
   }
-  return finishHit({ id: "stop-finish", message: SEND_BACK[cls] })
+  return finish(cls === "ask_go" ? "ask_go" : "announced", SEND_BACK[cls], real)
 }
 
 // What a stop check sees. `data` is the journal data of this stop.
@@ -565,7 +691,10 @@ export async function stopChecks(env: Env): Promise<Out> {
     } catch {}
     for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1)
   }
-  const done = new Set([...count].filter(([id, n]) => n >= (REPEATS[id] ?? 1)).map(([id]) => id))
+  const uncappedIds = new Set(todo.filter((c) => c.uncapped).map((c) => c.id))
+  const done = new Set(
+    [...count].filter(([id, n]) => !uncappedIds.has(id) && n >= (REPEATS[id] ?? 1)).map(([id]) => id),
+  )
   const again = todo.filter((c) => done.has(c.id))
   if (again.length) {
     todo = todo.filter((c) => !done.has(c.id))
@@ -591,7 +720,11 @@ export async function stopChecks(env: Env): Promise<Out> {
   ).c
   const ids = todo.map((c) => c.id)
   if (sent >= SENDBACK_CAP) {
-    return allow({ data: { ...data, capped: ids }, reason: `cap reached: ${ids.join(", ")}` })
+    const keep = todo.filter((c) => c.uncapped)
+    if (!keep.length) return allow({ data: { ...data, capped: ids }, reason: `cap reached: ${ids.join(", ")}` })
+    const capped = todo.filter((c) => !c.uncapped).map((c) => c.id)
+    if (capped.length) data.capped = capped
+    todo = keep
   }
 
   // Enforce hits send back; advise hits are only logged.

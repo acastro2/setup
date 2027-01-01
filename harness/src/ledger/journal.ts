@@ -1,5 +1,7 @@
-import type { Database } from "bun:sqlite"
+import { Database } from "bun:sqlite"
 import { createHash } from "node:crypto"
+import { existsSync } from "node:fs"
+import { defaultOpenCodeDbPath } from "../cost/usage.ts"
 import { getMeta, setMeta } from "./db.ts"
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
@@ -234,9 +236,166 @@ export function append(db: Database, row: JournalRow): number {
           typeof agent === "string" && agent ? agent : stored.session_id,
         )
       }
+      // A trusted terminal execution event ends the worker without a stop: it must not verify or nudge.
+      if (
+        (stored.event === "session.execution.failed" || stored.event === "session.execution.interrupted") &&
+        stored.session_id
+      ) {
+        db.query(
+          "update workers set last_active_at = ?, last_active_event = 'stop' where worker_session_id = ? and coalesce(last_active_at, 0) <= ?",
+        ).run(stored.time, stored.session_id, stored.time)
+      }
       return Number(r.lastInsertRowid)
     })
     .immediate()
+}
+
+const ACTIVE_SQL =
+  "(event in ('prompt','stop','stop.sendback','session.start','session.end') or event like 'tool.%' or event like 'question.%')"
+
+// Trusted host terminal execution event (OpenCode session.execution.failed/interrupted). It records the end of a
+// worker without a stop, so it never triggers verification or a send-back, and ignores an event older than newer activity.
+export function recordExecutionTerminal(
+  db: Database,
+  session: string,
+  outcome: "failed" | "interrupted",
+  time: number,
+  reason?: string,
+): boolean {
+  if (!session || !Number.isFinite(time)) return false
+  const newer = db
+    .query(`select seq from journal where session_id = ? and time > ? and ${ACTIVE_SQL} order by seq desc limit 1`)
+    .get(session, time)
+  if (newer) return false
+  if (outcome === "interrupted" && (reason === "shutdown" || reason === "superseded") && hostSessionContinuing(session))
+    return false
+  const event = outcome === "failed" ? "session.execution.failed" : "session.execution.interrupted"
+  const prior = db
+    .query("select max(time) as t from journal where session_id = ? and event = ?")
+    .get(session, event) as {
+    t: number | null
+  } | null
+  if (prior?.t != null && prior.t >= time) return false
+  const data: Record<string, unknown> = { outcome }
+  if (outcome === "interrupted" && reason && INTERRUPT_REASONS.has(reason)) data.reason = reason
+  append(db, { session_id: session, time, event, outcome, data })
+  return true
+}
+
+const INTERRUPT_REASONS = new Set(["user", "shutdown", "superseded", "inactivity"])
+
+// Late-bound worker binding: apply an earlier terminal execution row to the just-bound worker row.
+export function applyExecutionTerminal(db: Database, workerId: string, session: string): boolean {
+  const term = db
+    .query(
+      "select max(time) as t from journal where session_id = ? and event in ('session.execution.failed','session.execution.interrupted')",
+    )
+    .get(session) as { t: number | null } | null
+  if (term?.t == null) return false
+  const act = db.query(`select max(time) as t from journal where session_id = ? and ${ACTIVE_SQL}`).get(session) as {
+    t: number | null
+  } | null
+  if (act?.t != null && term.t < act.t) return false
+  db.query(
+    "update workers set last_active_at = ?, last_active_event = 'stop' where id = ? and coalesce(last_active_at, 0) <= ?",
+  ).run(term.t, workerId, term.t)
+  return true
+}
+
+export interface TerminalCandidate {
+  session: string
+  parent: string
+  activity: number
+}
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
+const opencodeDbFile = () => process.env.HARNESS_OPENCODE_DB ?? defaultOpenCodeDbPath()
+
+// Read-only host DB check for missed OpenCode terminal events. Only called with suspected live/stale children,
+// batched in one indexed lookup. A failure needs matching parent, failed/interrupted, idle >= busy and idle not
+// older than the worker's last activity. Unknown or missing data stays conservative (not terminal).
+export function hostTerminalSessions(candidates: TerminalCandidate[]): Set<string> {
+  const out = new Set<string>()
+  const path = opencodeDbFile()
+  if (!candidates.length || !path || !existsSync(path)) return out
+  const byKey = new Map<string, TerminalCandidate>()
+  for (const c of candidates) {
+    if (!c.session || !c.parent) continue
+    const key = `${c.parent}\u0000${c.session}`
+    if (!byKey.has(key) && byKey.size >= 100) continue
+    const activity = Number.isFinite(c.activity) ? c.activity : 0
+    const prev = byKey.get(key)
+    byKey.set(key, {
+      session: c.session,
+      parent: c.parent,
+      activity: prev ? Math.max(prev.activity, activity) : activity,
+    })
+  }
+  if (!byKey.size) return out
+  const ids = [...new Set([...byKey.values()].map((c) => c.session))]
+  let odb: Database | undefined
+  try {
+    odb = new Database(path, { readonly: true })
+    odb.exec("PRAGMA busy_timeout = 250")
+    const rows = odb
+      .query(
+        `select id, parent_id, idle_outcome, time_idle, time_busy from session_v2 where id in (${ids.map(() => "?").join(",")})`,
+      )
+      .all(...ids) as {
+      id: unknown
+      parent_id: unknown
+      idle_outcome: unknown
+      time_idle: unknown
+      time_busy: unknown
+    }[]
+    for (const r of rows) {
+      const id = typeof r.id === "string" ? r.id : ""
+      const parent = typeof r.parent_id === "string" ? r.parent_id : ""
+      if (!id || !parent) continue
+      const outcome = typeof r.idle_outcome === "string" ? r.idle_outcome.trim().toLowerCase() : ""
+      if (outcome !== "failed" && outcome !== "interrupted") continue
+      const idle = num(r.time_idle)
+      const busy = num(r.time_busy)
+      if (idle == null || busy == null || idle < busy) continue
+      const c = byKey.get(`${parent}\u0000${id}`)
+      if (!c || idle < c.activity) continue
+      out.add(id)
+    }
+  } catch {
+    return new Set()
+  } finally {
+    try {
+      odb?.close()
+    } catch {}
+  }
+  return out
+}
+
+function hostSessionContinuing(session: string): boolean {
+  const path = opencodeDbFile()
+  if (!path || !existsSync(path)) return false
+  let odb: Database | undefined
+  try {
+    odb = new Database(path, { readonly: true })
+    odb.exec("PRAGMA busy_timeout = 250")
+    const r = odb.query("select idle_outcome, time_idle, time_busy from session_v2 where id = ?").get(session) as {
+      idle_outcome: unknown
+      time_idle: unknown
+      time_busy: unknown
+    } | null
+    if (!r) return false
+    const outcome = typeof r.idle_outcome === "string" ? r.idle_outcome.trim().toLowerCase() : ""
+    if (outcome && outcome !== "failed" && outcome !== "interrupted") return true
+    const idle = num(r.time_idle)
+    const busy = num(r.time_busy)
+    return idle != null && busy != null && busy > idle
+  } catch {
+    return false
+  } finally {
+    try {
+      odb?.close()
+    } catch {}
+  }
 }
 
 export function verifyChain(db: Database): { ok: boolean; badSeq?: number } {

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, isAbsolute, join } from "node:path"
 import { ulid } from "../ledger/ulid.ts"
-import { upsertSession } from "../ledger/journal.ts"
+import { applyExecutionTerminal, upsertSession } from "../ledger/journal.ts"
 import { pushGate } from "../proof/gate.ts"
 import { TEST_GLOBS } from "../proof/verify.ts"
 import { git, hit, q1, type Env, type Out } from "./util.ts"
@@ -230,6 +230,7 @@ export function startVerify(env: Env): { context: string; workerId: string } | {
     if (child && launched) {
       upsertSession(db, { id: child, tool: ev.tool, parent_session_id: ev.session, cwd: targetCwd })
       db.query("update workers set worker_session_id = ? where id = ?").run(child, row.id)
+      applyExecutionTerminal(db, row.id, child)
       if (!verify) return { workerSession: child }
       return {
         workerId: row.id,
