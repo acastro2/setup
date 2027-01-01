@@ -53,11 +53,9 @@ holds its specialist guides and scripts.
 model from the host config, and let the host route it; if the spawn tool exposes no override, omit
 it. Why: the model changes per host and over time, and a pinned model goes stale.
 
-Use the host's "When you need a decision" rule: `question` in `clients/opencode/AGENTS.md`
-or `AskUserQuestion` in `clients/claude/CLAUDE.md`. Ask once per round. Put the recommended
-option first and say why. A worker without a decision tool returns the choice to its parent.
-Cancellation is not consent. Keep the skill's review or answer format, not a second asking
-section. See step 5 in `skills/reviewer/SKILL.md`.
+Follow [Asking me](../skills/prompting/references/session-rules.md#asking-me). The host binds
+the tool in `clients/opencode/AGENTS.md` or `clients/claude/CLAUDE.md`. Keep the skill's
+review or answer format, not a second asking section. See step 5 in `skills/reviewer/SKILL.md`.
 
 ## Upstreams
 
@@ -127,6 +125,7 @@ Repo-wide tooling lives in root `scripts/`: `PYTHONPATH=scripts uv run --with py
 - Skills that produce prose reference `../writing/SKILL.md`; blog skills also reference `../writing/references/alex-blogger.md`.
 - In a `SKILL.md`, never write a dollar sign followed by a digit: Claude Code replaces it with the skill's arguments. Write `USD 0.10`.
 - Before you commit, run the mandatory graph check and root `pre-commit run --all-files`; [skills.md](skills.md#development-and-validation) has the exact commands. CI runs `./scripts/check.sh` on every PR (skills build and skillcheck rules only).
+- A clean worker snapshot has no ignored `skills/.build/` directory. Use `PYTHONPATH=scripts uv run --with pyyaml==6.0.4 python -m skillcheck skills/prompting skills/coding` for a snapshot that changes those two local skills. In the release checkout, run `bun scripts/skills_build.ts` before the full graph check. Both checks must pass.
 - After you change upstream-steering, run `bun scripts/skills_build.ts`. After you add or remove a skill, run `scripts/link_claude_skills.sh` (it builds first) and update the inventory in `docs/skills.md`.
 
 ## The harness

@@ -49,6 +49,23 @@ flowchart LR
 | `profiles/work/` | Non-secret work config (applied on work hosts, skipped on home Mac) |
 | `kb/` | Public personal knowledge base templates and notes |
 
+## Client instructions
+
+Edit a rule once. Both clients load [the shared session rules](skills/prompting/references/session-rules.md) at startup. OpenCode uses `instructions` in `clients/opencode/opencode.jsonc`. Claude Code imports the same file from `clients/claude/CLAUDE.md`.
+
+```mermaid
+flowchart LR
+  O[OpenCode] -->|instructions| R[Shared rules]
+  C[Claude Code] -->|import| R
+  O -->|tool bindings| A[AGENTS.md]
+  C -->|tool bindings| B[CLAUDE.md]
+  R -->|delegation| W[Worker contract]
+```
+
+Keep client-specific tools and model settings in the host files. Keep procedures in their skills, including the [worker contract](skills/coding/references/contract.md). The harness checks actions and proof. A reminder does not load a skill.
+
+After sync, run `cmp skills/prompting/references/session-rules.md ~/.agents/skills/prompting/references/session-rules.md` from the installed checkout. Expect exit 0. In a fresh session in each client, ask for the private report limits and the decision tool without calling tools. Expect 40 rows, 60 maximum, and `question` on OpenCode or `AskUserQuestion` on Claude Code. A disk update alone does not prove an existing session loaded it. Do not reload sessions with pending approvals.
+
 ## Skills
 
 Skills are instruction packs for Claude Code and OpenCode. They teach an agent facts it cannot know on its own. Each folder under `skills/` with a `SKILL.md` is one skill. Keep a skill only if it holds facts about a tool, Alex's systems, or Alex's taste. Generic method alone does not belong here.

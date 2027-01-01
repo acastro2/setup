@@ -1,6 +1,15 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [26e4cad](https://github.com/acastro2/setup/commit/26e4cad02e817061c23632abe5ad9c8f9794d883)
+Updated: 2027-01-01, HEAD [2ce6bb7](https://github.com/acastro2/setup/commit/2ce6bb74d2f8abf215942ad431b2174c091acd9c)
+
+## Shared rule ownership
+
+State: Both clients loaded the same rule through a linked directory at startup without a tool call. On the installed `26e4cad` harness, 34 link checks passed. A dry run and a quoted PR command still triggered `stop-finish` on both clients. The link check ignored them correctly.
+
+Next:
+1. Verify the shared instructions and the two host bindings in isolated homes. Check the private report limits in the shared reference, not in the host files.
+2. Compare both stop checks on real and read-only events. Check the release commit and replay results.
+3. Sync the approved guides. Request separate harness approval and check both live clients without a global reload.
 
 ## Private terminal reports
 
