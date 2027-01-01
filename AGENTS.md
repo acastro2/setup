@@ -22,7 +22,8 @@ flowchart LR
 ```
 
 - Current state: `apps/setup/main.ts` and `apps/kb/main.ts` are the compiled entry points. `mise run build` (it runs `bun run build`) builds host-native `dist/setup` and `dist/kb` with Bun 1.5.0 pinned in `mise.toml` and `mise.lock` (macOS arm64 and Linux x64). Setup logic stays in `cli/` and kb logic stays in standalone `kb/src/`. `harness/` keeps its own lock, build, and checks. `cli/bun.lock` and `harness/bun.lock` stay independent; the root build has no dependencies, so add none without a real need.
-- Local task scope: `mise run build` builds the two binaries. `mise run check` runs the fast local checks in `mise-tasks/check` (leak, language lock, config audit, CLI typecheck, shell syntax, harness check, lint, and format). `mise run test` runs the harness test suite in `mise-tasks/test`. Neither installs anything on a host.
+- Local task scope: `mise run build` builds the two binaries. `mise run check` runs the fast local checks in `mise-tasks/check` (compiled check group first, then config audit, CLI typecheck, shell syntax, harness check, lint, and format); `mise run test` runs the harness test suite in `mise-tasks/test`. Neither installs anything on a host.
+- Compiled checks: `./mise-tasks/check compiled` (also `mise run check compiled`, and CI) runs `bun run build` once, then this checkout's `./dist/setup leak-check`, `./dist/setup lang-check`, and `./dist/kb root --root /example`, which must print exactly `/example`. `leak-check` and `lang-check` alone rebuild first; other single steps do not build.
 - Target layout: `apps/setup/`, `apps/den/`, `apps/kb/`, and `apps/skills/` own first-party applications. `packages/` holds code only when two or more apps really share it. `harness/` stays a separate build. Delete old surfaces instead of keeping two copies.
 - Build limits: binaries are native to the host, embed the Bun runtime, are large, and are not cross-compiled. Both disable ambient dotenv and bunfig autoloading. Rebuild after source or config changes. `dist/` is ignored build output and is never committed or installed on a host. A failed build leaves the legacy entry points active.
 - Checkout: keep the binary in `dist/` and link to it rather than copying it. `apply` and `doctor` take `--repo <dir>`. `sync`, `leak-check`, and `lang-check` take positional paths. The two checks prefer the current Git repo when you omit the path.
@@ -81,6 +82,7 @@ Do not install Blood, add Blood CI, or build a dual-runtime dispatcher. Reopen t
 ## Verification
 
 - `mise run build` produces executable `dist/setup` and `dist/kb`.
+- `./mise-tasks/check compiled` passes, including exact `/example` output.
 - `./dist/setup leak-check`, `./dist/setup lang-check`, and `./mise-tasks/check cli-typecheck` pass.
 - `./dist/kb root --root /example` prints `/example`.
 - `git check-ignore dist/setup dist/kb` lists both binaries.
