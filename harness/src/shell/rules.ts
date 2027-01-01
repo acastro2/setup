@@ -153,8 +153,13 @@ function pathDenied(p: string, globbed: boolean, ctx: ShellCtx): boolean {
   const repo = ctx.repoRoot ? path.resolve(ctx.repoRoot) : null
   if (repo && (p === repo || inside(p, repo + "/.git"))) return true
   // The allow root itself is never a delete target (`rm -rf /tmp`); a glob (`/tmp/*`) only reaches inside it.
+  // A broad scratch root that contains HOME must not exempt HOME, its ancestors, or glob prefixes overlapping it;
+  // narrower scratch roots below HOME still do.
+  const hs = homes(ctx)
   const roots = ctx.allowRoots.flatMap((r) => [path.resolve(r), realOf(path.resolve(r))])
-  if (roots.some((r) => inside(p, r) && (globbed || p !== r))) return false
+  const overlapsHome = (h: string) => inside(p, h) || inside(h, p) || (globbed && h.startsWith(p))
+  if (roots.some((r) => inside(p, r) && (globbed || p !== r) && !hs.some((h) => inside(h, r) && overlapsHome(h))))
+    return false
   if (repo && inside(p, repo) && ctx.isTrackedOrIgnored?.(p)) return false
   return true
 }

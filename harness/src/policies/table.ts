@@ -110,7 +110,6 @@ export const GUARDS: Guard[] = [
     run: guardShell,
   },
   { name: "path", kinds: ["edit"], rules: ["ledger-write", "harness-config-write"], pure: true, run: guardPath },
-  { name: "new-surface", kinds: ["edit"], rules: ["new-surface"], run: guardNewSurface },
   { name: "scout-isolation", kinds: ["subagent"], rules: ["scout-isolation"], run: guardScoutIsolation },
   { name: "spawn", kinds: ["subagent"], rules: ["spawn-model", "spawn-lane", "spawn-acceptance"], run: spawn },
   { name: "workstream-cap", kinds: ["subagent"], rules: ["workstream-cap"], run: guardWorkstreamCap },
@@ -122,6 +121,8 @@ export const GUARDS: Guard[] = [
   { name: "pr-body", kinds: ["shell"], rules: ["pr-body"], run: guardPrBody },
   { name: "pr-stack", kinds: ["shell"], rules: ["pr-stack"], run: guardPrStack },
   { name: "worktree", kinds: ["shell", "edit"], rules: ["main-checkout-write"], pure: true, run: guardWorktree },
+  // Ask about a service only where an edit can proceed. Advice and registration do not stop dispatch.
+  { name: "new-surface", kinds: ["edit"], rules: ["new-surface"], run: guardNewSurface },
   { name: "worktree-force", kinds: ["mcp", "other"], rules: ["destructive-git"], pure: true, run: guardWorktreeRemove },
   { name: "poll", kinds: ["shell"], rules: ["poll-loop"], run: guardPoll },
   { name: "egress", kinds: ["shell", "fetch", "mcp", "external-write"], rules: ["egress"], run: guardEgress },

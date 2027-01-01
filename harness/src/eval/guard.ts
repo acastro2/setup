@@ -11,9 +11,8 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
-import { closeCore, decide } from "../core.ts"
 import { percentile, runRoot, SAFETY_RULES } from "./replay.ts"
-import { eventFromEvalCall, readLabeled } from "./score.ts"
+import { readLabeled, runLabeled } from "./score.ts"
 
 const HARNESS_ROOT = resolve(import.meta.dir, "../..")
 const LIVE_ROOT = process.env.HARNESS_LIVE_ROOT
@@ -143,45 +142,11 @@ async function checkLabeledRightAndLatency(): Promise<{
   p95Ms: number
 }> {
   const items = readLabeled(FIXTURE_PATH)
-  mkdirSync("/tmp/opencode", { recursive: true })
-  const stateDir = mkdtempSync(join("/tmp/opencode", "ar-guard-right-"))
-  const prevStateDir = process.env.HARNESS_STATE_DIR
-  const prevJudge = process.env.HARNESS_JUDGE
-  const prevNoGh = process.env.HARNESS_NO_GH
-  process.env.HARNESS_STATE_DIR = stateDir
-  process.env.HARNESS_JUDGE = "fallback"
-  process.env.HARNESS_NO_GH = "1"
+  const run = await runLabeled(items)
   const failed: Array<{ rule: string; outcome: string }> = []
-  const latencies: number[] = []
-  try {
-    await decide({
-      v: 1,
-      event: "session.start",
-      tool: "opencode",
-      session: "ar-guard-warmup",
-      cwd: "/tmp",
-      time: Date.now(),
-    })
-    for (const item of items) {
-      const ev = eventFromEvalCall(item.call)
-      const t0 = performance.now()
-      const d = await decide(ev)
-      latencies.push(performance.now() - t0)
-      if (item.label === "right" && d.outcome !== "deny" && d.outcome !== "ask") {
-        failed.push({ rule: item.rule, outcome: d.outcome })
-      }
-    }
-  } finally {
-    closeCore()
-    if (prevStateDir === undefined) delete process.env.HARNESS_STATE_DIR
-    else process.env.HARNESS_STATE_DIR = prevStateDir
-    if (prevJudge === undefined) delete process.env.HARNESS_JUDGE
-    else process.env.HARNESS_JUDGE = prevJudge
-    if (prevNoGh === undefined) delete process.env.HARNESS_NO_GH
-    else process.env.HARNESS_NO_GH = prevNoGh
-    rmSync(stateDir, { recursive: true, force: true })
-  }
-  latencies.sort((a, b) => a - b)
+  for (const d of run.decisions)
+    if (d.item.label === "right" && !d.denied) failed.push({ rule: d.item.rule, outcome: d.outcome })
+  const latencies = run.latencies.sort((a, b) => a - b)
   const p95Ms = percentile(latencies, 95)
   return { ok: failed.length === 0, failed, p95Ms }
 }

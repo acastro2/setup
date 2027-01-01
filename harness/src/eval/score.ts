@@ -1,10 +1,12 @@
 // Autoresearch Verify script: replays eval-fixtures/labeled.jsonl (or --fixture / HARNESS_EVAL_FIXTURE)
 // through the worktree harness and prints ONE composite score (lower is better):
 //   score = (# labeled-wrong items still denied/sent back on TUNABLE rules) + (p95 decide() ms / 10)
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
-import { isAbsolute, join, resolve } from "node:path"
+import { readFileSync, realpathSync } from "node:fs"
+import { isAbsolute, resolve } from "node:path"
 import { fromClaude, fromOpenCode } from "../adapters/normalize.ts"
 import { closeCore, decide } from "../core.ts"
+import { parseWorktree } from "../policies/worker.ts"
+import { boundaryCalls, prepareLabeled } from "./labeled.ts"
 import { percentile } from "./replay.ts"
 import type { HarnessEvent } from "../types.ts"
 
@@ -71,18 +73,83 @@ export function readLabeled(file: string): LabeledItem[] {
     .map((l) => JSON.parse(l) as LabeledItem)
 }
 
+export interface LabeledDecision {
+  item: LabeledItem
+  call: EvalCall
+  outcome: string
+  ruleId: string | null
+  denied: boolean
+  ms: number
+}
+
+export interface LabeledRun {
+  decisions: LabeledDecision[]
+  latencies: number[]
+}
+
+// The one replay loop for score.ts and guard.ts: real decide() on every rewritten call, plus any moved inner
+// tool boundary. Every decide() call is timed, and fixture setup/disposal stays outside the timed work.
+export async function runLabeled(items: LabeledItem[]): Promise<LabeledRun> {
+  const ctx = prepareLabeled(items)
+  const decisions: LabeledDecision[] = []
+  const latencies: number[] = []
+  try {
+    // Keep the existing warmup: the first recorded call should not pay for a new ledger's migrations.
+    await decide({
+      v: 1,
+      event: "session.start",
+      tool: "opencode",
+      session: "ar-warmup",
+      cwd: ctx.home,
+      time: Date.now(),
+    })
+    for (const [index, item] of items.entries()) {
+      const call = ctx.calls[index]!
+      const ev = eventFromEvalCall(call)
+      // A live verifier spawn takes a Git snapshot of the worktree named in its prompt.
+      if (ev.toolName === "subagent" && ev.input?.agent === "verifier") {
+        const dir = parseWorktree(String(ev.input.prompt ?? ""))
+        if (dir && !realpathSync(dir).startsWith(realpathSync(ctx.home) + "/"))
+          throw new Error("Replay verifier worktree outside the disposable home")
+      }
+      const t0 = performance.now()
+      const d = await decide(ev)
+      const ms = performance.now() - t0
+      latencies.push(ms)
+      let outcome = d.outcome
+      let ruleId = d.ruleId ?? null
+      for (const inner of boundaryCalls(call)) {
+        const innerEv = eventFromEvalCall(inner)
+        const b0 = performance.now()
+        const id = await decide(innerEv)
+        latencies.push(performance.now() - b0)
+        if (id.outcome === "deny" || id.outcome === "ask") {
+          outcome = id.outcome
+          ruleId = id.ruleId ?? null
+        }
+      }
+      decisions.push({
+        item,
+        call,
+        outcome,
+        ruleId,
+        denied: outcome === "deny" || outcome === "ask",
+        ms,
+      })
+    }
+  } finally {
+    closeCore()
+    ctx.dispose()
+  }
+  return { decisions, latencies }
+}
+
 async function main() {
   const detail = process.argv.includes("--detail")
   const fixturePath = resolveFixturePath()
   const items = readLabeled(fixturePath)
-
-  mkdirSync("/tmp/opencode", { recursive: true })
-  const stateDir = mkdtempSync(join("/tmp/opencode", "ar-score-"))
-  process.env.HARNESS_STATE_DIR = stateDir
-  process.env.HARNESS_JUDGE = "fallback"
-  process.env.HARNESS_NO_GH = "1"
-
-  const latencies: number[] = []
+  const run = await runLabeled(items)
+  const latencies = run.latencies
   let wrongStillDeniedTunable = 0
   let wrongStillDeniedAll = 0
   let rightDenied = 0
@@ -91,49 +158,26 @@ async function main() {
   const latencyByEvent: Record<string, number[]> = {}
   const slowest: Array<{ ms: number; rule: string; event: string; tool?: string; snippet: string }> = []
 
-  try {
-    // Warm up ledger open once on a benign no-op session.start so item 0 doesn't include SQLite migration
-    await decide({
-      v: 1,
-      event: "session.start",
-      tool: "opencode",
-      session: "ar-warmup",
-      cwd: "/tmp",
-      time: Date.now(),
-    })
-
-    for (const item of items) {
-      const ev = eventFromEvalCall(item.call)
-      const t0 = performance.now()
-      const d = await decide(ev)
-      const ms = performance.now() - t0
-      latencies.push(ms)
-
-      const denied = d.outcome === "deny" || d.outcome === "ask"
-      if (item.label === "wrong" && denied) {
-        wrongStillDeniedAll++
-        if (TUNABLE_RULES.has(item.rule)) wrongStillDeniedTunable++
-        wrongByRule[item.rule] = (wrongByRule[item.rule] ?? 0) + 1
-      } else if (item.label === "right") {
-        if (denied) rightDenied++
-        else rightAllowed++
-      }
-
-      if (detail) {
-        const k = item.call.event
-        ;(latencyByEvent[k] ??= []).push(ms)
-        const snippet =
-          item.call.event === "stop"
-            ? (item.call.reply ?? "").slice(-100).replace(/\s+/g, " ")
-            : String(item.call.input?.command ?? JSON.stringify(item.call.input ?? {}))
-                .slice(0, 100)
-                .replace(/\s+/g, " ")
-        slowest.push({ ms, rule: item.rule, event: item.call.event, tool: item.call.tool, snippet })
-      }
+  for (const { item, call, denied, ms } of run.decisions) {
+    if (item.label === "wrong" && denied) {
+      wrongStillDeniedAll++
+      if (TUNABLE_RULES.has(item.rule)) wrongStillDeniedTunable++
+      wrongByRule[item.rule] = (wrongByRule[item.rule] ?? 0) + 1
+    } else if (item.label === "right") {
+      if (denied) rightDenied++
+      else rightAllowed++
     }
-  } finally {
-    closeCore()
-    rmSync(stateDir, { recursive: true, force: true })
+    if (detail) {
+      const k = item.call.event
+      ;(latencyByEvent[k] ??= []).push(ms)
+      const snippet =
+        item.call.event === "stop"
+          ? (item.call.reply ?? "").slice(-100).replace(/\s+/g, " ")
+          : String(call.input?.command ?? JSON.stringify(call.input ?? {}))
+              .slice(0, 100)
+              .replace(/\s+/g, " ")
+      slowest.push({ ms, rule: item.rule, event: item.call.event, tool: item.call.tool, snippet })
+    }
   }
 
   latencies.sort((a, b) => a - b)

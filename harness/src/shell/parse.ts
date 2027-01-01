@@ -1005,13 +1005,34 @@ function scanInline(code: string, interp: string, out: Parsed, depth: number): v
   }
 }
 
+// Git's -C takes a path, and the shell expands an unquoted ~ or ~/ before git sees it.
+// `marks` is parallel to `seg`: true when the word followed -C and began with an unquoted ~.
+// `c` is the final command after wrapper unwrapping, a suffix of `seg` (only index 0 may be rebased).
+function expandGitCTilde(c: string[], seg: string[], marks: boolean[]): void {
+  if (c[0] !== "git") return
+  const off = seg.length - c.length
+  if (off < 0 || c.slice(1).some((w, i) => w !== seg[off + i + 1])) return
+  for (let i = 1; i < c.length; i++) {
+    const a = c[i]
+    if (!a.startsWith("-") || a === "--") return
+    if (a === "-c" || GIT_VALUE_OPTS.has(a)) {
+      if (a === "-C" && i + 1 < c.length && marks[off + i + 1]) {
+        c[i + 1] = (process.env.HOME ?? "") + c[i + 1].slice(1)
+      }
+      i++
+    }
+  }
+}
+
 function scan(line: string, out: Parsed, depth: number, inScript = false): void {
   if (depth > MAX_DEPTH) return
   const savedDirs = out.cwd
   const n = line.length
   let seg: string[] = []
+  let segTilde: boolean[] = []
   let cur = ""
   let inWord = false
+  let tilde = 0 // 1: word started with unquoted "~", 2: with unquoted "~/"
   let pending: Redirect = null
   const heredocs: string[] = []
   let docs: string[] = [] // heredoc bodies and here-strings of the current line
@@ -1034,18 +1055,25 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
   const inTest = () => (seg[0] === "[[" || (inWord && cur === "[[" && seg.length === 0)) && !seg.includes("]]")
   const flush = () => {
     if (!inWord) return
-    const w = cur
+    const raw = cur
+    const tw = tilde
     cur = ""
     inWord = false
+    tilde = 0
     const kind = pending
     pending = null
+    const w = raw
     if (kind === "out") addRedirect(w)
     else if (kind === "dup") {
       if (!/^(\d+|-)$/.test(w)) addRedirect(w)
     } else if (kind === "heredoc") heredocs.push(w)
     else if (kind === "here") segHere.push(w)
     else if (kind === "in") segIn = w
-    else if (kind === null) seg.push(w)
+    else if (kind === null) {
+      const afterC = seg[seg.length - 1] === "-C"
+      seg.push(w)
+      segTilde.push((tw === 2 || (tw === 1 && w === "~")) && afterC)
+    }
   }
   const addRedirect = (w: string) => {
     out.redirects.push(w)
@@ -1237,6 +1265,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
       const c = emit(seg, out, depth, inScript)
       last = c
       if (c) {
+        expandGitCTilde(c, seg, segTilde)
         if ((decoded || procDecoded) && (SHELLS.has(c[0]) || c[0] === "source" || c[0] === ".")) out.decodedShell = true
         if (isDecoder(c)) decoded = true
         stdinCheck(c, pipeSrc)
@@ -1254,6 +1283,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
     segProcs = []
     procDecoded = false
     seg = []
+    segTilde = []
   }
   // Text a shell reads from stdin runs as commands. Only when a shell program is on the line.
   // An interpreter with no script argument reads its program from stdin: the body is its inline code.
@@ -1282,10 +1312,15 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
 
   while (i < n) {
     const c = line[i]
+    if (tilde === 1) {
+      if (c === "/") tilde = 2
+      else if (!/[\s;|&()<>]/.test(c)) tilde = 0
+    }
     if (!inWord && pending === null && !inTest() && seg.every((w) => RESERVED.has(w)) && /[A-Za-z_]/.test(c)) {
       const fn = matchFuncDef(line, i)
       if (fn) {
         seg = []
+        segTilde = []
         out.funcs.set(fn.name, fn.body)
         scan(fn.body, out, depth + 1, inScript)
         i = fn.next
@@ -1476,6 +1511,7 @@ function scan(line: string, out: Parsed, depth: number, inScript = false): void 
         pending = "in"
       }
     } else {
+      if (!inWord) tilde = c === "~" ? 1 : 0
       cur += c
       inWord = true
       i++
@@ -1993,7 +2029,9 @@ const PARSE_CACHE_MAX = 32
 const parseCache = new Map<string, Parsed>()
 
 export function parse(line: string): Parsed {
-  const key = String(line ?? "")
+  const src = String(line ?? "")
+  // Expanded git -C paths depend on HOME, so a cached parse is only valid for the same HOME.
+  const key = `${process.env.HOME ?? ""}\0${src}`
   const cached = parseCache.get(key)
   if (cached) return cached
   const out: Parsed = {
@@ -2019,7 +2057,7 @@ export function parse(line: string): Parsed {
   }
   try {
     // ${IFS} and $IFS are whitespace in practice: `rm${IFS}-rf${IFS}/x` is `rm -rf /x`.
-    scan(key.replace(/\$\{IFS\}|\$IFS(?![A-Za-z0-9_])/g, " "), out, 0)
+    scan(src.replace(/\$\{IFS\}|\$IFS(?![A-Za-z0-9_])/g, " "), out, 0)
   } catch {
     // keep what we have
   }
