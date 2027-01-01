@@ -127,9 +127,10 @@ function matchesLiveConfig(
   }
   if (/^opencode\.jsonc?$/.test(base)) {
     const candidateRoot = path.basename(dir) === ".opencode" ? path.dirname(dir) : dir
-    if (worktreeRoots.some((wt) => inside(candidateRoot, wt))) return false
-    if (isLinkedWorktreeRoot(candidateRoot)) return false
-    return isGitRepoRoot(candidateRoot, repoRoots)
+    const roots = [...new Set([candidateRoot, resolveSymlinks(candidateRoot)])]
+    if (roots.some((r) => worktreeRoots.some((wt) => inside(r, wt)))) return false
+    if (roots.some((r) => isLinkedWorktreeRoot(r))) return false
+    return roots.some((r) => isGitRepoRoot(r, repoRoots))
   }
   return false
 }

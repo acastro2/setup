@@ -115,13 +115,32 @@ export function renderLive(db: Database, repo: string): string {
 // One journal row per unwritable file per process: it repeats on every turn, and a hook must not flood the ledger.
 const liveFailures = new Set<string>()
 
+// Git and the caller can spell the same repo differently on macOS. Only an active
+// tree identifies a destination. A past workstream must not hide its live alias.
+function registeredRepoKey(db: Database, repo: string): string {
+  const active = db.query("select 1 from worktrees where repo = ? and state = 'active' limit 1")
+  if (active.get(repo)) return repo
+  try {
+    const real = realpathSync(repo)
+    if (real !== repo && active.get(real)) return real
+    if (real.startsWith("/private/")) {
+      const alias = real.slice("/private".length)
+      if (active.get(alias) && realpathSync(alias) === real) return alias
+    }
+  } catch {
+    // The checkout may have disappeared between registration and this refresh.
+  }
+  return repo
+}
+
 // Writes the rendering into every active worktree of the repo. The file is read only (0444),
 // so an agent edits the ledger through the tool, not the file.
 // A worktree of another user, a root-owned folder or a tree removed mid-loop makes the write fail (EACCES, ENOTDIR).
 // That is not a reason to fail the call: skip it, journal it once, and keep the other trees.
 export function writeLive(db: Database, repo: string): string[] {
-  const text = renderLive(db, repo)
-  const trees = db.query("select path from worktrees where repo = ? and state = 'active'").all(repo) as {
+  const key = registeredRepoKey(db, repo)
+  const text = renderLive(db, key)
+  const trees = db.query("select path from worktrees where repo = ? and state = 'active'").all(key) as {
     path: string
   }[]
   const written: string[] = []
