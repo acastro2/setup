@@ -1,7 +1,7 @@
 // Recorded inputs are data. Only fixed setup commands run, inside a fresh home.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, relative, resolve } from "node:path"
+import { delimiter, dirname, join, relative, resolve } from "node:path"
 import { patchPaths } from "../adapters/normalize.ts"
 import { lex } from "../policies/guard.ts"
 import { findPushes } from "../proof/gate.ts"
@@ -116,7 +116,10 @@ function checkouts(calls: EvalCall[], home: string, empty: string) {
 }
 
 export function prepareLabeled(items: LabeledItem[]) {
-  const root = mkdtempSync(join(tmpdir(), "harness-eval-"))
+  const parent = resolve(tmpdir())
+  // Neither the Git discovery ceiling nor the scratch-root list can escape a path separator.
+  if (parent.includes(delimiter)) throw new Error(`Use a replay TMPDIR without '${delimiter}'`)
+  const root = mkdtempSync(join(parent, "harness-eval-"))
   const home = join(root, "home")
   const tmp = join(root, "tmp")
   const empty = join(root, "empty")
