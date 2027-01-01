@@ -141,11 +141,15 @@ function explicitInteger(source: string): bigint {
   const text = source.replaceAll("_", "");
   const sign = text.startsWith("-") ? -1n : 1n;
   const unsigned = text.replace(/^[+-]/, "");
-  if (/^0[0-7]+$/.test(unsigned)) return sign * BigInt("0o" + unsigned);
-  if (/^(?:0|[1-9]\d*|0b[01]+|0[oO][0-7]+|0x[\da-fA-F]+)$/.test(unsigned)) return sign * BigInt(unsigned);
-  if (/^[1-9]\d*(?::\d+)+$/.test(unsigned))
-    return sign * unsigned.split(":").reduce((value, part) => value * 60n + BigInt(part), 0n);
-  throw new Error("invalid integer");
+  // Select the radix before trimming: "077 " is octal, " 077" is decimal.
+  if (unsigned.startsWith("0b")) return sign * BigInt("0b" + unsigned.slice(2).trim());
+  if (unsigned.startsWith("0x")) return sign * BigInt("0x" + unsigned.slice(2).trim());
+  if (unsigned.startsWith("0")) return sign * BigInt("0o" + unsigned.replace(/^0[oO]/, "").trimEnd());
+  return sign * unsigned.split(":").reduce((value, part) => {
+    const digits = part.trim();
+    if (!/^[+-]?\d+$/.test(digits)) throw new Error("invalid integer");
+    return value * 60n + BigInt(digits);
+  }, 0n);
 }
 
 function explicitFloat(source: string): number {
