@@ -2,6 +2,12 @@
 
 Updated: 2027-01-01, HEAD [76b8253](https://github.com/acastro2/setup/commit/76b82539f7d2261f46506d891e040c41f1b1a3d9)
 
+## Plan-only requests (2027-01-01)
+
+Use [coding](../skills/coding/SKILL.md) to map what a change would break, even when no edit is planned. Start a UI polish plan with [visual-design](../skills/visual-design/SKILL.md) before `impeccable`. For broad requests, read the [swarm rules](../skills/prompting/references/swarm.md) before planning. A single caller lookup or button adjustment stays direct.
+
+Check in fresh sessions without naming a skill. Ask for an impact map across packages or a polish plan across screens and themes. Verify which skill loaded, not just the worker counts in the answer.
+
 ## Lucide icons skill (2027-01-01)
 
 `skills/lucide-icons/SKILL.md` is a standalone local skill for accessible interface icons. [visual-design](../skills/visual-design/SKILL.md) loads it by default for interface design. Lucide icons cue navigation, actions and status with visible labels; familiar named icon-only buttons keep an accessible name and a 44px target, and only stateful buttons carry state attributes. Status uses Lucide icons with its word and color, replacing the old text-symbol rule in `skills/visual-design/references/developer-targets.md`. The visual-design motion rules are unchanged. `docs/skills.md` lists the skill as Alex's own work.

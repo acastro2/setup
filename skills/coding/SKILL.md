@@ -1,6 +1,6 @@
 ---
 name: coding
-description: "Alex's coding standards for writing, changing or reviewing code, including UI, accessibility, Terraform and OpenTofu, and for opening a PR or changing its body. Load before the first edit or review. Read first, make the smallest change, run it, and check the diff. Part 3 owns the only rule for adding, keeping and pruning tests. Use testing alongside to reason from evidence, run checks and design or judge tests; writing for PR text; reviewer for a PR critique."
+description: "Use for codebase discovery and change impact, even before any edit. Trace callers and dependencies, map what breaks across packages, or plan a migration. For broad discovery, read the shared swarm protocol before planning. A single lookup stays direct. Load before writing, changing or reviewing code (including UI, accessibility, Terraform and OpenTofu), opening a PR or editing its body. Part 3 governs adding, keeping and pruning tests. Use testing for evidence, writing for PR text and reviewer for critique. Public lookups go to research."
 license: MIT
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: visual-design
-description: "Use for visual work: UI polish and design, decks, styled docs, charts, illustrations and isometric scenes. Starts from the explicit request, then the product's own components, brand and typography, and uses the local Ops Console look only for work without a visual system. Points normal UI polish and interface review to the installed steered impeccable, generic AI-looking UI cleanup to unslop, one-object work to anatomy, relationships to diagrams, words to writing, and code to coding. Not for backend work, code architecture, or private text."
+description: "Start here for UI design, polish and review, including plans for a component library or many screens. For broad work across surfaces, themes or viewports, read the shared swarm protocol before planning. Keep narrow work direct. Use impeccable for normal UI and unslop for generic AI-looking UI. Also use for decks, styled docs, charts, illustrations and isometric scenes. Follow the requested style, then product components, brand and type. Use Ops Console only as a fallback. Not for backend work, code architecture or private text."
 ---
 
 # Visual design
