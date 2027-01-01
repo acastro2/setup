@@ -1,12 +1,10 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [5bf8ede](https://github.com/acastro2/setup/commit/5bf8edebfa903c096cc751690ebc7490be3182d9)
+Updated: 2027-01-01, HEAD [a91b76f](https://github.com/acastro2/setup/commit/a91b76f7f915a54f2d3bf235978e936995e11083)
 
 ## Harness guidance and guard checks
 
-State: The v2 guard passed at 3.528 ms p95 and kept 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required v2 push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. All 50 installed completion and verifier checks passed. Replay now rejects a `TMPDIR` containing `:` before setup. The check found zero new snapshot refs in the parent checkout.
-
-The candidate passed 310 checks. The goal context test failed once, then passed alone, in the targeted run and in the full guard. The full guard kept all 179 safety stops at 3.399 ms p95.
+State: The rebase onto `3736d95` kept the same harness tree as `5bf8ede`. The v2 guard passed at 3.399 ms p95 and kept all 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. The goal context test failed once, then passed alone, in the 310 targeted checks and in the full guard.
 
 Next:
 1. Verify after the rebase, request approval and check the installed harness.
