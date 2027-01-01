@@ -749,6 +749,7 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
   const actions: { hint: OutwardHint; seq: number }[] = []
   const batches: { seq: number; names: Map<string, OutwardHint>; ids: Set<string> }[] = []
   const selectors = new Map<string, string>()
+  const resolvedIds = new Map<string, string | null>()
   for (const r of rows) {
     const d = parseRow(r.data_json)
     if (!d || d.failed || (d.agent_id ?? null) !== agent) continue
@@ -756,6 +757,12 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
     for (const value of Array.isArray(d.outward) ? d.outward : []) {
       const hint = parseHint(value)
       if (!hint) continue
+      // A numeric edit without -R may print the repository on only one call.
+      // Do not infer it from an unrelated explicit edit or conflicting results.
+      if (hint.w && hint.h) {
+        const prior = resolvedIds.get(hint.w)
+        resolvedIds.set(hint.w, prior === undefined || prior === hint.h ? hint.h : null)
+      }
       if (!hint.b || hint.k === "push") {
         actions.push({ hint, seq: r.seq })
         continue
@@ -792,6 +799,7 @@ export function linksCheck(env: Env, reply: string): { id: string; message: stri
   }
   const byId = new Map<string | number, { hint: OutwardHint; seq: number }>()
   for (const { hint, seq } of actions) {
+    if (hint.w && !hint.h) hint.h = resolvedIds.get(hint.w) ?? undefined
     if (hint.b && !hint.h && hint.k !== "push") hint.h = selectors.get(hint.b)
     const key = identityKey(hint) ?? byId.size
     if ((byId.get(key)?.seq ?? -1) <= seq) byId.set(key, { hint, seq })
