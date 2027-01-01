@@ -35,7 +35,7 @@ const isWorker = (env: Env): boolean => nonRoot(env.db, env.ev) !== null
 export const isGeneral = (agent: unknown) => agent === "general" || agent === "general-purpose"
 
 export type Role = "manual" | "workhorse" | "strong"
-export const ROLE_LOOKUP: Record<Role, string> = { manual: "babysitter", workhorse: "general", strong: "blog_writer" }
+export const ROLE_LOOKUP: Record<Role, string> = { manual: "general", workhorse: "general", strong: "blog_writer" }
 
 // One valid ROLE line in the contract. Missing, repeated, or unknown values resolve to null.
 export function parseRole(prompt: string): Role | null {
