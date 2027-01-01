@@ -35,7 +35,11 @@ interface UpstreamEntry {
   into?: string;
 }
 
-const repoRoot = path.resolve(import.meta.dir, "..");
+// When bundled into a compiled setup child, import.meta.dir is Bun's virtual filesystem.
+// The child runs with cwd at the target checkout so repoRoot resolves to it.
+const repoRoot = import.meta.dir.includes("$bunfs")
+  ? process.cwd()
+  : path.resolve(import.meta.dir, "..");
 const skillsRoot = path.join(repoRoot, "skills");
 const manifestPath = path.join(repoRoot, "upstreams.json");
 const buildRoot = path.join(skillsRoot, ".build");
