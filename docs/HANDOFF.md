@@ -1,10 +1,10 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [586fcae](https://github.com/acastro2/setup/commit/586fcae1cd74063c9dab9ea3c98503dc3d80011c)
+Updated: 2027-01-01, HEAD [d94b8e7](https://github.com/acastro2/setup/commit/d94b8e7dc01ba25d1efb4de7e9cb821771796eb5)
 
 ## Harness guidance and guard checks
 
-State: The v2 guard passed at 3.528 ms p95 and kept 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required v2 push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. All 50 installed completion and verifier checks passed. With the temporary folder in another repository, replay left the parent repository at zero snapshot refs.
+State: The v2 guard passed at 3.528 ms p95 and kept 179 safety stops. All 29,082 decisions matched installed `2d03f23`, with zero errors. All ten required v2 push sources resolve to local commits. The older guard kept 124 safety stops and all 30 required calls. It failed only on latency (15.033 ms p95). Six pushes needed Git to check earlier commits, staged files or refs. All 50 installed completion and verifier checks passed. Replay now rejects a `TMPDIR` containing `:` before setup. The check found zero new snapshot refs in the parent checkout.
 
 Next:
 1. Verify the final commit, request approval and check the installed harness.
