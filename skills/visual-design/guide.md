@@ -28,7 +28,7 @@ State which brand and theme you used in one line when you deliver.
 1. **Neutral first.** Almost everything is ink on gray, near-black, or paper. Never tint body text.
 2. **One signal.** The brand color marks what is live, active, or next. One signal hue per piece.
 3. **Mono for structure, sans for reading.** JetBrains Mono for headings, labels, tables, numbers, code, controls. Inter for any prose longer than a paragraph.
-4. **Status is fixed and never alone.** Status colors do not change with the brand and always ship with a symbol and a word.
+4. **Status is fixed and never alone.** Status colors do not change with the brand and always ship with a Lucide icon and a word.
 5. **Flat.** No blurred shadows, gradients, or glass. Depth comes from surface steps and borders.
 
 ## Neutral tokens
@@ -72,16 +72,16 @@ Six values per brand: light and dark `signal` (fills/marks), `signal-ink` (signa
 
 ## Status colors (fixed for every brand)
 
-| Level | Light | Dark | Symbol + word | Meaning |
+| Level | Light | Dark | Icon + word | Meaning |
 |---|---|---|---|---|
-| info | #4A5568 | #9AA4B2 | `ⓘ INFO //` | Neutral notice. Deliberately gray so it never collides with a blue brand |
-| ok | #1A7F37 | #3FB950 | `✓ OK //` | Passed, completed, stable |
-| warn | #8A5A00 | #D29922 | `▲ WARN //` | Blocked, degraded, needs attention |
-| critical | #C62531 | #F85149 | `✕ ERROR //` | Failed, destructive, irreversible |
+| info | #4A5568 | #9AA4B2 | Lucide `info` + `INFO //` | Neutral notice. Deliberately gray so it never collides with a blue brand |
+| ok | #1A7F37 | #3FB950 | Lucide `circle-check` + `OK //` | Passed, completed, stable |
+| warn | #8A5A00 | #D29922 | Lucide `triangle-alert` + `WARN //` | Blocked, degraded, needs attention |
+| critical | #C62531 | #F85149 | Lucide `circle-x` + `ERROR //` | Failed, destructive, irreversible |
 
-Paper uses light values. Status colors are never decoration and never alone (always symbol plus word, even under red/amber/green brands).
-- **Alert:** 1px solid status border, ~9% status tint over surface, 3px radius; `symbol KIND //` + one plain sentence (what happened + what to do).
-- **Status pill:** pill outline in its text color: `● In progress` (signal-ink on 16% signal tint), `✓ Completed` (ok), `▲ Blocked` (warn), `✕ Failed` (critical), `ⓘ Note` (info), `○ Open` (text-muted).
+Paper uses light values. Status colors are never decoration and never alone (always Lucide icon plus word, even under red/amber/green brands). **Action vs status color:** the brand signal marks actions and live state (including the `In progress` pill); status colors mark status levels only. Never use a status color for a primary action, and never use signal as a status meaning.
+- **Alert:** 1px solid status border, ~9% status tint over surface, 3px radius; Lucide status icon + `KIND //` + one plain sentence (what happened + what to do).
+- **Status pill:** pill outline in its text color: Lucide `circle-dot` + `In progress` (signal-ink on 16% signal tint), `circle-check` + `Completed` (ok), `triangle-alert` + `Blocked` (warn), `circle-x` + `Failed` (critical), `info` + `Note` (info), `circle` + `Open` (text-muted).
 - **Danger / invalid:** danger button has critical border and text; danger panel gets a critical strip with white text. Invalid input has solid critical border + critical fix message underneath.
 
 ## Type
@@ -105,7 +105,7 @@ Families: `"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace` and `"Int
 - **Spacing:** 4px unit (4, 8, 16, 24, 40). Panel padding 18px, panel gap 16px, side gutter >=16px, page max 1120px.
 - **Floating layers (flat):** surface fill, `1px solid var(--line)`, `3px` radius, and hard background ring `box-shadow: 0 0 0 3px var(--bg)` (the ONLY permitted box-shadow; never blurred).
   - **Modal:** scrim (light: text at 45%; dark: black at 62%), max 420–560px wide, strip header `Title // kind` with close mark, Inter body, right-aligned actions with safe action first and primary/danger last. Destructive modals use the danger button, NEVER a red strip header.
-  - **Menu / popover:** no scrim, >=36px rows, mono ui, muted label shortcuts right, inverted hover, dashed soft separators, critical destructive row. **Tooltip:** inverted, label size, 3px radius, one line. **Toast:** overlay with status border + `symbol KIND // sentence`, bottom corner, one at a time. Stacking: content < sticky bar < menus < modal < toast.
+  - **Menu / popover:** no scrim, >=36px rows, mono ui, muted label shortcuts right, inverted hover, dashed soft separators, critical destructive row. **Tooltip:** inverted, label size, 3px radius, one line. **Toast:** overlay with status border + Lucide status icon + `KIND // sentence`, bottom corner, one at a time. Stacking: content < sticky bar < menus < modal < toast.
 
 ## Core components
 
@@ -152,7 +152,7 @@ body{background-color:var(--bg);color:var(--fg);font:400 .86rem/1.65 var(--mono)
 | Touch form input text | 16px | Prose line length | 68ch |
 | Body text contrast | 4.5:1 | Marks, borders, large text | 3:1 |
 
-- Focus: 2px signal outline, 2px offset (inputs: solid signal border + ring). Color is never the only signal (symbols + words, underlined prose links, chart labels + table view, diagram text descriptions).
+- Focus: 2px signal outline, 2px offset (inputs: solid signal border + ring). Color is never the only signal (icons + words, underlined prose links, chart labels + table view, diagram text descriptions).
 - `prefers-contrast: more`: dashed borders -> solid, `text-muted` -> `text`, `line-soft` -> `line`, remove dot grid. Honor `prefers-reduced-motion` and `forced-colors`. Uppercase via CSS only.
 
 ## Voice
@@ -163,7 +163,7 @@ Tone and word choice come from `../writing/SKILL.md`. Interface copy: short, lit
 
 1. One signal hue matching the requested brand; state brand + theme in one line and flag placeholder hexes.
 2. Inter for prose (<=68ch); JetBrains Mono for structure; tabular numerals right-aligned.
-3. Status colors fixed, always symbol + word; info stays neutral slate.
+3. Status colors fixed, always Lucide icon + word; info stays neutral slate. Signal marks actions and live state, never status.
 4. Flat: no blurred shadows, no gradients, only 3px and pill radii; floating layers use `1px solid` + `box-shadow: 0 0 0 3px var(--bg)`.
 5. Web ships light + dark (`light-dark()`) with theme toggle; docs/PDF/spreadsheets are paper; slides state theme.
 6. One primary button, <=1 cursor and <=1 type-on per view; `.dots` never behind prose, tables, or stat tiles.

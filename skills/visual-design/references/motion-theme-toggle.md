@@ -81,7 +81,7 @@ On screens, motion is part of the system. Alex likes purposeful motion: build it
 
 ### Reduced motion
 
-Under `prefers-reduced-motion: reduce`, or a user switch: no transforms, no type-on, no count-up, no loops. The title, numbers and charts appear in their final state at once; the cursor and LED are static; overlays may keep a 100ms opacity fade. While loading, the spinner becomes the static word `working`; once loading finishes, replace it with `✓` (or the final status) rather than leaving `working` on a completed panel.
+Under `prefers-reduced-motion: reduce`, or a user switch: no transforms, no type-on, no count-up, no loops. The title, numbers and charts appear in their final state at once; the cursor and LED are static; overlays may keep a 100ms opacity fade. While loading, the spinner becomes the static word `working`; once loading finishes, replace it with the final status, the Lucide `circle-check` icon plus its visible word (`OK`), rather than leaving `working` on a completed panel.
 
 ### Never
 
@@ -91,7 +91,7 @@ Bounce, spring, overshoot, elastic, spin, zoom or flip. Parallax, scroll-linked 
 
 Every web page, artifact, dashboard and blog page ships with a light and dark toggle. Add it without being asked. It is not used on slides, documents, PDFs or email.
 
-- **What it is:** one round icon button. Light shows a sun; dark shows a moon. Outline style at 1.5 stroke to match the icon set.
+- **What it is:** one round icon button. Light shows the Lucide `sun` icon; dark shows the Lucide `moon` icon. Outline style at 1.5 stroke to match the Lucide icon set.
 - **Icon motion:** going dark, the sun's rays pull in one after another and the core shrinks away, then the moon draws itself along its outline. Going light runs in reverse: the moon un-draws, the rays extend. No rotation.
 - **Page motion:** the new theme spreads across the page as a circle growing from the button (360ms, move curve), using the View Transitions API. Browsers without it switch at once. Reduced motion switches at once.
 - **Behavior:** the page follows the system setting until the button is pressed, then remembers the choice in `localStorage`. Pressing back to the system's own setting clears the saved choice, so the page follows the system again. There is no third "auto" state to show.
