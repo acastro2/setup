@@ -1,16 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [c9c1da9](https://github.com/acastro2/setup/commit/c9c1da943c86384e18540730b2421548af3fbc2e)
-
-## Claude blind verification
-
-State: The staged Claude `verifier` ran after a green worker. The harness kept the correct HEAD and snapshot. Ordinary `Explore` did not count. Wrong and unverifiable inputs returned FAIL and INCONCLUSIVE.
-The positive run lost its evidence after five `stop-finish` prompts for the parent's `wrap_up`. The candidate fix left all five prompts for the parent and sent none to the verifier in an isolated check. All 38 targeted tests passed. A launch is not a PASS.
-
-Next:
-1. Apply the harness fix only after approval. Sync the Claude role and guide.
-2. Check the full independent PASS after green and repeat the negative checks on the installed client.
-3. Verify both installed clients. Keep OpenCode behavior unchanged. Remove this section after live proof.
+Updated: 2026-12-31, HEAD [ccf78bd](https://github.com/acastro2/setup/commit/ccf78bd216117daba54e2f1511811f27a34a3a3a)
 
 ## Private terminal reports
 
