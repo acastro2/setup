@@ -433,6 +433,10 @@ const single = (
   },
 })
 
+// Claude shares the parent's session ID. A root wrap-up prompt can replace the verifier's report.
+const claudeVerifierChild = (env: Env): boolean =>
+  env.ev.tool === "claude" && !!env.ev.agentId && env.ev.agentType === "verifier"
+
 export const STOP_CHECKS: StopCheck[] = [
   single(
     "stop-proof",
@@ -443,7 +447,7 @@ export const STOP_CHECKS: StopCheck[] = [
   single(
     "stop-finish",
     (c) => finishCheck(c),
-    (c) => !c.worker && !wrappedThisTurn(c.env.db, c.env.ev.session, c.env.turn),
+    (c) => !c.worker && !claudeVerifierChild(c.env) && !wrappedThisTurn(c.env.db, c.env.ev.session, c.env.turn),
   ),
   {
     name: "prompt-contract",

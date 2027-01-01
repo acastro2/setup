@@ -1,18 +1,15 @@
 # HANDOFF: setup skills
 
-Updated: 2026-12-31, HEAD [14a7911](https://github.com/acastro2/setup/commit/14a79115ed480205132e5660b68ec1c8121f1e46)
+Updated: 2026-12-31, HEAD [c9c1da9](https://github.com/acastro2/setup/commit/c9c1da943c86384e18540730b2421548af3fbc2e)
 
 ## Claude blind verification
 
-State: Claude returned `AC-1: PASS` from `Explore`, but wrap-up did not count the check.
-`clients/claude/CLAUDE.md` calls for `Explore`. `harness/src/policies/table.ts` records only a fresh `verifier` call.
-`harness/src/policies/wrapup.ts` checks the call order, not the verdict. The parent must still require a PASS.
-
-Baseline on `claude-blind-verifier`: `cd harness && bun test tests/verifier-gate.test.ts tests/verified-snapshot.test.ts` passed all 9 tests. No fix yet. No running processes.
+State: The staged Claude `verifier` ran after a green worker. The harness kept the correct HEAD and snapshot. Ordinary `Explore` did not count. Wrong and unverifiable inputs returned FAIL and INCONCLUSIVE.
+The positive run lost its evidence after five `stop-finish` prompts for the parent's `wrap_up`. The candidate fix left all five prompts for the parent and sent none to the verifier in an isolated check. All 38 targeted tests passed. A launch is not a PASS.
 
 Next:
-1. Check whether a read-only `clients/claude/agents/verifier.md` can use the existing gate. Never count ordinary `Explore` calls or match a prompt by keywords.
-2. Run a fresh Claude check after a green worker. Confirm the parent recorded the correct worktree, HEAD and snapshot. Check that a failed run cannot stand in for a PASS.
+1. Apply the harness fix only after approval. Sync the Claude role and guide.
+2. Check the full independent PASS after green and repeat the negative checks on the installed client.
 3. Verify both installed clients. Keep OpenCode behavior unchanged. Remove this section after live proof.
 
 ## Private terminal reports
