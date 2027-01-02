@@ -58,6 +58,8 @@ function installedTargets(rel: string): Set<string> {
 
 function resolvedForms(p: string, cwd: string): string[] {
   const out: string[] = []
+  // Hosts accept "~/" in read paths and report it unexpanded.
+  if (p.startsWith("~/")) p = `${process.env.HOME || homedir()}/${p.slice(2)}`
   const raw = isAbsolute(p) ? p : `${cwd || process.cwd()}/${p}`
   // realpathSync collapses ".." lexically before following links; the native call follows the OS order.
   try {
