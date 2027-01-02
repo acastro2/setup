@@ -495,6 +495,29 @@ The miner and canary model calls run `opencode run --agent text-only` with no sa
 
 ## 13. CLI, binaries, and install
 
+### Report local results on GitHub
+
+Use `report-status` to show which checks ran locally for a commit in `acastro2/setup`.
+These optional statuses do not replace CI or change merge rules.
+
+From a clean checkout, use the harness `verify` tool to record one or more exact commands for `HEAD`.
+Run each command alone or list only commands from this table. An earlier command can change the verification checkout.
+
+| Command | GitHub status |
+| --- | --- |
+| `mise run check` | `local/check` |
+| `mise run test` | `local/test` |
+| `./mise-tasks/check lang-check` | `local/lang-check` |
+
+1. Run `bun harness/bin/harness.ts report-status` at the repo root. Expect a local preview with the SHA and eligible results. This makes no GitHub request.
+2. After pushing, run `bun harness/bin/harness.ts report-status --publish` with `gh` signed in to github.com and permission to write commit statuses. Expect `Published` and a result per status. GitHub must show `HEAD` at a branch tip, including `main` after a worktree push.
+
+`harness/src/proof/report-status.ts` reads the local ledger without changing it. The latest clean root rerun for each command sets its state: exit 0 means `success`, otherwise `failure`.
+Worker runs, snapshots and docs-only shortcuts do not count. A missing, repeated or ambiguous result gets no status. If nothing qualifies, the command exits nonzero.
+Only the context and state go in each POST. If a request fails, check the commit on GitHub: earlier posts can still have succeeded.
+
+### Entry points
+
 | Entry point | Purpose |
 | --- | --- |
 | `harness/bin/harness` | Runs `harness/dist/cli.aot` via `--aot-program-file` when compiled, else `harness/src/cli.ts`: `harness requests` (read-only), `harness approve <sha8>` (requires `/dev/tty`, typed digest, and Touch ID on macOS), `harness open [--hours N] [--dry-run]` (opens in-progress OpenCode chats as Rex tabs, waiting first; no TTY needed), and `harness transfer <prepare|stage|release|activate|cancel|lease-status|renew|reclaim> ...` (prints clean JSON to stdout) |

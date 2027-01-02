@@ -10,6 +10,7 @@ import { openLedger, openLedgerReadonly } from "./ledger/db.ts"
 import { command } from "./ledger/authority.ts"
 import { upsertSession } from "./ledger/journal.ts"
 import { openChats } from "./open/chats.ts"
+import { reportStatus } from "./proof/report-status.ts"
 import { MAX_TRANSFER_INPUT_BYTES, runTransfer } from "./transfer.ts"
 import {
   loadReadToken,
@@ -228,7 +229,30 @@ async function openCmd(db: Database, opts: { hours: number; dryRun: boolean }): 
 }
 
 const USAGE =
-  "usage: harness requests | approve <sha8> | open [--hours N] [--dry-run] | transfer <prepare|stage|release|activate|cancel|lease-status|renew|reclaim> ... | sync [setup|status|export --out FILE] | history [--limit N] [--machine ID] [--event NAME] [--before MS] [--json]\n"
+  "usage: harness requests | approve <sha8> | report-status [--publish] | open [--hours N] [--dry-run] | transfer <prepare|stage|release|activate|cancel|lease-status|renew|reclaim> ... | sync [setup|status|export --out FILE] | history [--limit N] [--machine ID] [--event NAME] [--before MS] [--json]\n"
+
+function reportStatusCommand(args: string[]): number {
+  const usage =
+    "usage: harness report-status [--publish]\nPreview local results for HEAD. Only --publish writes to github.com/acastro2/setup."
+  if (args.length === 1 && args[0] === "--help") {
+    console.log(usage)
+    return 0
+  }
+  if (args.length && (args.length !== 1 || args[0] !== "--publish")) throw new Error(usage)
+  const db = openLedgerReadonly()
+  try {
+    const out = reportStatus(db, args[0] === "--publish", (program, ...argv) => {
+      if (program === "gh" && process.env.HARNESS_NO_GH === "1") throw new Error("GitHub access disabled.")
+      const p = Bun.spawnSync([program, ...argv], { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30000 })
+      if (p.exitCode !== 0) throw new Error(`${program} failed while reporting local status.`)
+      return p.stdout.toString()
+    })
+    console.log(out)
+    return 0
+  } finally {
+    db.close()
+  }
+}
 
 async function historyCommand(rest: string[]): Promise<number> {
   const opts = parseHistoryArgs(rest)
@@ -368,6 +392,14 @@ function readStdinBounded(limit: number): string {
 
 export function main(argv: string[]): number | Promise<number> {
   const [verb, ...rest] = argv
+  if (verb === "report-status") {
+    try {
+      return reportStatusCommand(rest)
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : String(e))
+      return 1
+    }
+  }
   if (verb === "sync" || verb === "history") {
     return (verb === "sync" ? syncCommand(rest) : historyCommand(rest)).catch((e) => {
       process.stderr.write((e instanceof Error ? e.message : String(e)) + "\n")
