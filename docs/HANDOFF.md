@@ -1,6 +1,20 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-02, HEAD [40f37e5](https://github.com/acastro2/setup/commit/40f37e5a0ee8ba24cd0abbd5304e248c1112679a)
+Updated: 2027-01-02, HEAD [353b3ef](https://github.com/acastro2/setup/commit/353b3efc7f1ae8700ad2c4470341c773c385db43)
+
+## OpenCode subagent skills (2027-01-02)
+
+State: Only 7 of 44 verifiers loaded a skill. All 8 builders read the full installed `coding/SKILL.md` before editing. The audit counted completed tool calls, not claims. The current reminder does not block work.
+
+The `worker-skills` rule now blocks a child until its skills are loaded. `general` needs `coding` and `testing`. `verifier` also needs `reviewer`. The role files ask for the same loads first. See the [rule and its limits](specs/harness-safety.md).
+
+Checked on the branch: the type check, format check and `mise run test` passed. Replay matched all 198 labeled and 5,000 recorded decisions. A probe through the OpenCode plugin hooks covered cold starts, partial and failed reads, reused call ids, compaction, other roles and rule modes. Fresh live children are not checked yet.
+
+Next:
+
+1. Get a fresh independent review of the branch, then push `main`.
+2. Get separate approval for the host update and for the harness activation. Do not restart active sessions.
+3. Start one fresh `general` and one fresh `verifier` child. Confirm that the required loads come first in each journal.
 
 ## Cleanup verification (2027-01-02)
 
