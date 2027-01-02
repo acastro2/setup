@@ -1,12 +1,14 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-01, HEAD [76b8253](https://github.com/acastro2/setup/commit/76b82539f7d2261f46506d891e040c41f1b1a3d9)
+Updated: 2027-01-02, HEAD [ad2de87](https://github.com/acastro2/setup/commit/ad2de87db95d5a71bd927261e54e60fd75b281b7)
 
 ## Cleanup verification (2027-01-02)
 
-Skill tools are Bun and TypeScript only: `bun scripts/link_claude_skills.ts`, `bun scripts/run_triggers.ts`, and `bun scripts/upstream_audit.ts`. The retired `.sh` and `.py` entries are gone from `scripts/lang-baseline.txt` and the `.pre-commit-config.yaml` filter.
-Current commands, prerequisites, and the full check are in [skills.md](skills.md#development-and-validation) and [skills-maintenance.md](skills-maintenance.md).
-Entries below are historical notes: their commands are not current.
+State: `bun apps/skills/main.ts check` and `bun scripts/validate_skill_graph.ts` passed for 18 local and 17 built skills. The scanner found no new high or critical findings. The linker created 35 links in a temporary home and changed none on the second run.
+
+Use the [current checks](skills.md#development-and-validation) and [Bun tool commands](skills-maintenance.md) instead of the retired shell and Python commands in older notes.
+
+Next: Verify worktree removal with populated submodules. Check the release against the installed harness before activation.
 
 ## Plan-only requests (2027-01-01)
 
