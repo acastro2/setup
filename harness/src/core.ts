@@ -38,6 +38,7 @@ import {
   prepareOverrideOffer,
 } from "./policies/override.ts"
 import { allow, q1, sanitizeJournalValue, toolData, type Env, type Out } from "./policies/util.ts"
+import { guardWorkerSkills } from "./policies/worker-skills.ts"
 import { startVerify, verifyFinishedWorker } from "./policies/worker.ts"
 import { startAutoStatus } from "./proof/auto-status.ts"
 import { toolKind } from "./turn.ts"
@@ -515,6 +516,9 @@ async function route(env: Env, off: boolean, onPush?: typeof startAutoStatus): P
       const frozen = transferFreeze(db, ev.session)
       if (frozen) return { ...frozen, data: { ...base, ...(frozen.data ?? {}) } }
       if (kind === "question") {
+        // Questions skip the guard table, so check the one rule that covers them here.
+        const unloaded = off ? null : guardWorkerSkills(env)
+        if (unloaded?.decision.outcome === "deny") return { ...unloaded, data: base }
         const qs = (ev.input as any)?.questions ?? ev.input ?? {}
         if (base.override_question)
           return allow({

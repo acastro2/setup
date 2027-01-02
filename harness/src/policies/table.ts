@@ -201,7 +201,6 @@ export const GUARDS: Guard[] = [
       "edit",
       "read",
       "subagent",
-      "question",
       "todo",
       "browse",
       "fetch",
