@@ -59,6 +59,11 @@ export function loadYaml(deps: ReadinessDeps = DEFAULT_DEPS): YamlModule {
     throw new Error(`apps/skills dependency "yaml" is not installed at ${entry}; run: ${YAML_INSTALL}`);
   }
   try {
+    const pin = JSON.parse(deps.readFile(path.join(APP_ROOT, "package.json"))).dependencies.yaml;
+    const installed = JSON.parse(deps.readFile(path.join(entry, "package.json")));
+    if (installed.name !== "yaml" || typeof pin !== "string" || installed.version !== pin) {
+      throw new Error(`expected yaml@${pin}, found ${installed.name}@${installed.version}`);
+    }
     return deps.loadYaml(entry);
   } catch (error) {
     const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);

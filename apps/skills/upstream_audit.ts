@@ -216,10 +216,19 @@ export function main(argv: string[] = process.argv.slice(2)): number {
   let detail = false, asJson = false;
   const skills: string[] = [], unknown: string[] = [];
   const longOptions = ["--help", "--detail", "--json"] as const;
-  let positionalOnly = false;
+  let positionalOnly = false, skillsClosed = false;
   for (const arg of argv) {
-    if (!positionalOnly && arg === "--") { positionalOnly = true; continue; }
-    if (positionalOnly || arg === "-" || !arg.startsWith("-")) { skills.push(arg); continue; }
+    if (!positionalOnly && arg === "--") {
+      if (skillsClosed) unknown.push(arg);
+      positionalOnly = true;
+      continue;
+    }
+    if (positionalOnly || arg === "-" || !arg.startsWith("-") || /^-(?:\d+|\d*\.\d+)$/.test(arg)) {
+      (skillsClosed ? unknown : skills).push(arg);
+      continue;
+    }
+    // argparse consumes the variadic skills argument in one contiguous group.
+    if (skills.length) skillsClosed = true;
     if (arg === "-h") { console.log(HELP); return 0; }
     const eqAt = arg.indexOf("=");
     const base = eqAt >= 0 ? arg.slice(0, eqAt) : arg;
