@@ -55,6 +55,14 @@ export interface HarnessEvent {
   output?: string // tool.after only
   failed?: boolean // tool.after only
   callId?: string // host tool call id, when supplied
+  // Original host tool name and arguments for exact one-time override binding. Never journaled raw.
+  rawTool?: string
+  rawInput?: Record<string, unknown>
+  invalidApproval?: boolean
+  inferredCwd?: boolean // process.cwd() is not evidence of the caller's directory
+  overrideFailed?: boolean // cancellation or error in the host result
+  answerCopies?: string[] // corroborating host answers, never journaled
+  answerTexts?: string[] // visible answer text must agree with structured answers
   agentModels?: AgentModelInfo[] // trusted adapter lookup (OpenCode agent.list)
   resultInfo?: ToolResultInfo // tool.after only: bounded metadata from the host result shape
   prompt?: string // prompt only

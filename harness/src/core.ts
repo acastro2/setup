@@ -22,7 +22,7 @@ import { objectiveLine } from "./policies/objective.ts"
 import { rememberAgentPid } from "./policies/cgroup.ts"
 import { killedLine } from "./policies/janitor.ts"
 import { handlePrompt } from "./policies/prompt.ts"
-import { agentOf, hasPendingQuestion, nonRoot } from "./policies/root.ts"
+import { agentOf, hasPendingQuestion, nonRoot, pendingOverride } from "./policies/root.ts"
 import { agentData, lastProcId, runtimeInjections, staleInjections, workerStartData } from "./policies/staleworker.ts"
 import { extractObjective, focusInjections } from "./policies/focus.ts"
 import { currentTurnPrompt } from "./policies/contracts.ts"
@@ -30,7 +30,14 @@ import { agentMessageInjections, drainQueuedAgentMessages } from "./policies/age
 import { stopChecks } from "./policies/stop.ts"
 import { guardsFor } from "./policies/table.ts"
 import { transferFreeze } from "./policies/transfer.ts"
-import { allow, q1, toolData, type Env, type Out } from "./policies/util.ts"
+import {
+  approvalPromptKey,
+  consumeOverride,
+  noteOverrideResult,
+  planOverrideRetry,
+  prepareOverrideOffer,
+} from "./policies/override.ts"
+import { allow, q1, sanitizeJournalValue, toolData, type Env, type Out } from "./policies/util.ts"
 import { startVerify, verifyFinishedWorker } from "./policies/worker.ts"
 import { toolKind } from "./turn.ts"
 import { takeInbox } from "./waker/deliver.ts"
@@ -443,7 +450,11 @@ async function route(env: Env, off: boolean): Promise<Out> {
         decision: text ? { outcome: "modify", context: text, ruleId: out.ruleId ?? undefined } : ALLOW,
         ...out,
         event: answered ? "question.answered" : out.event,
-        data: { ...(out.data ?? {}), ...(answered ? { via: "prompt" } : {}) },
+        data: {
+          ...(out.data ?? {}),
+          ...(answered ? { via: "prompt" } : {}),
+          ...(answered && pendingOverride(db, ev.session) ? { override_question: true } : {}),
+        },
       }
     }
     case "session.start": {
@@ -504,10 +515,77 @@ async function route(env: Env, off: boolean): Promise<Out> {
       if (frozen) return { ...frozen, data: { ...base, ...(frozen.data ?? {}) } }
       if (kind === "question") {
         const qs = (ev.input as any)?.questions ?? ev.input ?? {}
+        if (base.override_question)
+          return allow({
+            event: "question.asked",
+            data: { ...base, approval_prompt_sha: nonRoot(db, ev) ? null : approvalPromptKey(ev) },
+          })
         return allow({ event: "question.asked", data: { ...base, questions: qs } })
       }
+      let plan: ReturnType<typeof planOverrideRetry> = null
+      if (!off && (kind === "shell" || kind === "edit" || ev.toolName === "subagent")) {
+        try {
+          plan = planOverrideRetry(env)
+        } catch {
+          plan = null
+        }
+      }
+      const guardEnv: Env = plan ? { ...env, overrideRules: plan.rules, overrideSkipped: [] } : env
       let o: Out | null = null
-      if (!off) o = chain(...guardsFor(kind).map((g) => () => g.run(env)))
+      if (!off) o = chain(...guardsFor(kind).map((g) => () => g.run(guardEnv)))
+      let overrideUsed: { receipt: string; offer_id: string; rule: string } | null = null
+      const skipped = [...new Set(guardEnv.overrideSkipped ?? [])]
+      if (plan && skipped.length && o?.decision.outcome !== "deny" && (!o || o.decision.outcome === "allow")) {
+        if (skipped.length > 1) {
+          const msg = "harness: one approval covers one rule only; the action stays denied."
+          return {
+            decision: { outcome: "deny", message: msg, ruleId: skipped[0] },
+            ruleId: skipped[0],
+            reason: msg,
+            data: { ...base, override_denied: "multiple_rules" },
+          }
+        }
+        const rule = skipped[0]!
+        const receipt = plan.receipts.get(rule)
+        if (!receipt || !consumeOverride(env, receipt)) {
+          const msg = "harness: the override receipt cannot be used; the action stays denied."
+          return {
+            decision: { outcome: "deny", message: msg, ruleId: rule },
+            ruleId: rule,
+            reason: msg,
+            data: { ...base, override_denied: "consume_failed" },
+          }
+        }
+        overrideUsed = { receipt: receipt.receipt, offer_id: receipt.offer_id, rule }
+      }
+      if (overrideUsed) {
+        const lead = o ?? allow()
+        o = {
+          ...lead,
+          decision: { outcome: "allow", ruleId: overrideUsed.rule },
+          ruleId: overrideUsed.rule,
+          outcome: "allow",
+          reason: `one-time override used: ${overrideUsed.receipt}`,
+          data: { ...(lead.data ?? {}), override: overrideUsed },
+        }
+      }
+      // Another rule still blocks this action. Do not solicit a second, unusable approval.
+      if (o?.decision.outcome === "deny" && !off && !skipped.length) {
+        try {
+          const offer = prepareOverrideOffer(env, {
+            ruleId: o.ruleId ?? o.decision.ruleId ?? null,
+            message: o.decision.message ?? o.reason ?? "",
+          })
+          if (offer) {
+            const msg = o.decision.message ?? o.reason ?? ""
+            o = {
+              ...o,
+              decision: { ...o.decision, message: `${msg}${offer.messageSuffix}` },
+              data: { ...(o.data ?? {}), override_offer_id: offer.offer_id },
+            }
+          }
+        } catch {}
+      }
       const commitHeads = !off && o?.decision.outcome !== "deny" ? snapshotCommitHeads(ev) : null
       return {
         ...(o ?? allow()),
@@ -515,6 +593,12 @@ async function route(env: Env, off: boolean): Promise<Out> {
       }
     }
     case "tool.after": {
+      const afterKind = toolKind(ev.toolName)
+      if (!off && (afterKind === "shell" || afterKind === "edit" || ev.toolName === "subagent")) {
+        try {
+          noteOverrideResult(env)
+        } catch {}
+      }
       if (off) return allow({ data: toolData(ev) })
       // The verify starts first: it is quick.
       const worker = toolKind(ev.toolName) === "subagent" ? startVerify(env) : null
@@ -605,6 +689,8 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
       ...(spent ?? {}),
       ms: Math.max(0, Math.round(performance.now() - t0)),
     }
+    const reasonRaw = out.reason ?? base.message ?? base.context
+    const sensitiveTool = ev.toolName === "shell" || toolKind(ev.toolName) === "edit" || ev.toolName === "subagent"
     append(db, {
       session_id: ev.session,
       turn,
@@ -612,11 +698,11 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
       event: out.event ?? ev.event,
       rule_id: out.ruleId ?? base.ruleId ?? null,
       outcome: out.outcome ?? base.outcome,
-      reason: out.reason ?? base.message ?? base.context,
+      reason: sensitiveTool && reasonRaw ? (sanitizeJournalValue(reasonRaw) as string) : reasonRaw,
       prompt_text: ev.event === "prompt" ? (ev.prompt ?? "") : undefined,
       args: ev.input,
       output: ev.output,
-      data,
+      data: sensitiveTool ? sanitizeJournalValue(data) : data,
     })
     for (const i of inj) {
       const injectData =

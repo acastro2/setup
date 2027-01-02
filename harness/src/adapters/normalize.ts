@@ -57,6 +57,199 @@ function compact<T extends Obj>(o: T): T {
   return o
 }
 
+// For valid JSON each member has one colon outside string literals. Parsing can
+// discard duplicate members, but cannot add any. Escapes and key order are immaterial.
+export function lostJsonMembers(raw: string, parsed: unknown): boolean {
+  const members = (s: string) => s.replace(/"(?:\\.|[^"\\])*"/g, "").split(":").length - 1
+  return members(raw) !== members(JSON.stringify(parsed))
+}
+
+function questionObject(value: any): any {
+  if (typeof value !== "string" || !value.trimStart().startsWith("{")) return value
+  try {
+    const parsed = JSON.parse(value)
+    return lostJsonMembers(value, parsed) ? { failed: true } : parsed
+  } catch {
+    return { failed: true }
+  }
+}
+
+function failedEnvelope(value: any): boolean {
+  value = questionObject(value)
+  return (
+    value?.cancelled === true ||
+    value?.canceled === true ||
+    value?.declined === true ||
+    value?.rejected === true ||
+    value?.dismissed === true ||
+    value?.failed === true ||
+    value?.is_error === true ||
+    value?.isError === true ||
+    value?.success === false ||
+    value?.ok === false ||
+    value?.interrupted === true ||
+    value?.timedOut === true ||
+    value?.timed_out === true ||
+    [value?.exitCode, value?.exit_code, value?.exit].some((code) => code != null && code !== 0 && code !== "0") ||
+    value?.aborted === true ||
+    !!value?.error ||
+    (value?.status != null && !["success", "completed"].includes(value.status))
+  )
+}
+
+// A host can report failure on the event, its result, or nested result metadata.
+function failedAction(raw: any, depth = 0): boolean {
+  if (raw == null) return false
+  if (depth > 6) return true
+  const item = questionObject(raw)
+  if (failedEnvelope(item)) return true
+  if (!item || typeof item !== "object") return false
+  if (Array.isArray(item)) return item.some((v) => failedAction(v, depth + 1))
+  return ["tool_response", "result", "metadata", "output", "content", "text"].some((k) =>
+    failedAction(item[k], depth + 1),
+  )
+}
+
+// Unknown fields, even booleans, make an approval ambiguous. Use one schema
+// for object and serialized results; never infer consent from a flag name.
+const approvalFields = new Set([
+  "answers",
+  "metadata",
+  "content",
+  "text",
+  "output",
+  "result",
+  "tool_response",
+  "type",
+  "title",
+  "status",
+  "cancelled",
+  "canceled",
+  "failed",
+  "error",
+  "is_error",
+  "isError",
+  "aborted",
+  "success",
+])
+const claudeFields = new Set(["questions", "annotations"])
+// Only transport fields may sit beside the result. A second response or timeout
+// outside the tool result is not evidence of an explicit choice.
+const hostFields = {
+  claude: new Set([
+    "session_id",
+    "tool_use_id",
+    "tool_name",
+    "tool_input",
+    "cwd",
+    "transcript_path",
+    "permission_mode",
+    "hook_event_name",
+    "agent_id",
+    "agent_type",
+    "model",
+  ]),
+  opencode: new Set([
+    "sessionID",
+    "id",
+    "tool",
+    "input",
+    "rawInput",
+    "rawTool",
+    "cwd",
+    "parentSession",
+    "agentType",
+    "model",
+  ]),
+}
+
+// Preserve evidence from every host envelope, including metadata outside the flattened output.
+function approvalEvidence(ev: HarnessEvent, event: any): void {
+  const qs = ev.input?.questions
+  if (!Array.isArray(qs) || qs.length !== 1 || typeof qs[0]?.question !== "string") return
+  const key = qs[0].question
+  const copies: string[] = []
+  const texts: string[] = []
+  const inspect = (raw: any, depth: number, field?: string): boolean => {
+    if (raw == null) return true
+    if (depth > 6) return false
+    const item = questionObject(raw)
+    if (failedEnvelope(item)) return false
+    if (typeof item === "string") {
+      if (ev.tool !== "opencode") return false
+      texts.push(item)
+      return true
+    }
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false
+    if (
+      Object.keys(item).some((k) => {
+        if (k === "tool_response") return ev.tool !== "claude" || depth !== 0
+        if (claudeFields.has(k)) return field !== "tool_response"
+        if (approvalFields.has(k)) return false
+        if (depth === 0) return !hostFields[ev.tool === "claude" ? "claude" : "opencode"].has(k)
+        return true
+      })
+    )
+      return false
+    if (item.type != null && item.type !== "text") return false
+    if (item.hook_event_name != null && item.hook_event_name !== "PostToolUse") return false
+    for (const k of ["cancelled", "canceled", "failed", "is_error", "isError", "aborted"]) {
+      if (item[k] != null && item[k] !== false) return false
+    }
+    if (item.success != null && item.success !== true) return false
+    if (item.text != null) {
+      if (typeof item.text !== "string" || !inspect(item.text, depth + 1)) return false
+      if (item.text.trimStart().startsWith("{")) texts.push(item.text)
+    }
+    if (
+      item.title != null &&
+      (typeof item.title !== "string" ||
+        !/^(?:(?:Asked |Answered )?(?:1 )?questions?(?: answered)?|Allow once)?$/i.test(item.title))
+    )
+      return false
+    if (item.annotations != null) {
+      if (ev.tool !== "claude" || typeof item.annotations !== "object" || Array.isArray(item.annotations)) return false
+      for (const [question, annotation] of Object.entries(item.annotations)) {
+        if (question !== key || !annotation || typeof annotation !== "object" || Array.isArray(annotation)) return false
+        for (const [field, value] of Object.entries(annotation)) {
+          if (field === "unanswered" && value === false) continue
+          if (field === "notes" && (value == null || value === "")) continue
+          return false
+        }
+      }
+    }
+    if (item.content != null) {
+      if (ev.tool !== "opencode" || !Array.isArray(item.content)) return false
+      if (item.content.length) {
+        if (item.content.some((b: any) => b?.type !== "text" || typeof b.text !== "string" || !inspect(b, depth + 1)))
+          return false
+        if (item.content.length !== 1) return false
+      }
+    }
+    if (Object.hasOwn(item, "answers")) {
+      const a = item.answers
+      if (ev.tool === "claude") {
+        if (!a || Object.keys(a).length !== 1 || typeof a[key] !== "string") return false
+        copies.push(a[key])
+      } else {
+        if (
+          !Array.isArray(a) ||
+          a.length !== 1 ||
+          !Array.isArray(a[0]) ||
+          a[0].length !== 1 ||
+          typeof a[0][0] !== "string"
+        )
+          return false
+        copies.push(a[0][0])
+      }
+    }
+    return ["metadata", "result", "output", "tool_response"].every((k) => inspect(item[k], depth + 1, k))
+  }
+  ev.invalidApproval = !inspect(event, 0)
+  ev.answerCopies = copies
+  ev.answerTexts = texts
+}
+
 /** Normalize a tool input by canonical tool name. `cwd` fills shell.cwd. */
 function normalizeInput(tool: ToolName, raw: Obj, cwd: string, opencode: boolean): Record<string, unknown> {
   switch (tool) {
@@ -164,6 +357,7 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
   const s: Obj = stdin ?? {}
   const cwd = str(s.cwd) ?? process.cwd()
   const ev: HarnessEvent = {
+    ...(!str(s.cwd)?.startsWith("/") ? { inferredCwd: true } : {}),
     v: 1,
     event: name,
     tool: "claude",
@@ -183,6 +377,9 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
     const toolName = claudeToolName(str(s.tool_name) ?? "")
     ev.toolName = toolName
     ev.input = normalizeInput(toolName, s.tool_input ?? {}, cwd, false)
+    if (typeof s.tool_name === "string" && s.tool_name) ev.rawTool = s.tool_name
+    if (s.tool_input && typeof s.tool_input === "object" && !Array.isArray(s.tool_input))
+      ev.rawInput = s.tool_input as Record<string, unknown>
     if (name === "tool.after") {
       if (toolName === "read" || toolName === "skill") ev.resultInfo = claudeResultInfo(s.tool_response)
       ev.output = flatten(s.tool_response)
@@ -193,7 +390,11 @@ export function fromClaude(name: EventName, stdin: any): HarnessEvent {
         if (id) ev.output += `\n${key}: ${id}`
       }
       // shortcut: only an explicit is_error counts; a failed Bash may arrive as PostToolUseFailure instead.
-      ev.failed = s.tool_response?.is_error === true
+      ev.failed = s.tool_response?.is_error === true || s.hook_event_name === "PostToolUseFailure"
+      ev.overrideFailed = failedAction(s)
+      if (toolName === "askuserquestion") {
+        approvalEvidence(ev, s)
+      }
     }
   }
   if (name === "session.start" && str(s.source)) ev.source = str(s.source)
@@ -288,6 +489,7 @@ export function fromOpenCode(name: EventName, data: any): HarnessEvent {
   const d: Obj = data ?? {}
   const cwd = str(d.cwd) ?? process.cwd()
   const ev: HarnessEvent = {
+    ...(!str(d.cwd)?.startsWith("/") ? { inferredCwd: true } : {}),
     v: 1,
     event: name,
     tool: "opencode",
@@ -303,10 +505,15 @@ export function fromOpenCode(name: EventName, data: any): HarnessEvent {
     const toolName = opencodeToolName(str(d.tool) ?? "")
     ev.toolName = toolName
     ev.input = normalizeInput(toolName, d.input ?? {}, cwd, true)
+    if (str(d.rawTool)) ev.rawTool = str(d.rawTool)
+    if (d.rawInput && typeof d.rawInput === "object" && !Array.isArray(d.rawInput))
+      ev.rawInput = d.rawInput as Record<string, unknown>
     if (name === "tool.after") {
       if (toolName === "read" || toolName === "skill") ev.resultInfo = opencodeResultInfo(d.result, d.status)
       ev.output = flatten(d.result?.output ?? d.result ?? d.error)
       ev.failed = d.failed === true || d.status === "error"
+      ev.overrideFailed = failedAction(d)
+      if (toolName === "question") approvalEvidence(ev, d)
     }
   }
   if (name === "session.start" && str(d.source)) ev.source = str(d.source)

@@ -3,9 +3,10 @@ import { grant } from "../ledger/authority.ts"
 import { addWatch } from "../waker/waker.ts"
 import { toolKind } from "../turn.ts"
 import { guardJevRepeat } from "./contracts.ts"
-import { hasPendingQuestion, isWorker } from "./root.ts"
+import { hasPendingQuestion, isWorker, pendingOverride } from "./root.ts"
 import { allow, q1, toolData, type Env, type Out } from "./util.ts"
 import { isRealWorkTool, outwardHints, realWork, tracksOutward } from "./links.ts"
+import { handleOverrideQuestion } from "./override.ts"
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/
 const OC_PREFIX = "User has answered your questions: "
@@ -78,7 +79,7 @@ function sameQuestion(a: unknown, b: unknown): boolean {
 
 // Extract { question -> answer } from Claude Code AskUserQuestion PostToolUse tool_response
 // ({ questions, answers, annotations?, response?, afkTimeoutMs?, is_error? }). Any parse doubt returns null.
-function parseClaudeAnswers(
+export function parseClaudeAnswers(
   output: string | undefined,
   rawQs: unknown[],
   qTexts: string[],
@@ -132,7 +133,7 @@ function parseClaudeAnswers(
 }
 
 // Extract { question -> answer } from ev.output for OpenCode. Any parse doubt returns null (no grant).
-function parseOpenCodeAnswers(output: string | undefined, qTexts: string[]): Map<string, string> | null {
+export function parseOpenCodeAnswers(output: string | undefined, qTexts: string[]): Map<string, string> | null {
   if (!output) return null
   const trimmed = output.trim()
   if (trimmed.startsWith("{")) {
@@ -348,11 +349,19 @@ export function afterTool(env: Env): Out {
   if (kind === "question") {
     const granted = grantFromQuestion(env)
     if (granted.length) base.grants = granted
-    const context = granted.length
-      ? granted
+    const override = handleOverrideQuestion(env, { parseClaudeAnswers, parseOpenCodeAnswers })
+    if (override.data) base.override = override.data
+    // An override question is not a general answered question: never reset caps or satisfy new-surface.
+    if (override.overrideQuestion || pendingOverride(db, ev.session)) base.override_question = true
+    const contexts: string[] = []
+    if (granted.length)
+      contexts.push(
+        granted
           .map((g) => `harness: grant recorded for ${g.target}, valid 2 min, single use. Run the action now.`)
-          .join("\n")
-      : undefined
+          .join("\n"),
+      )
+    if (override.context) contexts.push(override.context)
+    const context = contexts.length ? contexts.join("\n") : undefined
     const decision = context ? { outcome: "allow" as const, context } : { outcome: "allow" as const }
     if (hasPendingQuestion(db, ev.session)) return { decision, event: "question.answered", data: base }
     return { decision, data: base }

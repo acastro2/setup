@@ -306,7 +306,12 @@ export default {
       const sessionID = String(data.sessionID ?? "")
       const meta = await sessionMeta(sessionID)
       const ev: HarnessEvent = {
-        ...fromOpenCode(name, { cwd, ...data, parentSession: meta.parent, agentType: meta.agent ?? undefined }),
+        ...fromOpenCode(name, {
+          cwd: ctx.location?.directory,
+          ...data,
+          parentSession: meta.parent,
+          agentType: meta.agent ?? undefined,
+        }),
         ...extra,
       }
       return activeDecide(ev)
@@ -360,20 +365,42 @@ export default {
     // are raw. This evaluate check is the second line: it checks every piece and the pieces joined.
     const isShellTool = (t: unknown) => t === "shell" || t === "bash" || t === "Bash"
     const RAW_TTL_MS = 60_000
-    const rawSeen = new Map<string, { command: string; callId?: string; at: number }[]>()
-    function markRaw(sessionID: string, command: string, callId?: string) {
+    const rawSeen = new Map<string, { command: string; callId?: string; exact: boolean; at: number }[]>()
+    function markRaw(sessionID: string, command: string, callId: string | undefined, exact: boolean) {
       const cutoff = Date.now() - RAW_TTL_MS
       const live = (rawSeen.get(sessionID) ?? []).filter((r) => r.at >= cutoff).slice(-49)
-      rawSeen.set(sessionID, [...live, { command, callId: callId || undefined, at: Date.now() }])
+      rawSeen.set(sessionID, [...live, { command, callId: callId || undefined, exact, at: Date.now() }])
     }
     // True when this exact call ID or exact raw command was already judged by execute.before with its workdir.
     // Never match loose substrings: a dangerous command inside an earlier quoted string or comment must not pass.
     function coveredByRaw(sessionID: string, pieces: string[], callId?: string): boolean {
       const cutoff = Date.now() - RAW_TTL_MS
       const live = (rawSeen.get(sessionID) ?? []).filter((r) => r.at >= cutoff)
-      if (callId && live.some((r) => r.callId === callId)) return true
-      if (pieces.length !== 1) return false
-      return live.some((r) => r.command === pieces[0])
+      const same = callId && live.findLast((r) => r.callId === callId)
+      if (same) return !same.exact || (pieces.length === 1 && same.command === pieces[0])
+      if (pieces.length !== 1 || callId) return false
+      return live.some((r) => !r.exact && r.command === pieces[0])
+    }
+    // Edit coverage is separate from shell and never matches by a path value alone: same session, host call ID,
+    // action and exact resource path list only, so another call or an added/changed path is always checked.
+    const editSeen = new Map<string, { callId: string; action: string; paths: string[]; at: number }[]>()
+    function markRawEdit(sessionID: string, action: string, paths: string[], callId?: string) {
+      if (!sessionID || !callId || !action || !paths.length) return
+      const cutoff = Date.now() - RAW_TTL_MS
+      const live = (editSeen.get(sessionID) ?? []).filter((r) => r.at >= cutoff).slice(-49)
+      editSeen.set(sessionID, [...live, { callId, action, paths: [...paths], at: Date.now() }])
+    }
+    function coveredByEdit(sessionID: string, action: string, pieces: string[], callId?: string): boolean {
+      if (!sessionID || !callId || !action || !pieces.length) return false
+      const cutoff = Date.now() - RAW_TTL_MS
+      const live = (editSeen.get(sessionID) ?? []).filter((r) => r.at >= cutoff)
+      return live.some(
+        (r) =>
+          r.callId === callId &&
+          r.action === action &&
+          r.paths.length === pieces.length &&
+          r.paths.every((p, i) => p === pieces[i]),
+      )
     }
 
     // Context reset trial work is background only: it never delays or changes a hook decision.
@@ -416,8 +443,13 @@ export default {
         (r: unknown) => typeof r === "string",
       )
       const shell = e.action === "shell"
+      const editAction = e.action === "edit" || e.action === "write"
+      const evalCallId = e.source?.id ? String(e.source.id) : e.id
+      const evalSession = String(e.sessionID ?? "")
+      const evalId = evalCallId ? String(evalCallId) : undefined
       // The evaluate event has no id of its own: the tool call's id is in source.id (opencode 2.6.7).
-      if (shell && coveredByRaw(String(e.sessionID ?? ""), strs, e.source?.id ? String(e.source.id) : undefined)) return
+      if (shell && coveredByRaw(evalSession, strs, evalId)) return
+      if (editAction && coveredByEdit(evalSession, String(e.action), strs, evalId)) return
       // Every resource is checked, never only the first. For a shell call the joined text is checked too.
       const targets = shell && strs.length > 1 ? [strs.join("\n"), ...strs] : strs
       const inputs: Record<string, unknown>[] = shell
@@ -427,7 +459,7 @@ export default {
           : [{ resources: e.resources }]
       if (!inputs.length) inputs.push(shell ? { command: undefined } : { filePath: undefined })
       const contexts: string[] = []
-      const callId = typeof e.source?.id === "string" ? e.source.id : e.id
+      const callId = evalCallId
       for (const input of inputs) {
         const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.action, input, id: callId })
         if (d.outcome === "deny") {
@@ -456,11 +488,50 @@ export default {
       if (input.background === true) shellInput.background = true
       if (input.run_in_background === true) shellInput.run_in_background = true
       const callId = e.id ? String(e.id) : undefined
-      const d = await ask("tool.before", { sessionID: e.sessionID, tool: "shell", input: shellInput })
+      const d = await ask("tool.before", {
+        sessionID: e.sessionID,
+        tool: "shell",
+        input: shellInput,
+        rawInput: e.input,
+        rawTool: e.tool,
+        id: callId,
+      })
       if (d.outcome === "deny") throw new Error(d.message ?? "Blocked by the harness.")
       if (d.outcome === "ask") throw new Error(d.message ? `${ASK_PREFIX} ${d.message}` : ASK_PREFIX)
-      markRaw(String(e.sessionID), command, callId)
+      markRaw(String(e.sessionID), command, callId, !!d.ruleId)
       stash(e, "shell", d.context)
+    }
+
+    // Raw edit/write input, with complete host arguments, before it runs. The evaluate event only sees resource paths.
+    async function guardRawEdit(e: any) {
+      const input = e.input && typeof e.input === "object" ? e.input : {}
+      const callId = e.id ? String(e.id) : undefined
+      const d = await ask("tool.before", {
+        sessionID: e.sessionID,
+        tool: e.tool,
+        input,
+        rawInput: input,
+        rawTool: e.tool,
+        id: callId,
+      })
+      if (d.outcome === "deny") throw new Error(d.message ?? "Blocked by the harness.")
+      if (d.outcome === "ask") throw new Error(d.message ? `${ASK_PREFIX} ${d.message}` : ASK_PREFIX)
+      const rawPath =
+        typeof input.filePath === "string" ? input.filePath : typeof input.path === "string" ? input.path : ""
+      if (rawPath) {
+        const sessionID = String(e.sessionID)
+        const action = String(e.tool)
+        markRawEdit(sessionID, action, [rawPath], callId)
+        const abs = resolve(cwd, rawPath)
+        if (abs !== rawPath) markRawEdit(sessionID, action, [abs], callId)
+        try {
+          const real = realpathSync(abs)
+          if (real !== abs) markRawEdit(sessionID, action, [real], callId)
+        } catch {
+          // A new file has no real path yet. Check any other spelling in evaluate.
+        }
+      }
+      stash(e, String(e.tool), d.context)
     }
 
     // The raw patch text, before it runs. Every file it adds, updates, deletes or moves to gets the path rules; one deny stops
@@ -480,6 +551,7 @@ export default {
     await ctx.tool.hook("execute.before", async (e: any) => {
       if (typeof e.tool !== "string" || !e.sessionID) return
       if (isShellTool(e.tool)) return guardRawShell(e)
+      if (e.tool === "edit" || e.tool === "write") return guardRawEdit(e)
       if (isPatchTool(e.tool)) return guardRawPatch(e)
       if (!argsHidden(e.tool)) return
       const input = e.input && typeof e.input === "object" ? e.input : {}
@@ -493,7 +565,11 @@ export default {
       const extra: Partial<HarnessEvent> = needsAgentModels(e.tool, input)
         ? { agentModels: await listAgentModels() }
         : {}
-      const d = await ask("tool.before", { sessionID: e.sessionID, tool: e.tool, input, id: e.id }, extra)
+      const d = await ask(
+        "tool.before",
+        { sessionID: e.sessionID, tool: e.tool, input, rawInput: input, rawTool: e.tool, id: e.id },
+        extra,
+      )
       // OpenCode cannot change the input here; a thrown error stops the call and the agent reads the message.
       if (d.outcome === "deny") throw new Error(d.message ?? "Blocked by the harness.")
       if (d.outcome === "ask") throw new Error(d.message ? `${ASK_PREFIX} ${d.message}` : ASK_PREFIX)
@@ -508,7 +584,13 @@ export default {
           id: e.id,
           tool: e.tool,
           input: e.input,
+          rawTool: e.tool,
+          rawInput: e.input,
           result: e.result,
+          metadata: e.metadata,
+          cancelled: e.cancelled,
+          canceled: e.canceled,
+          failed: e.failed,
           status: e.status,
           error: e.error,
         })

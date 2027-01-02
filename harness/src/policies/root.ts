@@ -98,6 +98,8 @@ export function sinceResumeSeq(db: Database, session: string, opts: ResumeSeqOpt
   const events = opts.events ?? DEFAULT_RESUME_EVENTS
   if (!events.length) return 0
   const placeholders = events.map(() => "?").join(", ")
+  // A one-time override question is answered by Alex for one action only; it is not a general answered question.
+  const notOverride = `and not (event = 'question.answered' and coalesce(json_extract(data_json, '$.override_question'), 0) = 1)`
   if (opts.turn !== undefined) {
     if (opts.includeTurnless) {
       return (
@@ -106,6 +108,7 @@ export function sinceResumeSeq(db: Database, session: string, opts: ResumeSeqOpt
           `select max(seq) as s from journal
            where session_id = ?
              and event in (${placeholders})
+             ${notOverride}
              and seq >= coalesce((select min(seq) from journal where session_id = ? and turn = ?), 0)`,
           session,
           ...events,
@@ -117,7 +120,7 @@ export function sinceResumeSeq(db: Database, session: string, opts: ResumeSeqOpt
     return (
       q1<{ s: number | null }>(
         db,
-        `select max(seq) as s from journal where session_id = ? and turn = ? and event in (${placeholders})`,
+        `select max(seq) as s from journal where session_id = ? and turn = ? and event in (${placeholders}) ${notOverride}`,
         session,
         opts.turn,
         ...events,
@@ -127,11 +130,22 @@ export function sinceResumeSeq(db: Database, session: string, opts: ResumeSeqOpt
   return (
     q1<{ s: number | null }>(
       db,
-      `select max(seq) as s from journal where session_id = ? and event in (${placeholders})`,
+      `select max(seq) as s from journal where session_id = ? and event in (${placeholders}) ${notOverride}`,
       session,
       ...events,
     )?.s ?? 0
   )
+}
+
+// An interrupted approval must not become an ordinary answer when the next prompt arrives.
+export function pendingOverride(db: Database, session: string): boolean {
+  const row = q1<{ event: string; approval: number | null }>(
+    db,
+    `select event, json_extract(data_json, '$.override_question') as approval from journal
+     where session_id = ? and event in ('question.asked', 'question.answered') order by seq desc limit 1`,
+    session,
+  )
+  return row?.event === "question.asked" && row.approval === 1
 }
 
 // True when the latest question journal row for `session` is an unanswered `question.asked`

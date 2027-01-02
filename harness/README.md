@@ -142,13 +142,33 @@ Pre-tool hooks fail closed so a missing binary or locked ledger never drops core
 
 ## 7. Authority, grants, and approval flows
 
-Grants are single-use rows in the `tokens` table (`harness/src/ledger/authority.ts`), bound to a journal `grant` row via `grant_seq`.
+Command, harness and config grants are single-use rows in the `tokens` table (`harness/src/ledger/authority.ts`), bound to a journal `grant` row via `grant_seq`.
 `holds()` verifies the join to `journal` so a row inserted behind the guard's back is never honored.
 Question-tool and MCP elicitation grants expire in 2 minutes (`ELICIT_GRANT_TTL_MS`); CLI, dashboard passkey, and typed-line grants expire in 30 minutes (`GRANT_TTL_MS`).
 
 1. **`approve_command` (`harness/src/worktree/command.ts`):** Accepts one built-in `gh` command (no aliases, no extensions, no shell metacharacters) that the shell guard denies, or `git -C <abs-repo> branch -D <branch>` / `git -C <abs-repo> worktree remove --force <abs-path>`. It also accepts `rm <abs-path>` for a dangling symlink under `$HOME` and deletes it on the first call with no tap; every other `rm` is refused. A merge or PR approval with any failing check is refused first, with no Jev call and no question: red CI is the agent's to fix (read the failing log, fix or rerun a flake once, ask again when no check fails). Pending checks still go to Jev, because `--auto` and the merge queue wait for them. Before asking Alex, Jev gates (`ci.gate`, `deploy.gate`, `review.gate`) evaluate CI state, deploy plans, or PR risk (`p >= 0.80` refuses, `p <= 0.20` passes, middle warns `Jev unsure`). For branch runs with no attached `pull_requests` (such as `push` or `workflow_dispatch` on `main`), `deploy.gate` finds the newest earlier run of the same workflow on the same branch whose prod apply job succeeded (`apply` + `prod`/`production`) and judges the plan against all merged PRs in `prevSha..headSha` and the union of their files, falling back to single-PR resolution when no prior prod apply exists or a GitHub API lookup fails. For up to 5 resolved PRs (newest first), `deploy.gate` also fetches PR bodies, per-file `+/-` counts, and removed/added IaC resource/module headers from `gh pr diff` (capped under 30,000 chars) so Jev can verify planned destroys against actual PR removals. The approval prompt shows `Why:` first and `What:` directly under it (verified GitHub PR title, author, and diff stats on merges, ahead of any optional `what` argument, sanitized to one line of at most 300 chars). On Claude Code and OpenCode, the first call returns a question-tool offer (`questions`); after Alex picks Yes, the second call consumes the 2-minute token and executes the argv directly without a shell. Other MCP clients use elicitation in one call.
 2. **`harness_request` -> `harness_apply` (`harness/src/proof/apply.ts`):** `harness_request` diffs the target 40-char commit SHA against main and journals the review text. `harness_apply` checks for a valid `harness` token (asking via question tool or elicitation if missing), extracts the commit's `harness/` tree into `~/.local/state/harness/applied/<sha>`, flips the `~/.local/state/harness/current` symlink, runs the applied tree's `install.ts`, loads `RULES` from the applied tree via `appliedRules()` to seed new rules and raise untouched defaults, and restarts `harness-serve`. Fallbacks when question/elicitation is unavailable: `harness approve <sha8>` in a TTY (with Touch ID on macOS), dashboard WebAuthn passkey, or typed `HARNESS-OK <sha8> <digest8>` in a root prompt.
 3. **`config_request` -> `config_apply` (`harness/src/proof/config-apply.ts`):** Proposes a git unified diff for `opencode.json`/`opencode.jsonc` at the root of `~/.config/opencode` or `settings*.json` at the root of `~/.claude`. Refuses any diff touching other files, containing `harness` on added/removed lines, targeting dirty files, or on a repo behind `origin/main`. On Alex's approval via question tool or elicitation, `config_apply` applies the patch, commits, and pushes to `origin HEAD:main`.
+
+### Approve one blocked action
+
+Alex chose one approval per verifiable action on 2027-01-01. This keeps the rule on for every other call.
+`harness/src/policies/override.ts` offers **Approve once** only when it can show and recheck the action, target, rule and risk.
+
+| Rule | What Alex can approve |
+| --- | --- |
+| `push-gate` | One `origin` push to `main` or `master`. Check the push URL, resolved commit, last known branch tip and proof verdict. This does not turn a partial verdict green. |
+| `long-wait`, `poll-loop` | A literal wait or a supported read with a known target. |
+| `main-checkout-write`, `new-surface` | One file when the host supplies the full edit or write. A path alone is not enough. |
+| `round-cap` | One follow-up to the named worker with the same arguments and failed checks. |
+
+In the root session, pass the exact `questions` array from the denial to `question` or `AskUserQuestion` within 10 minutes. Never answer it for Alex.
+Only **Approve once** permits a retry. Repeat the same call on the same host within 2 minutes. A failed attempt still spends the approval.
+If the target changes, another rule blocks the call, or the host cannot show the full action, stop. Do not disable the guard.
+The approval system, `guard-lite`, host permissions and `approve_command` stay separate.
+
+Check the session journal for `override.offer`, `override.approved` and one `override.spend` per receipt. A refusal or cancellation must have no spend. `override.result` requires a matching host call ID.
+From `harness/`, run `bun src/eval/guard.ts --fixture labeled-v2.jsonl`. Expect `GUARD OK`. This checks existing denials, not human approval.
 
 ## 8. Ledger and storage (`harness/src/ledger/`)
 

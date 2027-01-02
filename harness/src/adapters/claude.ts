@@ -2,7 +2,7 @@
 // Reads the hook JSON on stdin, asks the core, prints the Claude output shape.
 import { DECIDE_TIMEOUT_MS, decideWithFallback, failureCheck, setHookBusyTimeout, withTimeout } from "../core.ts"
 import type { Decision, EventName } from "../types.ts"
-import { claudeToolName, fromClaude } from "./normalize.ts"
+import { claudeToolName, fromClaude, lostJsonMembers } from "./normalize.ts"
 
 export { DECIDE_TIMEOUT_MS, failureCheck, withTimeout }
 const EVENTS: EventName[] = ["session.start", "prompt", "tool.before", "tool.after", "stop", "session.end"]
@@ -110,6 +110,11 @@ export async function handle(name: EventName, raw: string): Promise<HookResult> 
   }
   try {
     const ev = fromClaude(name, stdin)
+    if ((name === "tool.before" || name === "tool.after") && lostJsonMembers(raw, stdin)) {
+      if (name === "tool.before") return denyOutput("harness: ambiguous tool input with duplicate JSON keys.")
+      ev.invalidApproval = true
+      ev.overrideFailed = true
+    }
     // The compact-state rule needs to know why the session started. HarnessEvent has no field for it.
     const d = await decideWithFallback(ev)
     return toResult(name, stdin, d)
