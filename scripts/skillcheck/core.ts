@@ -15,6 +15,7 @@ import {
   checkToolPaths,
   checkWeakModals,
 } from "./rules";
+import { builtSkillFiles, loadYaml } from "../../apps/skills/readiness";
 import { loadSkill, pyCmp, resolvePath, splitLines } from "./text";
 
 export const RULES: readonly Rule[] = [
@@ -36,6 +37,7 @@ export function checkSkill(
   extraRules: readonly Rule[] = [],
   policy?: Policy,
 ): Finding[] {
+  loadYaml();
   const resolved = resolvePath(skillDir);
   const ctx = loadSkill(resolved, root ?? path.dirname(resolved));
   if (policy !== undefined) ctx.policy = policy;
@@ -60,6 +62,7 @@ function ignoredDirs(root: string, dirs: string[]): Set<string> {
 }
 
 export function discoverSkills(root: string): string[] {
+  loadYaml();
   const resolved = resolvePath(root);
   const found: string[] = [];
   for (const entry of readdirSync(resolved, { withFileTypes: true })) {
@@ -71,9 +74,21 @@ export function discoverSkills(root: string): string[] {
     }
   }
   const ignored = ignoredDirs(resolved, found.map((p) => path.basename(path.dirname(p))));
-  return found
-    .filter((p) => !ignored.has(path.basename(path.dirname(p))))
-    .sort(pyCmp);
+  const skills = found.filter((p) => !ignored.has(path.basename(path.dirname(p))));
+  const localByName = new Map(skills.map((p) => [path.basename(path.dirname(p)), path.dirname(p)]));
+  for (const built of builtSkillFiles(resolved)) {
+    const name = path.basename(path.dirname(built));
+    const local = localByName.get(name);
+    if (local !== undefined) {
+      if (resolvePath(local) !== resolvePath(path.dirname(built))) {
+        throw new Error(`skill "${name}" exists both locally at ${local} and as a manifest-built skill at ${path.dirname(built)}; remove one`);
+      }
+      continue;
+    }
+    localByName.set(name, path.dirname(built));
+    skills.push(built);
+  }
+  return skills.sort(pyCmp);
 }
 
 export function checkRepo(root: string, extraRules: readonly Rule[] = []): Finding[] {

@@ -1,4 +1,5 @@
-import { isAlias, isScalar, parseDocument, Scalar, visit, type Document } from "yaml";
+import type { Document, Scalar } from "yaml";
+import { loadYaml } from "./readiness";
 
 // A JS Map otherwise erases the sign of zero and Date erases date-only syntax.
 export const negativeZero = Symbol("-0.0");
@@ -66,7 +67,7 @@ function inRange(ranges: ReadonlyArray<readonly [number, number]>, pos: number):
   return ranges.some(([start, end]) => pos >= start && pos < end);
 }
 
-function rejectUnquotedTabs(raw: string, doc: Document): void {
+function rejectUnquotedTabs(raw: string, doc: Document, visit: ReturnType<typeof loadYaml>["visit"]): void {
   if (!raw.includes("\t")) return;
   const quoted: Array<readonly [number, number]> = [];
   visit(doc, {
@@ -177,6 +178,7 @@ const explicitTags = [
 
 /** Parse frontmatter with YAML 1.1 types, matching PyYAML's safe_load mapping. */
 export function parseFrontmatterYaml(raw: string): unknown {
+  const { isAlias, isScalar, parseDocument, Scalar, visit } = loadYaml();
   const doc = parseDocument(raw, { version: "1.1", intAsBigInt: true, uniqueKeys: false, prettyErrors: false, customTags: explicitTags });
   const warnings = doc.warnings.filter((w) => /unresolved tag/i.test(w.message));
   if (doc.errors.length > 0) throw new Error(doc.errors[0].message.split("\n")[0]);
@@ -215,7 +217,7 @@ export function parseFrontmatterYaml(raw: string): unknown {
       }
     },
   });
-  rejectUnquotedTabs(raw, doc);
+  rejectUnquotedTabs(raw, doc, visit);
 
   try {
     const data = doc.toJS({ mapAsMap: true });
