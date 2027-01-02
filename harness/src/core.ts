@@ -39,6 +39,7 @@ import {
 } from "./policies/override.ts"
 import { allow, q1, sanitizeJournalValue, toolData, type Env, type Out } from "./policies/util.ts"
 import { startVerify, verifyFinishedWorker } from "./policies/worker.ts"
+import { startAutoStatus } from "./proof/auto-status.ts"
 import { toolKind } from "./turn.ts"
 import { takeInbox } from "./waker/deliver.ts"
 import { existsSync } from "node:fs"
@@ -120,7 +121,7 @@ export async function fallbackDecision(ev: HarnessEvent): Promise<Decision> {
 export async function decideWithFallback(
   ev: HarnessEvent,
   timeoutMs = DECIDE_TIMEOUT_MS,
-  decideFn: (ev: HarnessEvent) => Promise<Decision> = decide,
+  decideFn: (ev: HarnessEvent) => Promise<Decision> = (event) => decide(event, startAutoStatus),
 ): Promise<Decision> {
   try {
     if (process.env.HARNESS_TEST_THROW === "1") throw new Error("HARNESS_TEST_THROW")
@@ -429,7 +430,7 @@ function spawnGoal(env: Env): string | null {
   return objective ? `OBJECTIVE: ${objective}` : null
 }
 
-async function route(env: Env, off: boolean): Promise<Out> {
+async function route(env: Env, off: boolean, onPush?: typeof startAutoStatus): Promise<Out> {
   const { db, ev } = env
   switch (ev.event) {
     case "prompt": {
@@ -606,6 +607,10 @@ async function route(env: Env, off: boolean): Promise<Out> {
       try {
         registerShellProcesses(env)
       } catch {} // a failed lookup must never block the tool call
+      // Capture the ref and push URL before landing can remove the worktree.
+      try {
+        if (afterKind === "shell" && process.env.HARNESS_NO_GH !== "1") onPush?.(ev, claimHostExecution)
+      } catch {} // Reporting cannot change the result of a push.
       landOnPush(env)
       recordCommitAuthorship(env)
       if (!worker) return o
@@ -641,7 +646,8 @@ async function route(env: Env, off: boolean): Promise<Out> {
   }
 }
 
-export async function decide(ev: HarnessEvent): Promise<Decision> {
+// Only live adapters (decideWithFallback) supply the publisher. Replay calls decide directly.
+export async function decide(ev: HarnessEvent, onPush?: typeof startAutoStatus): Promise<Decision> {
   let db: Database | undefined
   const t0 = performance.now()
   try {
@@ -654,7 +660,7 @@ export async function decide(ev: HarnessEvent): Promise<Decision> {
     const env: Env = { db, ev, turn }
 
     const procMark = agentOf(ev) && ev.event === "tool.after" ? lastProcId(db) : 0
-    let out: Out = await route(env, off)
+    let out: Out = await route(env, off, onPush)
     // The kill switch allows every call, and the journal says what the rules would have done.
     if (off && ev.event !== "prompt" && out.event !== "transfer.frozen")
       out = { ...out, decision: ALLOW, reason: out.reason ?? "harness off" }

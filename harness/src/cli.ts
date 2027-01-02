@@ -233,7 +233,7 @@ const USAGE =
 
 function reportStatusCommand(args: string[]): number {
   const usage =
-    "usage: harness report-status [--publish]\nPreview local results for HEAD. Only --publish writes to github.com/acastro2/setup."
+    "usage: harness report-status [--publish]\nPreview local results for acastro2/setup HEAD. Use --publish to retry publication.\nLive harness hooks report verified GitHub branch pushes automatically."
   if (args.length === 1 && args[0] === "--help") {
     console.log(usage)
     return 0

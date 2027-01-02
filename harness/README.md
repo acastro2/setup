@@ -498,11 +498,23 @@ The miner and canary model calls run `opencode run --agent text-only` with no sa
 
 ### Report local results on GitHub
 
-Use `report-status` to show which checks ran locally for a commit in `acastro2/setup`.
-These optional statuses do not replace CI or change merge rules.
+When the harness sees a successful GitHub branch push, it reports local verification on the pushed commit.
+No setup per repo is needed. These statuses do not replace CI or change merge rules.
 
-From a clean checkout, use the harness `verify` tool to record one or more exact commands for `HEAD`.
-Run each command alone or list only commands from this table. An earlier command can change the verification checkout.
+Run the harness `verify` tool from a clean checkout before pushing. Sign in to `gh` on github.com with permission to write commit statuses.
+Every repo gets `local/verification` if the ledger has eligible results for that SHA. The latest eligible rerun of each exact command counts. Any unresolved failure means `failure`, even if another command passed. A failure wins a tie in one run.
+
+`harness/src/proof/report-status.ts` checks the proof digest. It uses only clean root runs with actual reruns and a green or red verdict.
+Worker runs, snapshots, shortcuts, trivial-only runs, partial results and infrastructure errors do not count.
+Only fixed status names and states go in a POST. No command, path or log goes to GitHub.
+
+`harness/src/proof/auto-status.ts` needs a live foreground shell result with a call ID and one standard Git update line.
+It skips events over 30 seconds old, commands over 4,096 characters and output over 65,536 characters. Reporting stops above 500 non-worker bundles for one SHA rather than dropping older failures.
+Use a separate `git push`, `git push -u origin branch` or `git -C /path/to/worktree push origin HEAD:main`.
+The hook supports a literal `cd dir && git push`, named remotes and simple branch names. It checks the single push URL against Git's `To` line. It skips credentials in URLs, other hosts, dry runs, deletions, multiple refs, quiet or ambiguous output, replay and `HARNESS_NO_GH=1`.
+The hook captures the SHA before worktree cleanup. A background process checks the exact branch tip on github.com before posting. A mismatch, missing proof or failed request cannot fail the push. Check the commit on GitHub if a status is missing.
+
+`acastro2/setup` also gets these named statuses. Run each command alone or list only commands from this table. An earlier command can change the verification checkout.
 
 | Command | GitHub status |
 | --- | --- |
@@ -510,12 +522,10 @@ Run each command alone or list only commands from this table. An earlier command
 | `mise run test` | `local/test` |
 | `./mise-tasks/check lang-check` | `local/lang-check` |
 
-1. Run `bun harness/bin/harness.ts report-status` at the repo root. Expect a local preview with the SHA and eligible results. This makes no GitHub request.
-2. After pushing, run `bun harness/bin/harness.ts report-status --publish` with `gh` signed in to github.com and permission to write commit statuses. Expect `Published` and a result per status. GitHub must show `HEAD` at a branch tip, including `main` after a worktree push.
+Repeated or ambiguous commands get no named status. For a manual check or retry in a clean `acastro2/setup` checkout:
 
-`harness/src/proof/report-status.ts` reads the local ledger without changing it. The latest clean root rerun for each command sets its state: exit 0 means `success`, otherwise `failure`.
-Worker runs, snapshots and docs-only shortcuts do not count. A missing, repeated or ambiguous result gets no status. If nothing qualifies, the command exits nonzero.
-Only the context and state go in each POST. If a request fails, check the commit on GitHub: earlier posts can still have succeeded.
+1. Run `bun harness/bin/harness.ts report-status`. Expect a local preview with the SHA and eligible results, or a nonzero exit if none qualify. This makes no GitHub request.
+2. Run `bun harness/bin/harness.ts report-status --publish` only to publish again. GitHub must show `HEAD` at a branch tip. Expect `Published` and a result per status. If a request fails, earlier posts may still have succeeded.
 
 ### Entry points
 

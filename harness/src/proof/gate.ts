@@ -53,7 +53,7 @@ const COMMIT_OPT_WITH_ARG = new Set([
   "--trailer",
 ])
 
-function gitSubcmd(a: string[], baseDir: string): { dir: string; sub: string; idx: number } | null {
+export function gitSubcmd(a: string[], baseDir: string): { dir: string; sub: string; idx: number } | null {
   if (a[0] !== "git") return null
   let dir = baseDir
   let i = 1
