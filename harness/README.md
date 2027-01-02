@@ -154,6 +154,7 @@ Question-tool and MCP elicitation grants expire in 2 minutes (`ELICIT_GRANT_TTL_
 
 Alex chose one approval per verifiable action on 2027-01-01. This keeps the rule on for every other call.
 `harness/src/policies/override.ts` offers **Approve once** only when it can show and recheck the action, target, rule and risk.
+`harness/src/policies/override-targets.ts` parses the action and target and verifies target state; `harness/src/policies/override.ts` keeps the approval lifecycle and audit rows together.
 
 | Rule | What Alex can approve |
 | --- | --- |
