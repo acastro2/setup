@@ -143,9 +143,6 @@ skills/project-management/scribe/scripts/voicememos.py
 skills/project-management/scribe/scripts/write_note.py
 skills/project-management/scribe/tests/eval_grade.py
 skills/project-management/scribe/tests/eval_run.py
-scripts/link_claude_skills.sh
-scripts/run_triggers.py
-scripts/upstream_audit.py
 skills/writing/assets/deck-template.py
 skills/writing/scripts/git_change_analyzer.py
 skills/writing/tests/grade_code.py

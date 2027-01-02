@@ -1,6 +1,6 @@
 files: |
   (?x)^(
-    apps/skills/(main\.ts|frontmatter\.ts|package\.json|bun\.lock)$|skills/|scripts/(link_claude_skills\.(sh|ts)|run_triggers\.(py|ts)|skills_build\.ts|upstream_audit\.(py|ts)|validate_skill_graph\.ts|skillcheck/[^/]+\.ts)$|
+    apps/skills/(main\.ts|readiness\.ts|link_claude_skills\.ts|run_triggers\.ts|upstream_audit\.ts|frontmatter\.ts|package\.json|bun\.lock)$|skills/|scripts/(link_claude_skills\.ts|run_triggers\.ts|skills_build\.ts|upstream_audit\.ts|validate_skill_graph\.ts|skillcheck/[^/]+\.ts)$|
     upstreams\.json$|\.pre-commit-config\.yaml$|
     docs/(specs/|postmortems/|skills(-maintenance)?\.md$|HANDOFF\.md$)|
     (AGENTS|README|REVIEW)\.md$|LICENSE\.skills$|\.gitignore$

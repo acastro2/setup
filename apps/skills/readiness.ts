@@ -1,5 +1,5 @@
 /** Prerequisites for skill validation: the app-local YAML parser and manifest-built skills. */
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -9,15 +9,29 @@ const APP_ROOT = path.resolve(import.meta.dir);
 const REPO_ROOT = path.resolve(APP_ROOT, "../..");
 
 export type YamlModule = typeof import("yaml");
+export type PathKind = "file" | "directory" | "symlink" | "other";
 
 export interface ReadinessDeps {
   readonly exists: (file: string) => boolean;
   readonly isFile: (file: string) => boolean;
+  readonly kind?: (file: string) => PathKind | null;
   readonly readFile: (file: string) => string;
   readonly loadYaml: (file: string) => YamlModule;
 }
 
 const require = createRequire(import.meta.url);
+
+function pathKind(file: string): PathKind | null {
+  try {
+    const stat = lstatSync(file);
+    if (stat.isSymbolicLink()) return "symlink";
+    if (stat.isDirectory()) return "directory";
+    if (stat.isFile()) return "file";
+    return "other";
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_DEPS: ReadinessDeps = {
   exists: existsSync,
@@ -28,9 +42,16 @@ const DEFAULT_DEPS: ReadinessDeps = {
       return false;
     }
   },
+  kind: pathKind,
   readFile: (file) => readFileSync(file, "utf8"),
   loadYaml: (file) => require(file) as YamlModule,
 };
+
+function kindOf(file: string, deps: ReadinessDeps): PathKind | null {
+  if (deps.kind !== undefined) return deps.kind(file);
+  if (!deps.exists(file)) return null;
+  return deps.isFile(file) ? "file" : "directory";
+}
 
 export function loadYaml(deps: ReadinessDeps = DEFAULT_DEPS): YamlModule {
   const entry = path.join(APP_ROOT, "node_modules", "yaml");
@@ -76,20 +97,42 @@ function manifestSkills(root: string, deps: ReadinessDeps): string[] {
   return names;
 }
 
-function builtSkillFile(root: string, name: string): string {
-  return path.join(root, ".build", name, "SKILL.md");
-}
-
 export function builtSkillFiles(root: string, deps: ReadinessDeps = DEFAULT_DEPS): string[] {
+  const names = manifestSkills(root, deps);
+  const buildRoot = path.join(root, ".build");
+  const buildKind = kindOf(buildRoot, deps);
+  // A symlinked build root can point outside the checkout.
+  if (buildKind !== null && buildKind !== "directory") {
+    throw new Error(`malformed skill build root ${buildRoot}: expected a real directory, found ${buildKind}; remove it and run: ${SKILLS_BUILD}`);
+  }
+  if (names.length === 0) return [];
+  if (buildKind === null) {
+    throw new Error(`missing ${names.length} manifest-built skill(s) in ${buildRoot}: ${names.join(", ")}; run: ${SKILLS_BUILD}`);
+  }
   const missing: string[] = [];
   const files: string[] = [];
-  for (const name of manifestSkills(root, deps)) {
-    const file = builtSkillFile(root, name);
-    if (deps.isFile(file)) files.push(file);
-    else missing.push(name);
+  for (const name of names) {
+    const dir = path.join(buildRoot, name);
+    const dirKind = kindOf(dir, deps);
+    if (dirKind === null) {
+      missing.push(name);
+      continue;
+    }
+    if (dirKind !== "directory") {
+      throw new Error(`malformed built skill directory ${dir}: expected a real directory, found ${dirKind}; remove it and run: ${SKILLS_BUILD}`);
+    }
+    const file = path.join(dir, "SKILL.md");
+    const fileKind = kindOf(file, deps);
+    if (fileKind === null) {
+      missing.push(name);
+      continue;
+    }
+    if (fileKind !== "file") {
+      throw new Error(`malformed built skill file ${file}: expected a real file, found ${fileKind}; remove it and run: ${SKILLS_BUILD}`);
+    }
+    files.push(file);
   }
   if (missing.length > 0) {
-    const buildRoot = path.join(root, ".build");
     throw new Error(`missing ${missing.length} manifest-built skill(s) in ${buildRoot}: ${missing.join(", ")}; run: ${SKILLS_BUILD}`);
   }
   return files;

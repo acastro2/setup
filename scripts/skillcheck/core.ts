@@ -1,5 +1,5 @@
 /** One skill in, its findings out. */
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import * as path from "node:path";
 import type { Finding, Rule } from "./model";
 import type { Policy } from "./policy";
@@ -66,11 +66,13 @@ export function discoverSkills(root: string): string[] {
   const resolved = resolvePath(root);
   const found: string[] = [];
   for (const entry of readdirSync(resolved, { withFileTypes: true })) {
+    // Only a real local folder is a local skill; a symlink is an alias, not a skill.
+    if (!entry.isDirectory()) continue;
     const candidate = path.join(resolved, entry.name, "SKILL.md");
     try {
-      if (existsSync(candidate) && statSync(candidate).isFile()) found.push(candidate);
+      if (lstatSync(candidate).isFile()) found.push(candidate);
     } catch {
-      // Unreadable or broken symlink entry.
+      // Missing or unreadable SKILL.md.
     }
   }
   const ignored = ignoredDirs(resolved, found.map((p) => path.basename(path.dirname(p))));
@@ -80,10 +82,7 @@ export function discoverSkills(root: string): string[] {
     const name = path.basename(path.dirname(built));
     const local = localByName.get(name);
     if (local !== undefined) {
-      if (resolvePath(local) !== resolvePath(path.dirname(built))) {
-        throw new Error(`skill "${name}" exists both locally at ${local} and as a manifest-built skill at ${path.dirname(built)}; remove one`);
-      }
-      continue;
+      throw new Error(`skill "${name}" exists both locally at ${local} and as a manifest-built skill at ${path.dirname(built)}; remove one`);
     }
     localByName.set(name, path.dirname(built));
     skills.push(built);

@@ -89,8 +89,8 @@ More skills here derive from public sources than the upstream dependencies above
 | Source | Skills | License | Pin | Notes |
 | --- | --- | --- | --- | --- |
 | [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `codebase-design`, `domain-modeling`, `improve-codebase-architecture` | MIT | `4cf254e` (copied 2026-12-15; `codebase-design` unchanged since `5863806`) | Submodule `skills/_upstream/mattpocock-skills`; steering adjusts `grilling`, removes `agents/openai.yaml` and aligns dependency injection and test guidance in `codebase-design` and `improve-codebase-architecture` with `coding` |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | `coding` (part 0 and the self-review step) | MIT | `implement` at `5863806`, folded in 2026-11-18 | Was the standalone `implement` skill, heavily rewritten on the upstream skeleton. Folded into `coding` on 2026-11-18 and no longer tracked by `upstream_audit.py`: almost all of it was already in `coding` and AGENTS |
-| [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | `coding` (part 2, "Make the smallest change that holds") | MIT | `ebd8654`, adapted 2026-11-24 | Rewritten in STE and folded into `coding`. Dropped its session levels and its rule to leave a test for new logic, which conflicts with `coding` part 2. Not in `upstream_audit.py`: it is adapted text, not a copy |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `coding` (part 0 and the self-review step) | MIT | `implement` at `5863806`, folded in 2026-11-18 | Was the standalone `implement` skill, heavily rewritten on the upstream skeleton. Folded into `coding` on 2026-11-18 and no longer tracked by `upstream_audit.ts`: almost all of it was already in `coding` and AGENTS |
+| [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | `coding` (part 2, "Make the smallest change that holds") | MIT | `ebd8654`, adapted 2026-11-24 | Rewritten in STE and folded into `coding`. Dropped its session levels and its rule to leave a test for new logic, which conflicts with `coding` part 2. Not in `upstream_audit.ts`: it is adapted text, not a copy |
 | [vercel-labs/skills](https://github.com/vercel-labs/skills) | `find-skills` | MIT | `589a555` (copied 2026-12-15) | Submodule `skills/_upstream/skills-vercel`; no local edits |
 | [anthropics/skills](https://github.com/anthropics/skills) | `mcp-builder` | Apache-2.0 | `e4bb5d9`, copied 2026-11-25 | Submodule `skills/_upstream/anthropics-skills`; `skills/upstream-steering/mcp-builder/patch/0001-local-edits.patch` replaces the forced WebFetch SDK and API lookup directions, including the Python guide, with the `research` skill's lookup order |
 | [anthropics/skills](https://github.com/anthropics/skills) | `xlsx` | Apache-2.0 | `e4bb5d9`, copied 2026-12-20 | Submodule `skills/_upstream/anthropics-skills`; file set matches upstream 1:1 (`SKILL.md`, `LICENSE.txt`, `scripts/`), no local edits. `scripts/office/` is shared with the upstream `docx` and `pptx` skills |
@@ -101,7 +101,7 @@ More skills here derive from public sources than the upstream dependencies above
 | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `security-audit` | MIT | `8304034` (copied 2026-12-15) | Submodule `skills/_upstream/security-audit-skill`; steering limits test recommendations to `coding` part 3 and overrides `DELEGATION.md` and `delegate/run-agents.cjs` for OpenCode 2.x support. `scripts/skillcheck/policy.ts` marks `SKILL.md` upstream and lists `containers/README.md` as an external path in the upstream repo |
 | [uditgoenka/autoresearch](https://github.com/uditgoenka/autoresearch) | `research` (`scripts/`) | MIT | Trim of v2.3.0; screen-cmd from `66b3d57`, copied 2026-11-13; v2.3.01 checked 2026-12-15 | Not karpathy/autoresearch: this is Udit Goenka's generalisation of that concept. Local copy trims 14 commands to 2 and ships only `screen-cmd`; its `screen-cmd` comes from the bypass fix `66b3d57`. The v2.3.01 orchestrator fix is in code intentionally cut, so shipped `screen-cmd` is unchanged |
 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `coding` (`references/web-interface.md`) | MIT | `web-design-guidelines` at `1a2c79d`, folded in 2026-11-18 | Was the standalone `web-design-guidelines` skill, copied 2026-11-17; rewritten as a coding reference on 2026-11-18. It fetches its rules live from vercel-labs/web-interface-guidelines `command.md` on every run, so the rules are not pinned |
-| [caldoai/skills](https://github.com/caldoai/skills) | `testing` (`references/prune-tests.md`) | MIT | `026b1b3`, copied 2026-11-18 | Byte-identical to upstream `skills/prune-tests/SKILL.md`, frontmatter included. `testing/SKILL.md` uses it as a checklist after `coding` part 3, within task scope. Not in `upstream_audit.py`: the audit compares whole folders, and this is one file inside `testing` |
+| [caldoai/skills](https://github.com/caldoai/skills) | `testing` (`references/prune-tests.md`) | MIT | `026b1b3`, copied 2026-11-18 | Byte-identical to upstream `skills/prune-tests/SKILL.md`, frontmatter included. `testing/SKILL.md` uses it as a checklist after `coding` part 3, within task scope. Not in `upstream_audit.ts`: the audit compares whole folders, and this is one file inside `testing` |
 | [caldoai/skills](https://github.com/caldoai/skills) | `untangle-codebase` | MIT | `d5b68da`, copied 2026-12-01 | Submodule `skills/_upstream/caldoai-skills`; steering limits test pruning to the task scope and `coding` part 3. `disable-model-invocation: true` is kept, so it runs only when called by name |
 | [heydamir/unslop](https://github.com/heydamir/unslop) | `unslop` | CC BY 4.0 | `896748a` (submodule `skills/_upstream/unslop`, copied 2026-12-15) | By Damir Sokolovsky, credit kept in the skill. Upstream-steering patch keeps the anatomy routing in `references/visuals.md`; `add/LICENSE` carries the local license file, and `exclude` leaves out `agents/openai.yaml`. Includes `references/cjk.md` and `references/rtl.md`; both are in `scripts/skillcheck/policy.ts` standalone so the shared credit line is allowed |
 | [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | `anatomy` | MIT | `1482e84` (submodule `skills/_upstream/anatomy`, copied 2026-11-17) | Picked over isoscene in a camera bake-off on 2026-11-17: the camera azimuth is one parameter, and shading, occlusion and face text follow it. Manifest `exclude` globs leave out 24 upstream files: `.github/`, `evals/`, example PDFs and test fixture images. Local upstream steering connects the figure to `visual-design`. isoscene (cintelis, no license) was retired the same day and moved out of the repo |
@@ -163,19 +163,19 @@ bun scripts/validate_skill_graph.ts   # mandatory graph check
 pre-commit run --all-files            # root pre-commit, before every commit
 ```
 
-Run the install from the repo root once per checkout, and after `apps/skills/bun.lock` changes, before the local check, the direct CLI, the graph check, or pre-commit. It installs `yaml` 2.9.1 for YAML 1.1 frontmatter inside `apps/skills`; root, `cli`, and `harness` dependencies do not change.
+Run the install from the repo root once per checkout, and after `apps/skills/bun.lock` changes, before the full check, the direct CLI, the graph check, or pre-commit. It installs the pinned `yaml` 2.9.1 for YAML 1.1 frontmatter inside `apps/skills`; root, `cli`, and `harness` dependencies do not change.
 
-CI separately calls `bun apps/skills/main.ts check` from the repo root; the `skills` job installs the same way with `bun install --cwd apps/skills --frozen-lockfile --ignore-scripts` before the two-step check. The check builds upstream-backed skills, then runs skillcheck, and prints `PASS: 2 step(s)` on every pull request. The same command builds and checks locally. The repo keeps one happy-path test, `mise run test`; it does not keep skill unit or integration test suites.
+The full check is `bun apps/skills/main.ts check`. It requires the installed pinned app dependencies and initialized submodules, and builds the upstream-backed skills itself. It checks all local skills and each unique skill declared in root `upstreams.json`. If a prerequisite is missing, it fails and prints the command to run. On success it prints `PASS: 2 step(s)`. CI calls the same command in the `skills` job after the same install.
 
-`skillcheck` checks each skill's frontmatter, that the folder name matches `name`, and that relative links between skills resolve. The pre-commit hook runs `bun scripts/skillcheck/cli.ts`: every skill, or the skill paths you name. Optional direct invocations, after the install and `bun scripts/skills_build.ts`:
+`bun scripts/skillcheck/cli.ts` keeps targeted mode: pass skill folders to check only those skills. It checks each skill's frontmatter, that the folder name matches `name`, and that relative links between skills resolve. The pre-commit hook runs it without paths for every skill. Direct invocations need the install, and untargeted runs and the graph check need built outputs (`bun scripts/skills_build.ts` first):
 
 ```bash
 bun scripts/skillcheck/cli.ts                                # every skill
-bun scripts/skillcheck/cli.ts skills/prompting skills/coding   # named skills
+bun scripts/skillcheck/cli.ts skills/prompting skills/coding   # named skills, targeted mode
 bun scripts/skillcheck/cli.ts --list-rules                   # rule ids and reasons
 ```
 
-`bun scripts/validate_skill_graph.ts` runs the same rules with the graph output. This validation needs no PyYAML, Python, or uv.
+`bun scripts/validate_skill_graph.ts` runs the same rules with the graph output. This validation needs no PyYAML, Python, or uv. The repo keeps one E2E test, `mise run test` (`harness/tests/setup.test.ts`); it does not keep skill unit or integration test suites.
 
 ## License
 
@@ -183,14 +183,15 @@ Apache License 2.0. See [LICENSE.skills](../LICENSE.skills). That license applie
 
 - `apps/skills/bun.lock`
 - `apps/skills/frontmatter.ts`
+- `apps/skills/link_claude_skills.ts`
 - `apps/skills/main.ts`
 - `apps/skills/package.json`
-- `scripts/link_claude_skills.sh`
+- `apps/skills/readiness.ts`
+- `apps/skills/run_triggers.ts`
+- `apps/skills/upstream_audit.ts`
 - `scripts/link_claude_skills.ts`
-- `scripts/run_triggers.py`
 - `scripts/run_triggers.ts`
 - `scripts/skills_build.ts`
-- `scripts/upstream_audit.py`
 - `scripts/upstream_audit.ts`
 - `scripts/validate_skill_graph.ts`
 - `scripts/skillcheck/cli.ts`

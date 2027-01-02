@@ -2,6 +2,12 @@
 
 Updated: 2027-01-01, HEAD [76b8253](https://github.com/acastro2/setup/commit/76b82539f7d2261f46506d891e040c41f1b1a3d9)
 
+## Cleanup verification (2027-01-02)
+
+Skill tools are Bun and TypeScript only: `bun scripts/link_claude_skills.ts`, `bun scripts/run_triggers.ts`, and `bun scripts/upstream_audit.ts`. The retired `.sh` and `.py` entries are gone from `scripts/lang-baseline.txt` and the `.pre-commit-config.yaml` filter.
+Current commands, prerequisites, and the full check are in [skills.md](skills.md#development-and-validation) and [skills-maintenance.md](skills-maintenance.md).
+Entries below are historical notes: their commands are not current.
+
 ## Plan-only requests (2027-01-01)
 
 Use [coding](../skills/coding/SKILL.md) to map what a change would break, even when no edit is planned. Start a UI polish plan with [visual-design](../skills/visual-design/SKILL.md) before `impeccable`. For broad requests, read the [swarm rules](../skills/prompting/references/swarm.md) before planning. A single caller lookup or button adjustment stays direct.
