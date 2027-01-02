@@ -1,6 +1,6 @@
 # HANDOFF: setup skills
 
-Updated: 2027-01-02, HEAD [b28a580](https://github.com/acastro2/setup/commit/b28a580bbe917b06e2285a491800a6dcba6599a8)
+Updated: 2027-01-02, HEAD [40f37e5](https://github.com/acastro2/setup/commit/40f37e5a0ee8ba24cd0abbd5304e248c1112679a)
 
 ## Cleanup verification (2027-01-02)
 
@@ -10,9 +10,7 @@ Use the [current checks](skills.md#development-and-validation) and [Bun tool com
 
 The [hosted checks](https://github.com/acastro2/setup/actions/runs/53260503873) and both installed skill checks passed. The installed audit command rejects a second group of skill names after `--json` with exit 2, as the old command did.
 
-The offline cleanup check accepted all 12 populated modules in `cleanup-skill-tools`. A dry sweep selected only the two clean fixtures out of 13. It made no removal calls or journal writes. The command refused a new owner or a dirty checkout after fetch.
-
-Next: Compare the candidate with the installed harness. Activate only with separate approval. Confirm a real cleanup records `cleanup.auto` without a question.
+[Harness checks](https://github.com/acastro2/setup/actions/runs/53263079956) passed. Replay matched all 198 decisions. After approval, the live harness removed `cleanup-skill-tools` and `cleanup-validation` without prompting. Each had 12 populated submodules. Both commands returned `head_in_default` and exit 0. A dry sweep selected only the two clean fixtures out of 13.
 
 ## Plan-only requests (2027-01-01)
 
