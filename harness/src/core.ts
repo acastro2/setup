@@ -7,7 +7,7 @@ import { getMeta, HOOK_BUSY_MS, openLedger, setBusyTimeout } from "./ledger/db.t
 import { append, recordExecutionTerminal, upsertSession } from "./ledger/journal.ts"
 import { seed } from "./ledger/registry.ts"
 import { compactState, isCompact } from "./policies/compact.ts"
-import { classifyCoding, classifyPrRead, spentReadCalls } from "./policies/coding-evidence.ts"
+import { classifyCoding, classifyPrRead, classifySkill, spentReadCalls } from "./policies/coding-evidence.ts"
 import { isWorktreeRemoveTool, repoOf } from "./policies/guard.ts"
 import { injections } from "./policies/inject.ts"
 import { afterTool } from "./policies/after.ts"
@@ -670,7 +670,9 @@ export async function decide(ev: HarnessEvent, onPush?: typeof startAutoStatus):
     const denied = base.outcome === "deny" || base.outcome === "ask"
     const coding = denied ? null : classifyCoding(db, ev)
     const prRead = denied ? null : classifyPrRead(db, ev)
-    const spent = denied ? null : spentReadCalls(db, ev, coding, prRead)
+    const testing = denied ? null : classifySkill(db, ev, "testing")
+    const reviewer = denied ? null : classifySkill(db, ev, "reviewer")
+    const spent = denied ? null : spentReadCalls(db, ev, coding, prRead, { testing, reviewer })
     const inj = denied
       ? []
       : [
@@ -692,6 +694,8 @@ export async function decide(ev: HarnessEvent, onPush?: typeof startAutoStatus):
       ...(tagged ?? {}),
       ...(coding ? { coding } : {}),
       ...(prRead ? { pr_read: prRead } : {}),
+      ...(testing ? { testing } : {}),
+      ...(reviewer ? { reviewer } : {}),
       ...(spent ?? {}),
       ms: Math.max(0, Math.round(performance.now() - t0)),
     }

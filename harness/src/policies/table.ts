@@ -24,6 +24,7 @@ import { hit, type Env, type Out } from "./util.ts"
 import { guardPush, parseWorktree, recordWorker } from "./worker.ts"
 import { guardWorkstreamCap } from "./workstreamcap.ts"
 import { guardWorktree } from "./worktree.ts"
+import { guardWorkerSkills } from "./worker-skills.ts"
 
 export { STOP_CHECKS } from "./stop.ts"
 export type { StopCheck } from "./stop.ts"
@@ -193,9 +194,28 @@ export const GUARDS: Guard[] = [
     rules: ["context-ceiling"],
     run: guardContextCeiling,
   },
+  {
+    name: "worker-skills",
+    kinds: [
+      "shell",
+      "edit",
+      "read",
+      "subagent",
+      "question",
+      "todo",
+      "browse",
+      "fetch",
+      "harness",
+      "external-write",
+      "mcp",
+      "other",
+    ],
+    rules: ["worker-skills"],
+    run: guardWorkerSkills,
+  },
 ]
 
-const CROSS_KIND_GUARDS = new Set(["turn-budget", "context-ceiling"])
+const CROSS_KIND_GUARDS = new Set(["turn-budget", "context-ceiling", "worker-skills"])
 
 export const guardsFor = (kind: Kind): Guard[] => GUARDS.filter((g) => g.kinds.includes(kind))
 

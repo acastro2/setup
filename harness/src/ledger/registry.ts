@@ -35,6 +35,7 @@ export const RULES: Rule[] = [
   rule("poll-loop", "tool.before", "poll", "9"), // Alex 2026-12-06: deny root polling loops (3rd poll in 10 min) and loop sleeps >= 30 s
   rule("push-gate", "tool.before", "worker", "3"), // enforce by default (review 2026-11-27, D44)
   rule("pr-body", "tool.before", "prbody", "9"), // Alex 2026-12-04: no PR body before the standards are read
+  rule("worker-skills", "tool.before", "workerskills", "9"), // OpenCode child general/verifier: load required skills first
   rule("ledger-write", "tool.before", "authority", "1"),
   rule("harness-self", "tool.before", "authority", "1"),
   rule("harness-config-write", "tool.before", "authority", "1"),

@@ -12,6 +12,8 @@ import { q1 } from "./util.ts"
 
 type EvidenceKind = "start" | "invocation" | "whole" | "partial" | "failed" | "unknown"
 
+export type SkillId = "coding" | "testing" | "reviewer"
+
 export interface CodingEvidence {
   kind: EvidenceKind
   credit: boolean
@@ -28,7 +30,18 @@ export interface PrReadEvidence {
   call_hash?: string
 }
 
-const CODING_SKILL = "coding/SKILL.md"
+type EvidenceField = SkillId | "pr_read"
+
+const EVIDENCE_FIELDS: readonly EvidenceField[] = ["coding", "testing", "reviewer", "pr_read"]
+const evidenceClause = (field: EvidenceField): string =>
+  `(json_extract(data_json, '$.${field}.host') is ? and json_extract(data_json, '$.${field}.call_hash') is ?)
+   or (json_extract(data_json, '$.${field}_spent.host') is ? and json_extract(data_json, '$.${field}_spent.call_hash') is ?)`
+
+export const SKILL_FILES: Record<SkillId, string> = {
+  coding: "coding/SKILL.md",
+  testing: "testing/SKILL.md",
+  reviewer: "reviewer/SKILL.md",
+}
 const PR_REFERENCE = "writing/references/pr-description.md"
 
 function installedTargets(rel: string): Set<string> {
@@ -59,6 +72,10 @@ function pathMatches(p: string, cwd: string, targets: Set<string>): boolean {
   return resolvedForms(p, cwd).some((x) => targets.has(x))
 }
 
+export function matchesSkillFile(skill: SkillId, path: string, cwd: string): boolean {
+  return pathMatches(path, cwd, installedTargets(SKILL_FILES[skill]))
+}
+
 export const lastCompaction = (db: Database, session: string, host: string): number =>
   q1<{ seq: number | null }>(
     db,
@@ -70,7 +87,7 @@ export const lastCompaction = (db: Database, session: string, host: string): num
   )?.seq ?? 0
 
 // Every completion consumes its start, even on failure. Without host ids, two adjacent starts are ambiguous.
-function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_read", callHash?: string): boolean {
+function priorCallMatches(db: Database, ev: HarnessEvent, field: EvidenceField, callHash?: string): boolean {
   if (!ev.session.trim()) return false
   // Compaction resets credit, not the identity of a call already seen in this session.
   const boundary = lastCompaction(db, ev.session, ev.tool)
@@ -81,25 +98,13 @@ function priorCallMatches(db: Database, ev: HarnessEvent, field: "coding" | "pr_
                 json_extract(data_json, '$.${field}.tool') as tool
          from journal
          where session_id = ? and json_extract(data_json, '$.agent_id') is ?
-           and (
-             (json_extract(data_json, '$.coding.host') is ? and json_extract(data_json, '$.coding.call_hash') is ?)
-             or (json_extract(data_json, '$.pr_read.host') is ? and json_extract(data_json, '$.pr_read.call_hash') is ?)
-             or (json_extract(data_json, '$.coding_spent.host') is ? and json_extract(data_json, '$.coding_spent.call_hash') is ?)
-             or (json_extract(data_json, '$.pr_read_spent.host') is ? and json_extract(data_json, '$.pr_read_spent.call_hash') is ?)
-           )
+           and (${EVIDENCE_FIELDS.map(evidenceClause).join(" or ")})
          order by seq desc limit 2`,
       )
       .all(
         ev.session,
         ev.agentId ?? null,
-        ev.tool,
-        callHash,
-        ev.tool,
-        callHash,
-        ev.tool,
-        callHash,
-        ev.tool,
-        callHash,
+        ...EVIDENCE_FIELDS.flatMap(() => [ev.tool, callHash, ev.tool, callHash]),
       ) as {
       seq: number
       kind: string | null
@@ -133,21 +138,25 @@ export function spentReadCalls(
   ev: HarnessEvent,
   coding: CodingEvidence | null,
   prRead: PrReadEvidence | null,
+  workerSkills?: Record<"testing" | "reviewer", CodingEvidence | null>,
 ) {
   if (ev.event !== "tool.after" || ev.toolName !== "read") return null
   const callHash = ev.callId ? createHash("sha256").update(ev.callId).digest("hex") : undefined
   const spent = { host: ev.tool, tool: ev.toolName, call_hash: callHash }
-  return {
-    ...(!coding && priorCallMatches(db, ev, "coding", callHash) ? { coding_spent: spent } : {}),
-    ...(!prRead && priorCallMatches(db, ev, "pr_read", callHash) ? { pr_read_spent: spent } : {}),
-  }
+  const out: Record<string, unknown> = {}
+  if (!coding && priorCallMatches(db, ev, "coding", callHash)) out.coding_spent = spent
+  if (!prRead && priorCallMatches(db, ev, "pr_read", callHash)) out.pr_read_spent = spent
+  if (workerSkills)
+    for (const skill of ["testing", "reviewer"] as const)
+      if (!workerSkills[skill] && priorCallMatches(db, ev, skill, callHash)) out[`${skill}_spent`] = spent
+  return out
 }
 
-// Shared paired native read rules for coding/SKILL.md and writing/references/pr-description.md.
+// Shared paired native read rules for the required skills and writing/references/pr-description.md.
 function nativeRead(
   db: Database,
   ev: HarnessEvent,
-  field: "coding" | "pr_read",
+  field: EvidenceField,
   targets: Set<string>,
   callHash: string | undefined,
 ): { kind: EvidenceKind; credit: boolean } | null {
@@ -181,25 +190,25 @@ function nativeRead(
   return base("whole", true)
 }
 
-export function classifyCoding(db: Database, ev: HarnessEvent): CodingEvidence | null {
+export function classifySkill(db: Database, ev: HarnessEvent, skill: SkillId): CodingEvidence | null {
   if (ev.toolName !== "skill" && ev.toolName !== "read") return null
   const tool: "skill" | "read" = ev.toolName === "skill" ? "skill" : "read"
   const input = (ev.input ?? {}) as Record<string, unknown>
   const info = ev.resultInfo
   let targets: Set<string> | null = null
   if (tool === "skill") {
-    if (input[ev.tool === "opencode" ? "id" : "skill"] !== "coding") return null
-    if (["id", "name", "skill"].some((k) => k in input && input[k] !== "coding")) return null
+    if (input[ev.tool === "opencode" ? "id" : "skill"] !== skill) return null
+    if (["id", "name", "skill"].some((k) => k in input && input[k] !== skill)) return null
   } else {
     if (typeof input.path !== "string" || !input.path) return null
-    targets = installedTargets(CODING_SKILL)
+    targets = installedTargets(SKILL_FILES[skill])
     if (!pathMatches(input.path, ev.cwd, targets)) return null
   }
 
   // Hash only relevant host ids. Truncated or scrubbed raw ids can make unrelated calls look identical.
   const callHash = ev.callId ? createHash("sha256").update(ev.callId).digest("hex") : undefined
   if (tool === "read") {
-    const evidence = nativeRead(db, ev, "coding", targets!, callHash)
+    const evidence = nativeRead(db, ev, skill, targets!, callHash)
     return evidence ? { ...evidence, tool, host: ev.tool, call_hash: callHash } : null
   }
   const base = (kind: EvidenceKind, credit = false): CodingEvidence => ({
@@ -212,15 +221,17 @@ export function classifyCoding(db: Database, ev: HarnessEvent): CodingEvidence |
   if (ev.event === "tool.before") return base("start")
   if (ev.event !== "tool.after") return null
   if (ev.failed || info?.status === "error" || info?.success === false) return base("failed")
-  if (!priorCallMatches(db, ev, "coding", callHash)) return base("unknown")
+  if (!priorCallMatches(db, ev, skill, callHash)) return base("unknown")
   // Claude acknowledges a Skill call; OpenCode returns the instructions themselves.
   const delivered =
     ev.tool === "opencode"
-      ? info?.status === "completed" &&
-        !info.truncated &&
-        (info.plainText || (info.name === "coding" && info.hasContent))
-      : info?.success === true && info.name === "coding"
+      ? info?.status === "completed" && !info.truncated && (info.plainText || (info.name === skill && info.hasContent))
+      : info?.success === true && info.name === skill
   return delivered ? base("invocation", true) : base("unknown")
+}
+
+export function classifyCoding(db: Database, ev: HarnessEvent): CodingEvidence | null {
+  return classifySkill(db, ev, "coding")
 }
 
 // Observation only: records exact native read evidence for the installed PR standard. The pr-body gate does not
