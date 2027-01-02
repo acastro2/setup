@@ -11,7 +11,7 @@
 import type { Database } from "bun:sqlite"
 import { existsSync } from "node:fs"
 import { append } from "../ledger/journal.ts"
-import { spawnGit, type Git } from "../worktree/lifecycle.ts"
+import { preflightSubmoduleProof, spawnGit, tryForceRemoveSubmoduleWorktree, type Git } from "../worktree/lifecycle.ts"
 
 export const IDLE_MS = 6 * 3600_000 // a session with no activity for this long is closed
 const KEPT_ONCE_MS = 24 * 3600_000 // one `worktree.kept` row per worktree per day, not one per sweep
@@ -179,14 +179,57 @@ export function sweepWorktrees(
         keep(w, `${Number(ahead.out)} unpushed commit(s)`)
         continue
       }
-      if (!dry) {
-        const rm = git(["worktree", "remove", w.path], w.repo)
-        if (!rm.ok) {
-          keep(w, `remove failed: ${rm.err}`)
+      const pre = preflightSubmoduleProof(w.repo, w.path, git, { db, worktreeId: w.id })
+      if (pre.reason) {
+        keep(w, pre.reason)
+        continue
+      }
+      if (dry) {
+        // Keep dry runs read-only and conservative: a submodule worktree is counted as would-remove only when
+        // the shared proof passes and the fallback policy would allow the force live.
+        if (pre.material) {
+          const eligible = tryForceRemoveSubmoduleWorktree(
+            db,
+            {
+              repo: w.repo,
+              path: w.path,
+              worktreeId: w.id,
+              sessionId: w.known_session ? w.session_id : null,
+              from: "sweep",
+              pushedSha: undefined,
+              now,
+              dry: true,
+            },
+            git,
+          )
+          if (!eligible.ok) {
+            keep(w, eligible.reason)
+            continue
+          }
+        }
+        removed.push(w.path)
+        continue
+      }
+      const rm = git(["worktree", "remove", w.path], w.repo)
+      if (!rm.ok) {
+        const forced = tryForceRemoveSubmoduleWorktree(
+          db,
+          {
+            repo: w.repo,
+            path: w.path,
+            worktreeId: w.id,
+            sessionId: w.known_session ? w.session_id : null,
+            from: "sweep",
+            now,
+          },
+          git,
+        )
+        if (!forced.ok) {
+          keep(w, forced.reason === "not_submodule" ? `remove failed: ${rm.err}` : forced.reason)
           continue
         }
-        markRemoved(w, "clean")
       }
+      markRemoved(w, "clean")
       removed.push(w.path)
     } catch (e) {
       keep(w, e instanceof Error ? e.message : String(e))

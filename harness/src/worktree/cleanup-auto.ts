@@ -1,34 +1,37 @@
 // Fail-closed auto-approve policy for safe cleanups (git branch -D, git worktree remove --force, remote branch DELETE) in approve_command.
 import type { Database } from "bun:sqlite"
-import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { realpathSync } from "node:fs"
+import { resolve } from "node:path"
 import { squashPatchOnDefault } from "../shell/ctx.ts"
 import { REPO_RE, runGhForRepo, spawnGit, type Gh, type Git } from "./merge.ts"
+import { captureLinkedTarget, proveWorktreeRemoval, type LinkedTarget, type ProofGit } from "./submodule-proof.ts"
+
+export function canonicalPath(p: string): string {
+  const abs = resolve(p)
+  try {
+    return realpathSync(abs)
+  } catch {
+    return abs
+  }
+}
+
+// Any live session's registered worktree at the same canonical path, other than the acting session.
+export function hasActiveOtherOwner(db: Database, path: string, session?: string): boolean {
+  const rows = db
+    .query(
+      `select w.path, w.session_id from worktrees w join sessions s on s.id = w.session_id
+        where w.removed_at is null and coalesce(w.state, '') != 'removed' and s.ended_at is null`,
+    )
+    .all() as { path: string; session_id: string | null }[]
+  const target = canonicalPath(path)
+  return rows.some((r) => r.session_id !== session && canonicalPath(r.path) === target)
+}
 
 export const CLEANUP_AUTO_HOURLY_CAP = 30
 export const CLEANUP_AUTO_WINDOW_MS = 60 * 60_000
 const GIT_FETCH_TIMEOUT_MS = 10_000
 const SHA_RE = /^[0-9a-f]{40}$/i
 const PROTECTED_BRANCHES = new Set(["main", "master", "head"])
-// Ignored dirs a build or install recreates. Accepted gap: a hand-made nested git repo inside one of them is not checked.
-const BUILD_OUTPUT_DIRS = new Set([
-  "node_modules",
-  ".venv",
-  "venv",
-  "__pycache__",
-  ".terraform",
-  "dist",
-  "build",
-  ".next",
-  ".turbo",
-  ".cache",
-  "coverage",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
-  "target",
-  ".gradle",
-])
 const GIT_PATH = "/usr/local/bin:/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:/usr/local/git/bin"
 const GIT_BIN = Bun.which("git") ?? Bun.which("git", { PATH: GIT_PATH }) ?? "git"
 
@@ -49,6 +52,7 @@ export type CleanupAutoInput =
       path: string
       run: Gh
       runGit: Git
+      session?: string
       now?: number
     }
   | {
@@ -67,6 +71,7 @@ export type CleanupAutoResult =
       repo: string
       target: string
       proof: string
+      linkedTarget?: LinkedTarget
     }
   | {
       decision: "skip"
@@ -83,9 +88,13 @@ export function countRecentAutoCleanups(db: Database, now = Date.now()): number 
   return typeof row?.n === "number" ? row.n : 0
 }
 
-function safeRunGit(args: string[], runGit: Git): { code: number; stdout: string; stderr: string } {
+function safeRunGit(
+  args: string[],
+  runGit: Git,
+  env?: Record<string, string>,
+): { code: number; stdout: string; stderr: string } {
   try {
-    return runGit(args)
+    return runGit(args, env)
   } catch (e) {
     return { code: 1, stdout: "", stderr: e instanceof Error ? e.message : String(e) }
   }
@@ -263,73 +272,30 @@ function evaluateWorktreeRemove(
     target: wtPath,
     reason,
   })
-  const approve = (proof: string): CleanupAutoResult => ({
+  const approve = (proof: string, linkedTarget: LinkedTarget): CleanupAutoResult => ({
     decision: "approve",
     kind: "worktree_remove",
     repo,
     target: wtPath,
     proof,
+    linkedTarget,
   })
 
   if (countRecentAutoCleanups(db, now) >= CLEANUP_AUTO_HOURLY_CAP) return skip("hourly_cap")
+  if (hasActiveOtherOwner(db, wtPath, input.session)) return skip("active_owner")
 
-  // -uall: a repo config `status.showUntrackedFiles=no` must not hide untracked files from this check.
-  const st = safeRunGit(
-    ["-C", wtPath, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
-    runGit,
-  )
-  if (st.code !== 0) return skip("worktree_status_failed")
-  if (st.stdout.trim().length > 0) return skip("worktree_dirty")
+  // One shared read-only proof: clean status, hidden flags, per-worktree refs, ignored entries,
+  // worktree topology/lock, and strict submodule recovery (never an unconditional --force).
+  const proofGit: ProofGit = (args, cwd, env) => safeRunGit(["-C", cwd, ...args], runGit, env)
+  const proof = proveWorktreeRemoval({ repo, worktreePath: wtPath, runGit: proofGit })
+  if (!proof.ok) return skip(proof.reason)
 
-  // assume-unchanged (lowercase tag) and skip-worktree (`S`) files are invisible to status: their edits would be lost.
-  const flagged = safeRunGit(["-C", wtPath, "ls-files", "-v"], runGit)
-  if (flagged.code !== 0) return skip("worktree_status_failed")
-  if (flagged.stdout.split(/\r?\n/).some((l) => /^[a-zS] /.test(l))) return skip("hidden_tracked_files")
-
-  // Per-worktree refs (refs/worktree/*) are deleted with the worktree; their commits may exist nowhere else.
-  const wtRefs = safeRunGit(["-C", wtPath, "for-each-ref", "--format=%(refname)", "refs/worktree/"], runGit)
-  if (wtRefs.code !== 0) return skip("worktree_status_failed")
-  if (wtRefs.stdout.trim().length > 0) return skip("worktree_refs")
-
-  // A submodule's own commits live under the worktree's git dir and go with it; status cannot prove them pushed.
-  const subs = safeRunGit(["-C", wtPath, "ls-files", "--stage"], runGit)
-  if (subs.code !== 0) return skip("worktree_status_failed")
-  if (subs.stdout.split(/\r?\n/).some((l) => l.startsWith("160000 "))) return skip("has_submodules")
-  if (existsSync(join(wtPath, ".gitmodules"))) return skip("has_submodules")
-
-  // Traditional --ignored collapses a fully ignored dir to `dir/`, so `cfg/.env` shows as `cfg/`. Only known
-  // build-output dir names count as rebuildable; any other ignored entry asks Alex.
-  const ign = safeRunGit(
-    [
-      "-C",
-      wtPath,
-      "-c",
-      "core.quotepath=false",
-      "-c",
-      "status.showUntrackedFiles=normal",
-      "status",
-      "--porcelain",
-      "--ignored",
-    ],
-    runGit,
-  )
-  if (ign.code !== 0) return skip("worktree_status_failed")
-  for (const raw of ign.stdout.split(/\r?\n/)) {
-    if (!raw) continue
-    if (!raw.startsWith("!! ")) return skip("worktree_dirty")
-    let entry = raw.slice(3)
-    if (entry.startsWith('"') && entry.endsWith('"')) entry = entry.slice(1, -1)
-    if (!entry.endsWith("/")) return skip("ignored_file")
-    const name = entry.slice(0, -1).split("/").pop() ?? ""
-    if (!BUILD_OUTPUT_DIRS.has(name)) return skip("ignored_dir_not_build_output")
-  }
-
-  const headRes = safeRunGit(["-C", wtPath, "rev-parse", "--verify", "HEAD"], runGit)
-  const head = headRes.code === 0 ? headRes.stdout.trim() : ""
+  // Capture linked identity before the fetch and remote proof, so command can reject drift after fetch.
+  const linked = captureLinkedTarget({ repo, worktreePath: wtPath, runGit: proofGit })
+  if (!linked.ok) return skip(linked.reason)
+  const head = linked.target.head
   if (!SHA_RE.test(head)) return skip("head_unavailable")
-
-  const brRes = safeRunGit(["-C", wtPath, "symbolic-ref", "--short", "-q", "HEAD"], runGit)
-  const branchName = brRes.code === 0 ? brRes.stdout.trim() : ""
+  const branchName = linked.target.branch ?? ""
 
   const fetchRes = runGitNetwork(["-C", repo, "fetch", "--prune", "--quiet", "origin"], runGit)
   if (fetchRes.code !== 0) return skip("fetch_failed")
@@ -337,21 +303,21 @@ function evaluateWorktreeRemove(
   const def = resolveDefaultRefViaGit(repo, "origin", runGit)
   if (def) {
     if (safeRunGit(["-C", repo, "merge-base", "--is-ancestor", head, def.defRef], runGit).code === 0) {
-      return approve("head_in_default")
+      return approve("head_in_default", linked.target)
     }
     const ch = safeRunGit(["-C", repo, "cherry", def.defRef, head], runGit)
     if (ch.code === 0) {
       const lines = ch.stdout.trim().split(/\r?\n/).filter(Boolean)
       if (lines.length > 0 && lines.every((l) => l.startsWith("-"))) {
-        return approve("head_cherry_on_default")
+        return approve("head_cherry_on_default", linked.target)
       }
     }
     if (runGit === spawnGit && squashPatchOnDefault(repo, def.defRef, head)) {
-      return approve("head_squash_on_default")
+      return approve("head_squash_on_default", linked.target)
     }
     if (branchName && !PROTECTED_BRANCHES.has(branchName.toLowerCase()) && branchName !== def.def) {
       if (mergedPrMatchesViaRun(repo, branchName, head, run, runGit)) {
-        return approve("head_merged_pr")
+        return approve("head_merged_pr", linked.target)
       }
     }
   }
@@ -360,7 +326,7 @@ function evaluateWorktreeRemove(
   if (lsRes.code === 0) {
     const liveHeads = parseLsRemoteHeads(lsRes.stdout)
     for (const sha of liveHeads.values()) {
-      if (sha.toLowerCase() === head.toLowerCase()) return approve("head_on_origin")
+      if (sha.toLowerCase() === head.toLowerCase()) return approve("head_on_origin", linked.target)
     }
     const containsRes = safeRunGit(
       [
@@ -382,9 +348,9 @@ function evaluateWorktreeRemove(
         const localSha = line.slice(sp + 1).trim()
         const liveSha = liveHeads.get(bname)
         if (!liveSha) continue
-        if (liveSha.toLowerCase() === localSha.toLowerCase()) return approve("head_on_origin")
+        if (liveSha.toLowerCase() === localSha.toLowerCase()) return approve("head_on_origin", linked.target)
         if (safeRunGit(["-C", repo, "merge-base", "--is-ancestor", head, liveSha], runGit).code === 0) {
-          return approve("head_on_origin")
+          return approve("head_on_origin", linked.target)
         }
       }
     }

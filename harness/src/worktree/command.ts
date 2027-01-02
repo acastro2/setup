@@ -39,8 +39,16 @@ import {
   CLEANUP_AUTO_HOURLY_CAP,
   countRecentAutoCleanups,
   evaluateCleanupAuto,
+  hasActiveOtherOwner,
   type CleanupKind,
 } from "./cleanup-auto.ts"
+import {
+  captureLinkedTarget,
+  proveWorktreeRemoval,
+  sameLinkedTarget,
+  type LinkedTarget,
+  type ProofGit,
+} from "./submodule-proof.ts"
 import {
   ANSI_RE,
   GHA_TS_RE,
@@ -762,6 +770,17 @@ function safeRunGh(repo: string | null, args: string[], run: Gh): { code: number
     return repo ? runGhForRepo(repo, args, run).r : run(args)
   } catch (e) {
     return { code: 1, stdout: "", stderr: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+function cleanupProofGit(runGit: Git): ProofGit {
+  return (args, cwd, env) => {
+    try {
+      const r = runGit(["-C", cwd, ...args], env)
+      return { code: r.code, stdout: r.stdout, stderr: r.stderr }
+    } catch (e) {
+      return { code: 1, stdout: "", stderr: e instanceof Error ? e.message : String(e) }
+    }
   }
 }
 
@@ -2313,10 +2332,17 @@ export async function approveCommand(
   let tokenId: string | undefined
   type AutoMerged = { p: number; complete: number; factors: Record<string, number>; headSha: string }
   type AutoDeployed = { env: string; dev: PlanCounts; prod: PlanCounts; p: number }
-  type AutoCleaned = { kind: CleanupKind; repo: string; target: string; proof: string }
+  type AutoCleaned = {
+    kind: CleanupKind
+    repo: string
+    target: string
+    proof: string
+    linkedTarget?: LinkedTarget
+  }
   let autoMerged: AutoMerged | null = null
   let autoDeployed: AutoDeployed | null = null
   let autoCleaned: AutoCleaned | null = null
+  let autoCleanupRefusal: string | null = null
 
   const tryAutoMerge = async (gate: CiGateResult, extraLines: string[]): Promise<boolean> => {
     if (!isMerge || gate.kind !== "green") return false
@@ -2522,7 +2548,14 @@ export async function approveCommand(
           }
         : gitParsed!.action === "branch-delete"
           ? { kind: "branch_delete", repo: gitParsed!.repo, branch: gitParsed!.branch, run, runGit }
-          : { kind: "worktree_remove", repo: gitParsed!.repo, path: gitParsed!.path, run, runGit },
+          : {
+              kind: "worktree_remove",
+              repo: gitParsed!.repo,
+              path: gitParsed!.path,
+              run,
+              runGit,
+              session: a.session,
+            },
     )
 
     if (autoMode === "advise") {
@@ -2544,6 +2577,34 @@ export async function approveCommand(
     }
 
     if (res.decision === "approve") {
+      if (res.kind === "worktree_remove") {
+        // Recheck ownership, linked identity and the full proof after the fetch, immediately before running.
+        const drift = !res.linkedTarget
+          ? "target_changed"
+          : (() => {
+              const proofGit = cleanupProofGit(runGit)
+              const proof = proveWorktreeRemoval({ repo: res.repo, worktreePath: res.target, runGit: proofGit })
+              if (!proof.ok) return proof.reason
+              const after = captureLinkedTarget({ repo: res.repo, worktreePath: res.target, runGit: proofGit })
+              if (!after.ok) return after.reason
+              if (!sameLinkedTarget(res.linkedTarget, after.target)) return "target_changed"
+              if (hasActiveOtherOwner(db, res.target, a.session)) return "active_owner"
+              return null
+            })()
+        if (drift) {
+          upsertSession(db, { id: a.session, tool: "unknown" })
+          append(db, {
+            session_id: a.session,
+            event: "cleanup.auto_skipped",
+            outcome: "deny",
+            rule_id: "cleanup-auto",
+            reason: drift,
+            data: { kind: res.kind, repo: res.repo, target: res.target, reason: drift },
+          })
+          autoCleanupRefusal = `Refused: worktree changed before cleanup (${drift}). Inspect and ask again.`
+          return false
+        }
+      }
       approvedMessage = buildPrompt(extraLines, envLabel)
       upsertSession(db, { id: a.session, tool: "unknown" })
       append(db, {
@@ -2558,7 +2619,13 @@ export async function approveCommand(
           proof: res.proof,
         },
       })
-      autoCleaned = { kind: res.kind, repo: res.repo, target: res.target, proof: res.proof }
+      autoCleaned = {
+        kind: res.kind,
+        repo: res.repo,
+        target: res.target,
+        proof: res.proof,
+        ...(res.kind === "worktree_remove" && res.linkedTarget ? { linkedTarget: res.linkedTarget } : {}),
+      }
       return true
     }
 
@@ -2699,6 +2766,7 @@ export async function approveCommand(
       }
       if (!autoApproved) {
         autoApproved = await tryAutoCleanup(extraLines, envLabel)
+        if (autoCleanupRefusal) return { status: "invalid", message: autoCleanupRefusal }
       }
       if (autoApproved) return { status: "auto", message: approvedMessage }
       return {

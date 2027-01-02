@@ -4,11 +4,25 @@ import { homedir } from "node:os"
 import { basename, dirname, join, resolve, sep } from "node:path"
 import { getMeta, setMeta } from "../ledger/db.ts"
 import { append, upsertSession } from "../ledger/journal.ts"
+import { mode, seed } from "../ledger/registry.ts"
 import { ulid } from "../ledger/ulid.ts"
 import { writeLive } from "./handoff.ts"
 import { hash, procInfo } from "../policies/processes.ts"
+import { CLEANUP_AUTO_HOURLY_CAP, canonicalPath, countRecentAutoCleanups } from "./cleanup-auto.ts"
+import {
+  captureLinkedTarget,
+  hasSubmoduleMaterial,
+  proveWorktreeRemoval,
+  sameLinkedTarget,
+  type LinkedTarget,
+  type ProofGit,
+} from "./submodule-proof.ts"
 
-export type Git = (args: string[], cwd: string) => { ok: boolean; out: string; err: string }
+export type Git = (
+  args: string[],
+  cwd: string,
+  env?: Record<string, string>,
+) => { ok: boolean; out: string; err: string }
 
 // git is resolved once, from PATH plus the usual install dirs. A hook can run with a stripped PATH (Claude Code
 // gives one), and a spawn into a cwd that a worktree removal deleted throws ENOENT posed as "posix_spawn 'git'".
@@ -17,13 +31,13 @@ const GIT_PATH = "/usr/local/bin:/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin:/o
 const GIT_BIN = Bun.which("git") ?? Bun.which("git", { PATH: GIT_PATH }) ?? null
 const noGit = () => `git not found: PATH=${process.env.PATH ?? "(unset)"}, also tried ${GIT_PATH}`
 
-export const spawnGit: Git = (args, cwd) => {
+export const spawnGit: Git = (args, cwd, env) => {
   if (!existsSync(cwd)) return { ok: false, out: "", err: `cwd does not exist: ${cwd}` }
   if (!GIT_BIN) return { ok: false, out: "", err: noGit() }
   try {
     const r = Bun.spawnSync([GIT_BIN, ...args], {
       cwd,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...(env ?? {}) },
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -138,6 +152,172 @@ interface WorktreeRow {
   state: string
 }
 
+export function proofGitFor(git: Git): ProofGit {
+  return (args, cwd, env) => {
+    const r = git(args, cwd, {
+      GIT_NO_LAZY_FETCH: "1",
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_OPTIONAL_LOCKS: "0",
+      ...(env ?? {}),
+    })
+    return { code: r.ok ? 0 : 1, stdout: r.out, stderr: r.err }
+  }
+}
+
+function liveWorktreeOwner(db: Database, path: string): boolean {
+  const rows = db
+    .query(
+      `select w.path from worktrees w join sessions s on s.id = w.session_id
+        where w.removed_at is null and coalesce(w.state, '') != 'removed' and s.ended_at is null`,
+    )
+    .all() as { path: string }[]
+  const target = canonicalPath(path)
+  return rows.some((r) => canonicalPath(r.path) === target)
+}
+
+interface RegisteredRow {
+  path: string
+  repo: string | null
+  branch: string | null
+}
+
+function registeredWorktree(
+  db: Database,
+  a: { repo: string; path: string; worktreeId?: string | null },
+): RegisteredRow | null {
+  const row = (
+    a.worktreeId
+      ? db.query("select path, repo, branch, removed_at from worktrees where id = ?").get(a.worktreeId)
+      : db.query("select path, repo, branch, removed_at from worktrees where path = ?").get(a.path)
+  ) as { path: string; repo: string | null; branch: string | null; removed_at: number | null } | null
+  if (!row || row.removed_at !== null) return null
+  if (canonicalPath(row.path) !== canonicalPath(a.path)) return null
+  if (row.repo && canonicalPath(row.repo) !== canonicalPath(a.repo)) return null
+  return { path: row.path, repo: row.repo, branch: row.branch }
+}
+
+function branchMatches(row: RegisteredRow, target: LinkedTarget): string | null {
+  if (!row.branch || !target.branch || row.branch !== target.branch) return "branch_mismatch"
+  return null
+}
+
+function sourceState(
+  a: { from: "land" | "sweep"; path: string; pushedSha?: string },
+  target: LinkedTarget,
+  git: Git,
+): string | null {
+  const env = { GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0" }
+  if (a.from === "land") {
+    const want = a.pushedSha?.toLowerCase()
+    if (!want || target.head !== want) return "pushed_head_mismatch"
+  } else {
+    const up = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], a.path, env)
+    if (!up.ok || !up.out) return "no_upstream"
+    const ahead = git(["rev-list", "--count", "@{u}..HEAD"], a.path, env)
+    if (!ahead.ok) return "upstream_failed"
+    if (Number(ahead.out) !== 0) return "unpushed_commits"
+  }
+  return null
+}
+
+// Shared submodule fallback for land and sweep after ordinary `git worktree remove` fails.
+// Read-only when dry: no fetch, no journal row, no removal.
+export function tryForceRemoveSubmoduleWorktree(
+  db: Database,
+  a: {
+    repo: string
+    path: string
+    worktreeId?: string | null
+    sessionId: string | null
+    from: "land" | "sweep"
+    pushedSha?: string
+    now?: number
+    home?: string
+    dry?: boolean
+  },
+  git: Git = spawnGit,
+): { ok: true; proof: string } | { ok: false; reason: string } {
+  const dry = a.dry ?? false
+  const now = a.now ?? Date.now()
+  const proofGit = proofGitFor(git)
+  const meta = (): { ok: true; row: RegisteredRow } | { ok: false; reason: string } => {
+    const m = mode(db, "cleanup-auto")
+    if (m !== "enforce") return { ok: false, reason: `cleanup_auto_${m}` }
+    if (countRecentAutoCleanups(db, now) >= CLEANUP_AUTO_HOURLY_CAP) return { ok: false, reason: "hourly_cap" }
+    if (liveWorktreeOwner(db, a.path)) return { ok: false, reason: "live_owner" }
+    const row = registeredWorktree(db, a)
+    if (!row) return { ok: false, reason: "not_registered" }
+    return { ok: true, row }
+  }
+  const firstMeta = meta()
+  if (!firstMeta.ok) return firstMeta
+  const first = captureLinkedTarget({ repo: a.repo, worktreePath: a.path, runGit: proofGit })
+  if (!first.ok) return first
+  const firstBranch = branchMatches(firstMeta.row, first.target)
+  if (firstBranch) return { ok: false, reason: firstBranch }
+  const firstState = sourceState(a, first.target, git)
+  if (firstState) return { ok: false, reason: firstState }
+
+  const proof = proveWorktreeRemoval({ repo: a.repo, worktreePath: a.path, runGit: proofGit, home: a.home })
+  if (!proof.ok) return proof
+  if (!dry && !proof.hadSubmodules) return { ok: false, reason: "not_submodule" }
+
+  // Recheck policy, ownership, registered path/branch, linked identity/branch/head, and source state
+  // after the full proof, before any force.
+  const secondMeta = meta()
+  if (!secondMeta.ok) return secondMeta
+  const second = captureLinkedTarget({ repo: a.repo, worktreePath: a.path, runGit: proofGit })
+  if (!second.ok) return second
+  if (!sameLinkedTarget(first.target, second.target)) return { ok: false, reason: "target_changed" }
+  const secondBranch = branchMatches(secondMeta.row, second.target)
+  if (secondBranch) return { ok: false, reason: secondBranch }
+  const secondState = sourceState(a, second.target, git)
+  if (secondState) return { ok: false, reason: secondState }
+  if (dry) return { ok: true, proof: proof.proof }
+
+  const rm = git(["worktree", "remove", "--force", a.path], a.repo)
+  if (!rm.ok) return { ok: false, reason: `force_remove_failed: ${rm.err || "git worktree remove --force failed"}` }
+
+  const sid = a.sessionId && db.query("select 1 as x from sessions where id = ?").get(a.sessionId) ? a.sessionId : null
+  seed(db)
+  append(db, {
+    session_id: sid,
+    event: "cleanup.auto",
+    outcome: "allow",
+    rule_id: "cleanup-auto",
+    data: { kind: "worktree_remove", repo: a.repo, target: a.path, proof: proof.proof, via: a.from },
+    time: now,
+  })
+  return { ok: true, proof: proof.proof }
+}
+
+// Never let ordinary removal bypass the proof when module stores or submodule material exist.
+export function preflightSubmoduleProof(
+  repo: string,
+  worktreePath: string,
+  git: Git,
+  a: { db?: Database; worktreeId?: string | null; pushedSha?: string } = {},
+): { material: boolean; reason: string | null } {
+  const proofGit = proofGitFor(git)
+  const material = hasSubmoduleMaterial({ worktreePath, runGit: proofGit })
+  const proof = proveWorktreeRemoval({ repo, worktreePath, runGit: proofGit })
+  if (!proof.ok) return { material, reason: proof.reason }
+  const target = captureLinkedTarget({ repo, worktreePath, runGit: proofGit })
+  if (!target.ok) return { material, reason: target.reason }
+  if (a.db) {
+    if (liveWorktreeOwner(a.db, worktreePath)) return { material, reason: "live_owner" }
+    const row = registeredWorktree(a.db, { repo, path: worktreePath, worktreeId: a.worktreeId })
+    if (!row) return { material, reason: "not_registered" }
+    const branchErr = branchMatches(row, target.target)
+    if (branchErr) return { material, reason: branchErr }
+  }
+  if (a.pushedSha !== undefined) {
+    const want = a.pushedSha.toLowerCase()
+    if (!want || target.target.head !== want) return { material, reason: "pushed_head_mismatch" }
+  }
+  return { material, reason: null }
+}
+
 export function land(
   db: Database,
   a: { worktreeId: string; pushedSha: string },
@@ -184,16 +364,44 @@ export function land(
       if (!ign.ok || secret) {
         log("landing.held", { reason: ign.ok ? `worktree has ignored file: ${secret!.slice(3)}` : ign.err })
       } else {
-        const rm = git(["worktree", "remove", w.path], main)
-        if (rm.ok) {
-          state = "removed"
-          const del = git(["branch", "-d", w.branch], main)
-          if (!del.ok) {
-            branchKept = del.err
-            log("landing.branch-kept", { branch: w.branch, reason: del.err })
-          }
+        const pre = preflightSubmoduleProof(main, w.path, git, {
+          db,
+          worktreeId: w.id,
+          pushedSha: a.pushedSha,
+        })
+        if (pre.reason) {
+          log("landing.held", { reason: pre.reason })
         } else {
-          log("landing.held", { reason: rm.err })
+          const rm = git(["worktree", "remove", w.path], main)
+          let removed = rm.ok
+          if (!removed) {
+            const forced = tryForceRemoveSubmoduleWorktree(
+              db,
+              {
+                repo: main,
+                path: w.path,
+                worktreeId: w.id,
+                sessionId: w.session_id,
+                from: "land",
+                pushedSha: a.pushedSha,
+              },
+              git,
+            )
+            if (forced.ok) removed = true
+            else
+              log("landing.held", {
+                reason:
+                  forced.reason === "not_submodule" ? rm.err : `${rm.err}; submodule force skipped: ${forced.reason}`,
+              })
+          }
+          if (removed) {
+            state = "removed"
+            const del = git(["branch", "-d", w.branch], main)
+            if (!del.ok) {
+              branchKept = del.err
+              log("landing.branch-kept", { branch: w.branch, reason: del.err })
+            }
+          }
         }
       }
     }

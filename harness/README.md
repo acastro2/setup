@@ -82,7 +82,7 @@ flowchart LR
 | `main-checkout-write` | `tool.before` | `worktree` | `enforce` | Denies writes inside the main checkout of a git repo | Isolates parallel sessions in worktrees |
 | `auto-merge` | `tool.before` | `worktree` | `enforce` | Jev fail-closed auto-merge on allowlisted repos with green CI; dependency manifests, lockfiles, and Dockerfiles always require a human tap on every repo (`bt-*` included) | Removes manual merge taps for safe allowlisted PRs while keeping runtime dependency and container changes human-reviewed |
 | `deploy-auto` | `tool.before` | `worktree` | `enforce` | Auto-approves `tf-production` when same-run dev apply passed and prod plan matches dev | Speeds up matching dev-to-prod Terraform rolls |
-| `cleanup-auto` | `tool.before` | `worktree` | `enforce` | Auto-runs proven-safe `branch -D` (merged/pushed) and `worktree remove --force` (clean pushed) | Removes manual approval friction on lossless cleanups |
+| `cleanup-auto` | `tool.before` | `worktree` | `enforce` | Removes merged or pushed branches and clean, recoverable worktrees without a prompt. Rechecks ownership and the target after fetch. | A clean parent can hide local submodule history. Explicit cleanup, land and sweep use the same [recovery checks](../docs/specs/harness-safety.md). |
 | `mcp-session` | `tool.before` | `mcp` | `enforce` | Binds MCP calls to the real session ID | Stops one session from borrowing another session's grant |
 | `inject-prompting` | `prompt` | `contracts` | `inject` | Reminds the parent how to brief a worker | Keeps the active inputs with the task |
 | `prompt-contract` | `stop` | `contracts` | `advise` | Flags missing or incomplete previews | Does not force another reply |
